@@ -124,6 +124,21 @@ func (c *Client) fetchOne(ctx context.Context, owner, name string) (dashboard.Pr
 	}
 	projectID := makeProjectID(owner, name)
 	project := dashboard.Project{ID: projectID, Name: repository.FullName}
+	// The default branch reference identifies the head independently from workflow results.
+	if repository.DefaultBranch != "" {
+		var ref struct {
+			Object struct {
+				SHA string `json:"sha"`
+			} `json:"object"`
+		}
+		if err := c.getJSON(ctx, base+"/git/ref/heads/"+url.PathEscape(repository.DefaultBranch), &ref); err != nil {
+			return dashboard.Project{}, nil, nil, err
+		}
+		if ref.Object.SHA == "" {
+			return dashboard.Project{}, nil, nil, fmt.Errorf("GitHub branch response missing head SHA")
+		}
+		project.HeadSHA = ref.Object.SHA
+	}
 	if repository.Description != nil {
 		project.Description = *repository.Description
 	}
@@ -148,6 +163,7 @@ func (c *Client) fetchOne(ctx context.Context, owner, name string) (dashboard.Pr
 			ID:         fmt.Sprintf("%s-run-%d", projectID, run.ID),
 			ProjectID:  projectID,
 			Kind:       "ci",
+			HeadSHA:    run.HeadSHA,
 			Name:       name,
 			Status:     workflowStatus(run.Status, run.Conclusion),
 			ObservedAt: run.UpdatedAt,
@@ -250,8 +266,11 @@ func makeProjectID(owner, name string) string {
 
 func workflowStatus(status string, conclusion *string) string {
 	if status != "completed" {
-		if oneOf(status, "queued", "in_progress", "requested", "waiting", "pending") {
+		if status == "in_progress" {
 			return "running"
+		}
+		if oneOf(status, "queued", "requested", "waiting", "pending") {
+			return "pending"
 		}
 		return "unknown"
 	}
@@ -261,6 +280,8 @@ func workflowStatus(status string, conclusion *string) string {
 	switch *conclusion {
 	case "success":
 		return "passed"
+	case "skipped", "neutral", "cancelled":
+		return *conclusion
 	case "failure", "timed_out", "action_required", "startup_failure":
 		return "failed"
 	default:
@@ -269,7 +290,7 @@ func workflowStatus(status string, conclusion *string) string {
 }
 
 func reviewStatus(reviews []pullReviewResponse, headSHA string) string {
-	if headSHA == "" {
+	if headSHA == "" || len(reviews) >= maxReviewsPerPull {
 		return "unknown"
 	}
 	type latestReview struct {
@@ -279,6 +300,10 @@ func reviewStatus(reviews []pullReviewResponse, headSHA string) string {
 	latestByReviewer := make(map[string]latestReview, len(reviews))
 	unknownState := false
 	for _, review := range reviews {
+		// Non-decision comments or pending reviews do not supersede a submitted decision.
+		if review.State == "COMMENTED" || review.State == "PENDING" {
+			continue
+		}
 		if review.CommitID != "" && review.CommitID != headSHA {
 			continue
 		}
@@ -331,9 +356,10 @@ func oneOf(value string, candidates ...string) bool {
 }
 
 type repositoryResponse struct {
-	Private     *bool   `json:"private"`
-	FullName    string  `json:"full_name"`
-	Description *string `json:"description"`
+	DefaultBranch string  `json:"default_branch"`
+	Private       *bool   `json:"private"`
+	FullName      string  `json:"full_name"`
+	Description   *string `json:"description"`
 }
 
 type workflowRunsResponse struct {
@@ -341,6 +367,7 @@ type workflowRunsResponse struct {
 }
 
 type workflowRunResponse struct {
+	HeadSHA    string  `json:"head_sha"`
 	ID         int64   `json:"id"`
 	Name       string  `json:"name"`
 	Status     string  `json:"status"`

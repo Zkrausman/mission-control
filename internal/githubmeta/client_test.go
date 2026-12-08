@@ -39,11 +39,12 @@ func mockClient(transport roundTripFunc) *Client {
 
 func TestFetchReadsOnlyBoundedPublicMetadataWithoutAuthentication(t *testing.T) {
 	fixtures := map[string]string{
-		"/repos/example/atlas-service":                  "testdata/repository.json",
-		"/repos/example/atlas-service/actions/runs":     "testdata/workflow_runs.json",
-		"/repos/example/atlas-service/pulls":            "testdata/pulls.json",
-		"/repos/example/atlas-service/pulls/71/reviews": "testdata/reviews_71.json",
-		"/repos/example/atlas-service/pulls/72/reviews": "testdata/reviews_72.json",
+		"/repos/example/atlas-service/git/ref/heads/main": "testdata/head.json",
+		"/repos/example/atlas-service":                    "testdata/repository.json",
+		"/repos/example/atlas-service/actions/runs":       "testdata/workflow_runs.json",
+		"/repos/example/atlas-service/pulls":              "testdata/pulls.json",
+		"/repos/example/atlas-service/pulls/71/reviews":   "testdata/reviews_71.json",
+		"/repos/example/atlas-service/pulls/72/reviews":   "testdata/reviews_72.json",
 	}
 	requestCount := 0
 	client := mockClient(func(request *http.Request) (*http.Response, error) {
@@ -91,8 +92,8 @@ func TestFetchReadsOnlyBoundedPublicMetadataWithoutAuthentication(t *testing.T) 
 	if err != nil {
 		t.Fatalf("Fetch() error = %v", err)
 	}
-	if requestCount != 5 {
-		t.Fatalf("made %d requests, want 5 bounded metadata reads", requestCount)
+	if requestCount != 6 {
+		t.Fatalf("made %d requests, want 6 bounded metadata reads", requestCount)
 	}
 	if len(snapshot.Projects) != 1 || snapshot.Projects[0].Name != "example/atlas-service" {
 		t.Fatalf("unexpected projects: %#v", snapshot.Projects)
@@ -184,8 +185,8 @@ func TestRepositoryParsingAndStatusMapping(t *testing.T) {
 		{"completed", &success, "passed"},
 		{"completed", &failure, "failed"},
 		{"in_progress", nil, "running"},
-		{"completed", &neutral, "unknown"},
-		{"completed", &cancelled, "unknown"},
+		{"completed", &neutral, "neutral"},
+		{"completed", &cancelled, "cancelled"},
 		{"future_state", nil, "unknown"},
 	} {
 		if got := workflowStatus(test.status, test.conclusion); got != test.want {
@@ -200,8 +201,8 @@ func TestReviewStatusUsesLatestReviewForCurrentHead(t *testing.T) {
 		{User: reviewUser("reviewer"), State: "COMMENTED", SubmittedAt: "2026-12-08T08:00:00Z", CommitID: "head"},
 		{User: reviewUser("other"), State: "APPROVED", SubmittedAt: "2026-12-08T08:10:00Z", CommitID: "old-head"},
 	}
-	if got := reviewStatus(reviews, "head"); got != "pending" {
-		t.Fatalf("reviewStatus() = %q, want pending after current comment and stale approval", got)
+	if got := reviewStatus(reviews, "head"); got != "changes_requested" {
+		t.Fatalf("reviewStatus() = %q, want changes_requested after current comment and stale approval", got)
 	}
 	reviews = append(reviews, pullReviewResponse{
 		User:        reviewUser("reviewer-two"),
@@ -221,8 +222,11 @@ func TestReviewStatusUsesLatestReviewForCurrentHead(t *testing.T) {
 	if got := reviewStatus(reviews, "head"); got != "changes_requested" {
 		t.Fatalf("reviewStatus() = %q, want changes_requested when a known blocking review exists", got)
 	}
-	if got := reviewStatus(reviews[:2], "head"); got != "pending" {
-		t.Fatalf("reviewStatus() = %q, want pending for a comment-only state", got)
+	if got := reviewStatus(reviews[:2], "head"); got != "changes_requested" {
+		t.Fatalf("reviewStatus() = %q, want changes_requested after a later comment", got)
+	}
+	if got := reviewStatus(make([]pullReviewResponse, maxReviewsPerPull), "head"); got != "unknown" {
+		t.Fatalf("bounded full page must be unknown, got %q", got)
 	}
 	if got := reviewStatus(reviews, ""); got != "unknown" {
 		t.Fatalf("reviewStatus() = %q, want unknown without a pull request head SHA", got)

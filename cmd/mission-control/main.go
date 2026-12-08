@@ -72,7 +72,7 @@ func run(args []string) error {
 		defer listener.Close()
 
 		server := &http.Server{
-			Handler:           dashboard.NewHandler(snapshot),
+			Handler:           dashboard.NewStoreHandler(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshot(*path, maxSnapshotBytes) }, time.Now)),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

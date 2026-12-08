@@ -9,6 +9,7 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <a href="#main-title" class="skip-link">Skip to dashboard</a>
   <div class="shell">
     <aside class="sidebar" aria-label="Main navigation">
       <a class="brand" href="#overview" aria-label="Mission Control overview">
@@ -20,23 +21,24 @@
         <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#evidence"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews"><span class="nav-icon">▤</span>Reviews</a>
-        <a class="nav-link" href="#tasks"><span class="nav-icon">◷</span>Stalled tasks</a>
+        <a class="nav-link" href="#tasks"><span class="nav-icon">◷</span>Task history</a>
       </nav>
       <div class="sidebar-bottom">
-        <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · no integrations</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M1</span></div>
+        <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M4</span></div>
       </div>
     </aside>
 
     <main id="overview" class="main">
       <header class="topbar">
         <div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div>
-        <div class="snapshot-state"><span id="snapshot-dot" class="state-dot"></span><span id="snapshot-label">SNAPSHOT VIEW</span></div>
+        <div class="snapshot-state" role="status"><span id="snapshot-dot" class="state-dot"></span><span id="snapshot-label">SNAPSHOT VIEW</span></div>
       </header>
+      <div class="refresh-strip"><p id="refresh-state" role="status">Reading local snapshot…</p><button id="refresh" type="button" class="clear-button">Refresh snapshot</button><a href="/api/view" class="api-link">JSON view ↗</a></div>
       <section class="intro">
         <div>
           <div class="eyebrow">ENGINEERING DELIVERY</div>
-          <h1>Mission Control</h1>
+          <h1 id="main-title" tabindex="-1">Mission Control</h1>
           <p class="lede">A clear view of delivery signals, evidence, and work waiting on a decision.</p>
         </div>
         <div class="updated-box"><span class="updated-icon">↻</span><span><small>Snapshot generated</small><strong id="generated-at">Unknown</strong></span></div>
@@ -64,17 +66,17 @@
 
       <section id="evidence" class="data-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">DELIVERY SIGNALS</div><h2>CI &amp; test evidence</h2></div><span id="evidence-total" class="soft-count">—</span></div>
-        <div class="table-scroll"><table><thead><tr><th>CHECK</th><th>PROJECT</th><th>TYPE</th><th>STATUS</th><th>OBSERVED</th><th>PROVENANCE</th></tr></thead><tbody id="evidence-rows"><tr><td colspan="6" class="loading">Loading…</td></tr></tbody></table></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">CHECK</th><th scope="col">PROJECT</th><th scope="col">TYPE</th><th scope="col">HEAD STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="evidence-rows"><tr><td colspan="6" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
       <section id="reviews" class="data-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">REVIEW FLOW</div><h2>Reviews</h2></div><span id="review-total" class="soft-count">—</span></div>
-        <div class="table-scroll"><table><thead><tr><th>REVIEW</th><th>PROJECT</th><th>STATUS</th><th>OBSERVED</th><th>PROVENANCE</th></tr></thead><tbody id="review-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">REVIEW</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="review-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
       <section id="tasks" class="data-panel panel">
-        <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Stalled &amp; awaiting owner</h2></div><span id="task-total" class="soft-count">—</span></div>
-        <div class="table-scroll"><table><thead><tr><th>TASK</th><th>PROJECT</th><th>STATUS</th><th>LAST UPDATED</th><th>PROVENANCE</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
+        <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M1</span><span>Read-only local view. Unknown means evidence was not supplied.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M4</span><span>Read-only local view. Unknown means evidence was not supplied.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -10,8 +10,8 @@ Implemented locally as an opt-in adapter that reads bounded project, workflow, a
 
 ## M3 · Owner-supplied task evidence and history
 
-Allow task status evidence supplied by the owner and retain a local, inspectable history of changes. Preserve provenance and make missing or stale updates visible.
+Implemented: owner-supplied chronological task history with provenance, shared JSON view, exact SHA evidence interpretation, and bounded reload with stale last-good retention. The owner maintains the input history.
 
 ## M4 · Accessibility and performance polish
 
-Improve keyboard and screen-reader workflows, validate color contrast and responsive behavior, and profile larger snapshots before setting performance budgets.
+Implemented: improved typography, keyboard focus, skip navigation, responsive tables, visible refresh state, and expandable task history. Further assistive technology and large-snapshot benchmarking remain follow-up work.

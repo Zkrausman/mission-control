@@ -2,25 +2,259 @@
   "version": "1",
   "generated_at": "2026-12-08T08:20:00Z",
   "projects": [
-    { "id": "atlas", "name": "Atlas Service", "description": "Synthetic service delivery signals" },
-    { "id": "field-notes", "name": "Field Notes", "description": "Synthetic documentation workflow" },
-    { "id": "orbit-ui", "name": "Orbit UI", "description": "Synthetic interface project" }
+    {
+      "id": "atlas",
+      "name": "Atlas Service",
+      "description": "Synthetic service delivery signals",
+      "head_sha": "1111111111111111111111111111111111111111"
+    },
+    {
+      "id": "field-notes",
+      "name": "Field Notes",
+      "description": "Synthetic documentation workflow",
+      "head_sha": "2222222222222222222222222222222222222222"
+    },
+    {
+      "id": "orbit-ui",
+      "name": "Orbit UI",
+      "description": "Synthetic interface project",
+      "head_sha": "3333333333333333333333333333333333333333"
+    }
   ],
   "evidence": [
-    { "id": "atlas-ci-184", "project_id": "atlas", "kind": "ci", "name": "Linux build · main", "status": "passed", "observed_at": "2026-12-08T08:12:00Z", "provenance": { "source": "Synthetic CI", "reference": "run 184" } },
-    { "id": "atlas-test-63", "project_id": "atlas", "kind": "test", "name": "Integration checks", "status": "passed", "observed_at": "2026-12-08T08:13:00Z", "provenance": { "source": "Synthetic test report", "reference": "suite 63" } },
-    { "id": "notes-ci-91", "project_id": "field-notes", "kind": "ci", "name": "Documentation checks", "status": "running", "observed_at": "2026-12-08T08:05:00Z", "provenance": { "source": "Synthetic CI", "reference": "run 91" } },
-    { "id": "orbit-test-12", "project_id": "orbit-ui", "kind": "test", "name": "Browser smoke checks", "status": "unknown", "provenance": { "source": "Synthetic evidence", "reference": "timestamp not supplied" } },
-    { "id": "atlas-ci-old", "project_id": "atlas", "kind": "ci", "name": "Previous deployment check", "status": "failed", "observed_at": "2026-12-05T13:20:00Z", "provenance": { "source": "Synthetic CI", "reference": "run 177" } }
+    {
+      "id": "atlas-ci-184",
+      "project_id": "atlas",
+      "kind": "ci",
+      "name": "Linux build · main",
+      "status": "passed",
+      "observed_at": "2026-12-08T08:12:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 184"
+      },
+      "head_sha": "1111111111111111111111111111111111111111"
+    },
+    {
+      "id": "atlas-test-63",
+      "project_id": "atlas",
+      "kind": "test",
+      "name": "Integration checks",
+      "status": "passed",
+      "observed_at": "2026-12-08T08:13:00Z",
+      "provenance": {
+        "source": "Synthetic test report",
+        "reference": "suite 63"
+      },
+      "head_sha": "1111111111111111111111111111111111111111"
+    },
+    {
+      "id": "notes-ci-91",
+      "project_id": "field-notes",
+      "kind": "ci",
+      "name": "Documentation checks",
+      "status": "running",
+      "observed_at": "2026-12-08T08:05:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 91"
+      },
+      "head_sha": "2222222222222222222222222222222222222222"
+    },
+    {
+      "id": "orbit-test-12",
+      "project_id": "orbit-ui",
+      "kind": "test",
+      "name": "Browser smoke checks",
+      "status": "unknown",
+      "provenance": {
+        "source": "Synthetic evidence",
+        "reference": "timestamp not supplied"
+      },
+      "head_sha": "3333333333333333333333333333333333333333"
+    },
+    {
+      "id": "atlas-ci-old",
+      "project_id": "atlas",
+      "kind": "ci",
+      "name": "Previous deployment check",
+      "status": "passed",
+      "observed_at": "2026-12-05T13:20:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 177"
+      },
+      "head_sha": "0000000000000000000000000000000000000000"
+    },
+    {
+      "id": "orbit-ci-pending",
+      "project_id": "orbit-ui",
+      "kind": "ci",
+      "name": "Accessibility check",
+      "status": "pending",
+      "head_sha": "3333333333333333333333333333333333333333",
+      "observed_at": "2026-12-08T08:13:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 22"
+      }
+    },
+    {
+      "id": "orbit-ci-skipped",
+      "project_id": "orbit-ui",
+      "kind": "ci",
+      "name": "Optional release check",
+      "status": "skipped",
+      "head_sha": "3333333333333333333333333333333333333333",
+      "observed_at": "2026-12-08T08:13:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 23"
+      }
+    },
+    {
+      "id": "orbit-ci-neutral",
+      "project_id": "orbit-ui",
+      "kind": "ci",
+      "name": "Preview validation",
+      "status": "neutral",
+      "head_sha": "3333333333333333333333333333333333333333",
+      "observed_at": "2026-12-08T08:13:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 24"
+      }
+    }
   ],
   "reviews": [
-    { "id": "atlas-review-28", "project_id": "atlas", "title": "API contract update", "status": "approved", "observed_at": "2026-12-08T08:10:00Z", "provenance": { "source": "Synthetic review log", "reference": "review 28" } },
-    { "id": "notes-review-07", "project_id": "field-notes", "title": "Release checklist wording", "status": "pending", "observed_at": "2026-12-07T16:10:00Z", "provenance": { "source": "Synthetic review log", "reference": "review 7" } },
-    { "id": "orbit-review-03", "project_id": "orbit-ui", "title": "Navigation states", "status": "changes_requested", "observed_at": "2026-12-04T11:30:00Z", "provenance": { "source": "Synthetic review log", "reference": "review 3" } }
+    {
+      "id": "atlas-review-28",
+      "project_id": "atlas",
+      "title": "API contract update",
+      "status": "approved",
+      "observed_at": "2026-12-08T08:10:00Z",
+      "provenance": {
+        "source": "Synthetic review log",
+        "reference": "review 28"
+      }
+    },
+    {
+      "id": "notes-review-07",
+      "project_id": "field-notes",
+      "title": "Release checklist wording",
+      "status": "pending",
+      "observed_at": "2026-12-07T16:10:00Z",
+      "provenance": {
+        "source": "Synthetic review log",
+        "reference": "review 7"
+      }
+    },
+    {
+      "id": "orbit-review-03",
+      "project_id": "orbit-ui",
+      "title": "Navigation states",
+      "status": "changes_requested",
+      "observed_at": "2026-12-04T11:30:00Z",
+      "provenance": {
+        "source": "Synthetic review log",
+        "reference": "review 3"
+      }
+    }
   ],
   "tasks": [
-    { "id": "atlas-task-16", "project_id": "atlas", "title": "Confirm rollout window", "status": "awaiting_owner", "updated_at": "2026-12-08T08:15:00Z", "provenance": { "source": "Synthetic task log", "reference": "task 16" } },
-    { "id": "notes-task-05", "project_id": "field-notes", "title": "Resolve example version mismatch", "status": "stalled", "updated_at": "2026-12-04T15:00:00Z", "stalled_since": "2026-12-04T15:00:00Z", "provenance": { "source": "Synthetic task log", "reference": "task 5" } },
-    { "id": "orbit-task-09", "project_id": "orbit-ui", "title": "Polish keyboard shortcuts", "status": "in_progress", "updated_at": "2026-12-08T07:45:00Z", "provenance": { "source": "Synthetic task log", "reference": "task 9" } }
+    {
+      "id": "atlas-task-16",
+      "project_id": "atlas",
+      "title": "Confirm rollout window",
+      "status": "awaiting_owner",
+      "updated_at": "2026-12-08T08:15:00Z",
+      "provenance": {
+        "source": "Synthetic task log",
+        "reference": "task 16"
+      },
+      "history": [
+        {
+          "timestamp": "2026-12-03T10:00:00Z",
+          "status": "open",
+          "note": "Owner recorded task for next milestone.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 16"
+          }
+        },
+        {
+          "timestamp": "2026-12-08T08:15:00Z",
+          "status": "awaiting_owner",
+          "note": "Owner supplied latest status.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 16"
+          }
+        }
+      ]
+    },
+    {
+      "id": "notes-task-05",
+      "project_id": "field-notes",
+      "title": "Resolve example version mismatch",
+      "status": "stalled",
+      "updated_at": "2026-12-04T15:00:00Z",
+      "stalled_since": "2026-12-04T15:00:00Z",
+      "provenance": {
+        "source": "Synthetic task log",
+        "reference": "task 5"
+      },
+      "history": [
+        {
+          "timestamp": "2026-12-03T10:00:00Z",
+          "status": "open",
+          "note": "Owner recorded task for next milestone.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 5"
+          }
+        },
+        {
+          "timestamp": "2026-12-04T15:00:00Z",
+          "status": "stalled",
+          "note": "Owner supplied latest status.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "orbit-task-09",
+      "project_id": "orbit-ui",
+      "title": "Polish keyboard shortcuts",
+      "status": "in_progress",
+      "updated_at": "2026-12-08T07:45:00Z",
+      "provenance": {
+        "source": "Synthetic task log",
+        "reference": "task 9"
+      },
+      "history": [
+        {
+          "timestamp": "2026-12-03T10:00:00Z",
+          "status": "open",
+          "note": "Owner recorded task for next milestone.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 9"
+          }
+        },
+        {
+          "timestamp": "2026-12-08T07:45:00Z",
+          "status": "in_progress",
+          "note": "Owner supplied latest status.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 9"
+          }
+        }
+      ]
+    }
   ]
 }
