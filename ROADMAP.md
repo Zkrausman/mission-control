@@ -72,3 +72,10 @@ Implemented: bounded optional lifecycle evidence, coverage-aware median
 review/CI queue waits, dated supplied merge counts, reported CI/test outcome
 charts by UTC observation day, and repeated blocked episodes. No estimated
 activity, inferred wait, or full-history claim.
+
+## M16 · Fleet timeline
+
+Implemented: chronological fleet observation history with UTC grouping,
+unknown-date separation, exact-head failure context, provenance and
+existing official links, local type/project/search filtering, bounded
+pagination, responsive keyboard-accessible controls and reduced motion.

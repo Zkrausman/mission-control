@@ -11,6 +11,7 @@
   <script src="/views.js" defer></script>
   <script src="/mission-map.js" defer></script>
   <script src="/analytics.js" defer></script>
+  <script src="/fleet-timeline.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -26,6 +27,7 @@
         <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#mission-map"><span class="nav-icon">◎</span>Mission map</a>
         <a class="nav-link" href="#delivery-analytics"><span class="nav-icon">▥</span>Delivery analytics</a>
+        <a class="nav-link" href="#fleet-timeline"><span class="nav-icon">◴</span>Fleet timeline</a>
         <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
         <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews" aria-keyshortcuts="Alt+Shift+4"><span class="nav-icon">▤</span>Reviews</a>
@@ -37,7 +39,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M15</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M16</span></div>
       </div>
     </aside>
 
@@ -116,6 +118,13 @@
         <section class="analytics-card"><h3>Recurring blockers</h3><p class="section-note">Repeated entries into stalled or awaiting-owner states in supplied histories; current blockers alone are not recurrence evidence.</p><ul id="analytics-blockers" class="analytics-blockers"></ul></section>
         <details class="analytics-card analytics-sources"><summary>Supplied pull-request lifecycle evidence</summary><ul id="analytics-pr-sources" class="analytics-blockers"></ul></details>
       </section>
+      <section id="fleet-timeline" class="panel fleet-panel" aria-labelledby="fleet-heading">
+        <div class="panel-heading"><div><div class="eyebrow">CHRONOLOGICAL OBSERVATION LEDGER</div><h2 id="fleet-heading">Fleet timeline</h2></div><span id="fleet-freshness" class="live-caption">Snapshot age unknown</span></div>
+        <p class="section-note">Observation chronology, newest first. Supplied source references accompany each event; this is not independent verification or a complete activity history. Undated observations remain separate.</p>
+        <div class="fleet-filters"><label>Project <select id="fleet-project"><option value="">All projects</option></select></label><label>Event <select id="fleet-type"><option value="">All observations</option><option value="milestone">Milestones</option><option value="failure">CI / test failures</option><option value="decision">Owner decisions</option><option value="merge">PR merges</option><option value="task">Task history</option></select></label><label>Search <input id="fleet-search" type="search" maxlength="120" placeholder="Find event or source"></label></div>
+        <div class="map-controls"><button id="fleet-previous" type="button" class="clear-button">Newer events</button><span id="fleet-count" role="status" class="soft-count">—</span><button id="fleet-next" type="button" class="clear-button">Older events</button></div>
+        <div id="fleet-events" class="fleet-events"></div>
+      </section>
       <section id="portfolio" class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
         <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>
@@ -149,6 +158,7 @@
             <fieldset class="panel-toggles"><legend>Show panels</legend>
               <label><input type="checkbox" id="toggle-mission-map" checked> Mission map</label>
               <label><input type="checkbox" id="toggle-delivery-analytics" checked> Delivery analytics</label>
+              <label><input type="checkbox" id="toggle-fleet-timeline" checked> Fleet timeline</label>
               <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
               <label><input type="checkbox" id="toggle-pressure-trends" checked> Stall trends</label>
               <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
@@ -194,7 +204,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M15</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M16</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

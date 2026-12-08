@@ -108,3 +108,21 @@ and Unknown for both wait medians. Historical CI outcomes
 remain distinct from exact-head readiness, and mobile viewport containment
 passed. Tests cover date offsets, missing pairs, reversed/future dates,
 unknown states, repeated blocking episodes, and undated mission map evidence.
+
+## M16 fleet timeline
+
+A separate synthetic browser session displayed 21 supplied observations,
+including milestone/task history, exact-head and historical reported
+failures, decisions and merge events; two dates remained unknown. Project/type
+filters and search work locally. The failure/decision filters checked
+reported current vs historical context, all four decision states, unknown
+dates, and existing official page link rendering using temporary synthetic
+references. Links were not opened or used for actions. Reduced motion
+disabled timeline animation, mobile viewport containment passed, and all
+three new panels displayed explicit synthetic-demo labels. Tests cover
+chronological offsets, fractional timestamps, absent dates, pagination and
+no duplicated current state when history is supplied.
+A count-limit synthetic model with 9,350 events yielded 25 visible entries
+in a local Node run (approximately 28 ms for collection, sorting and
+pagination; not a mobile benchmark). The deterministic test asserts the
+page bound rather than machine-dependent latency.
