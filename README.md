@@ -74,7 +74,7 @@ The operator maintains the persistent input file; Mission Control neither create
 
 ## M7 · Local attention inbox
 
-The inbox distinguishes current-head failures, owner decisions, stalled work, requested review changes and timestamped observations older than 24 hours. Unknown timestamps are not called stale. Filter by reason or project. Acknowledgements are retained in this browser only (up to 500 issue identities), and can be restored with **Show acknowledged**. A changed observation timestamp or revision is a new issue. No upstream status is changed, and acknowledgements are never sent to the server or GitHub.
+The inbox distinguishes current-head failures, owner decisions, stalled work, requested review changes and timestamped observations older than 24 hours. Unknown timestamps are not called stale. Filter by reason or project. Acknowledgements are retained in this browser only (up to 500 issue identities), and can be restored with **Show acknowledged**. A changed observation timestamp or revision is a new issue; an issue removed by a successfully loaded snapshot loses its acknowledgement if it later returns. No upstream status is changed, and acknowledgements are never sent to the server or GitHub.
 
 ## Checks
 

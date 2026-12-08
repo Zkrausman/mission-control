@@ -131,10 +131,13 @@ let acknowledgementStorage=true;
 let acknowledged=[];
 try { acknowledged=MissionAttention.normalise(JSON.parse(localStorage.getItem(ACK_KEY)||"[]")); }
 catch { acknowledgementStorage=false; }
-function updateAcknowledgement(key,wasAcknowledged) {
-  acknowledged=wasAcknowledged?MissionAttention.restore(acknowledged,key):MissionAttention.acknowledge(acknowledged,key);
+function persistAcknowledgements() {
   try { localStorage.setItem(ACK_KEY,JSON.stringify(acknowledged)); }
   catch { acknowledgementStorage=false; }
+}
+function updateAcknowledgement(key,wasAcknowledged) {
+  acknowledged=wasAcknowledged?MissionAttention.restore(acknowledged,key):MissionAttention.acknowledge(acknowledged,key);
+  persistAcknowledgements();
   renderAttention(projectMap());
   $("attention-reason").focus();
 }
@@ -456,6 +459,10 @@ async function init(refresh = false) {
     if (!response.ok) throw new Error(`Snapshot request returned ${response.status}`);
     state.view = await response.json();
     state.snapshot = state.view.snapshot;
+    if(state.view.refresh_state==="ready"){
+      acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));
+      persistAcknowledgements();
+    }
     fillProjectFilter(state.snapshot.projects || []);
     fillStatusFilter(state.snapshot);
     $("project-filter").value = state.project;

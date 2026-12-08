@@ -4,9 +4,10 @@
   const LIMIT=500;
   function derive(snapshot, revision, now){
     const queue=[];
+    const heads=new Map((snapshot.projects||[]).map(p=>[p.id,p.head_sha||""]));
     const append=(type,item,reason,status,at)=>{
       const project=type==="project"?item.id:item.project_id;
-      const key=JSON.stringify([!!snapshot.synthetic,type,project,item.id,reason,status,at||"",item.head_sha||"",item.provenance?.source||"",item.provenance?.reference||""]);
+      const key=JSON.stringify([!!snapshot.synthetic,type,project,item.id,reason,status,at||"",item.head_sha||"",heads.get(project)||"",item.provenance?.source||"",item.provenance?.reference||""]);
       queue.push({key,project,title:item.title||item.name||"Observation",reason,status,at:at||"",provenance:item.provenance});
     };
     const stale=(type,item,at)=>{
@@ -42,7 +43,8 @@
     return normalise([...keys.filter(v=>v!==key),key]);
   }
   function restore(keys,key){return keys.filter(v=>v!==key)}
-  const api={derive,normalise,acknowledge,restore,LIMIT};
+  function reconcile(keys,queue){const live=new Set(queue.map(item=>item.key));return normalise(keys.filter(key=>live.has(key)))}
+  const api={derive,normalise,acknowledge,restore,reconcile,LIMIT};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.MissionAttention=api;
 })(globalThis);
