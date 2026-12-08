@@ -185,7 +185,8 @@ function renderTimeline(projects) {
     for(const event of m.history||[])events.push({project:m.project_id,title:m.title,status:event.status,at:event.timestamp,kind:"Milestone history"});
     if(!m.history?.length&&m.observed_at)events.push({project:m.project_id,title:m.title,status:m.status,at:m.observed_at,kind:"Milestone observation"});
   }
-  events.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  for(const event of events)event.epoch=Date.parse(event.at);
+  events.sort((a,b)=>b.epoch-a.epoch);
   for(const event of events.slice(0,5)) {
     const row=el("li"); const text=el("div","timeline-body");
     text.append(el("strong","",event.title),el("small","",`${projects.get(event.project)?.name||"Unknown"} · ${event.kind} · ${dateLabel(event.at)}`));
@@ -216,6 +217,23 @@ function renderDrilldown(projects) {
   if(!rows.length) root.append(emptyState("No records supplied","Project head alone is not evidence."));
 }
 
+function historyDetails(events,label) {
+  const details=el("details","history");
+  details.append(el("summary","",label));
+  // Closed histories do not create thousands of hidden DOM nodes.
+  details.addEventListener("toggle",()=>{
+    if(!details.open||details.querySelector("ol"))return;
+    const list=el("ol");
+    for(const event of events){
+      const entry=el("li");
+      entry.append(el("strong","",titleCase(event.status)+" · "+dateLabel(event.timestamp)),el("div","",event.note||"No note"),provenance(event.provenance));
+      list.append(entry);
+    }
+    details.append(list);
+  });
+  return details;
+}
+
 function renderMilestones(projects) {
   const root=$("milestone-list"), graph=$("dependency-graph");
   root.replaceChildren();graph.replaceChildren();
@@ -234,12 +252,7 @@ function renderMilestones(projects) {
     else node.append(el("p","secondary-cell","Due date unknown"));
     const fresh=freshness(item.observed_at);
     node.append(el("p",`freshness ${fresh.className}`,fresh.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
-    if(item.history?.length){
-      const details=el("details","history");details.append(el("summary","","Delivery history · "+item.history.length+" observations"));
-      const list=el("ol");
-      for(const evt of item.history){const entry=el("li");entry.append(el("strong","",titleCase(evt.status)+" · "+dateLabel(evt.timestamp)),el("div","",evt.note||"No note"),provenance(evt.provenance));list.append(entry)}
-      details.append(list);node.append(details);
-    }
+    if(item.history?.length)node.append(historyDetails(item.history,"Delivery history · "+item.history.length+" observations"));
     root.append(node);
     for(const dep of item.depends_on||[]){
       edges++;
@@ -359,17 +372,8 @@ function renderTasks(projects) {
     const detail = el("div");
     detail.append(provenance(item.provenance));
     if (item.stalled_since) detail.append(el("p","secondary-cell","Stalled since "+dateLabel(item.stalled_since)));
-    if (item.history?.length) {
-      const history = el("details","history");
-      history.append(el("summary","","History · "+item.history.length+" events"));
-      const list = el("ol");
-      for (const event of item.history) {
-        const entry = el("li");
-        entry.append(el("strong","",titleCase(event.status)+" · "+dateLabel(event.timestamp)),el("div","",event.note || "No note"),provenance(event.provenance));
-        list.append(entry);
-      }
-      history.append(list); detail.append(history);
-    } else detail.append(el("div","secondary-cell","No history supplied"));
+    if(item.history?.length)detail.append(historyDetails(item.history,"History · "+item.history.length+" events"));
+    else detail.append(el("div","secondary-cell","No history supplied"));
     cell(row,detail);
     root.append(row);
   }
@@ -493,6 +497,7 @@ async function init(refresh = false) {
     if (!response.ok) throw new Error(`Snapshot request returned ${response.status}`);
     state.view = await response.json();
     state.snapshot = state.view.snapshot;
+    refreshSavedViews();
     if(state.view.refresh_state==="ready"){
       acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));
       persistAcknowledgements();
@@ -537,5 +542,114 @@ matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>
 });
 for(const id of ["attention-reason","attention-project","attention-show-ack"]) $(id).addEventListener("change",()=>{if(state.snapshot)renderAttention(projectMap())});
 $("refresh").addEventListener("click", () => init(true));
+const VIEW_KEY="mission-control.views.v1",LAYOUT_KEY="mission-control.layout.v1";
+let layout=MissionViews.settings(null),savedViews=[],viewStorage=true;
+try{
+  layout=MissionViews.settings(JSON.parse(localStorage.getItem(LAYOUT_KEY)||"null"));
+  savedViews=MissionViews.normalise(JSON.parse(localStorage.getItem(VIEW_KEY)||"[]"));
+}catch{viewStorage=false;}
+function saveViewPreferences(){
+  try{localStorage.setItem(LAYOUT_KEY,JSON.stringify(layout));localStorage.setItem(VIEW_KEY,JSON.stringify(savedViews))}
+  catch{viewStorage=false}
+  $("views-storage").textContent=viewStorage?"Saved on this browser only.":"Storage unavailable; settings apply to this session.";
+}
+function applyLayout(){
+  document.body.classList.toggle("density-compact",layout.density==="compact");
+  $("view-density").value=layout.density;
+  for(const id of MissionViews.panels){
+    const section=$(id);const wasHidden=section.hidden;
+    section.hidden=layout.hidden.includes(id);
+    if(wasHidden&&!section.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof window.anime?.animate==="function")
+      window.anime.animate(section,{opacity:[0.8,1],duration:180,ease:"outQuad"});
+    $("toggle-"+id).checked=!layout.hidden.includes(id);
+  }
+}
+function refreshSavedViews(){
+  const selected=$("saved-view-select").value;
+  const select=$("saved-view-select");select.length=1;
+  for(const item of savedViews){const option=el("option","",item.name);option.value=item.name;select.append(option)}
+  select.value=savedViews.some(v=>v.name===selected)?selected:"";
+  $("load-view").disabled=!select.value||!state.snapshot;
+  $("delete-view").disabled=!select.value;
+}
+function filtersNow(){
+  return {query:$("search").value,project:state.project,status:state.status,attentionReason:$("attention-reason").value,attentionProject:$("attention-project").value,showAck:$("attention-show-ack").checked};
+}
+function setAvailableValue(id,value){
+ const select=$(id);
+ select.value=[...select.options].some(o=>o.value===value)?value:"";
+ return select.value;
+}
+function loadSavedView(item){
+  layout=MissionViews.settings(item.layout);
+  const f=MissionViews.filters(item.filters);
+  $("search").value=f.query;state.query=f.query.trim().toLowerCase();
+  state.project=setAvailableValue("project-filter",f.project);
+  state.status=setAvailableValue("status-filter",f.status);
+  setAvailableValue("attention-reason",f.attentionReason);
+  setAvailableValue("attention-project",f.attentionProject);
+  $("attention-show-ack").checked=f.showAck;
+  applyLayout();saveViewPreferences();
+  if(state.snapshot){renderFiltered();renderAttention(projectMap())}
+  $("view-message").textContent="Loaded “"+item.name+"”. Unavailable project/status filters fall back to all.";
+}
+$("view-density").addEventListener("change",()=>{layout=MissionViews.settings({...layout,density:$("view-density").value});applyLayout();saveViewPreferences()});
+for(const id of MissionViews.panels)$("toggle-"+id).addEventListener("change",()=>{
+  layout=MissionViews.settings({...layout,hidden:MissionViews.panels.filter(p=>!$("toggle-"+p).checked)});
+  applyLayout();saveViewPreferences();
+});
+$("saved-view-select").addEventListener("change",refreshSavedViews);
+$("save-view").addEventListener("click",()=>{
+  if(!state.snapshot){$("view-message").textContent="Load a snapshot before saving a view.";return}
+  const name=$("view-name").value;
+  const result=MissionViews.save(savedViews,name,layout,filtersNow());
+  if(!result.ok){$("view-message").textContent="Enter a view name or delete an older view (limit 10).";return}
+  savedViews=result.views;saveViewPreferences();refreshSavedViews();
+  $("saved-view-select").value=name.trim().slice(0,40);refreshSavedViews();
+  $("view-message").textContent="View saved on this browser.";
+});
+$("load-view").addEventListener("click",()=>{
+  const item=savedViews.find(v=>v.name===$("saved-view-select").value);
+  if(item)loadSavedView(item);
+});
+$("delete-view").addEventListener("click",()=>{
+  const name=$("saved-view-select").value;
+  savedViews=savedViews.filter(v=>v.name!==name);saveViewPreferences();refreshSavedViews();
+  $("view-message").textContent="Saved view deleted locally.";
+});
+$("reset-layout").addEventListener("click",()=>{layout=MissionViews.settings(null);applyLayout();saveViewPreferences();$("view-message").textContent="Layout reset."});
+function goToSection(id){
+  if(layout.hidden.includes(id)){
+    layout=MissionViews.settings({...layout,hidden:layout.hidden.filter(p=>p!==id)});
+    applyLayout();saveViewPreferences();
+  }
+  const section=$(id);if(!section)return;
+  for(const link of document.querySelectorAll(".nav-link")){
+    const active=link.getAttribute("href")==="#"+id;
+    link.classList.toggle("active",active);
+    if(active)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current");
+  }
+  const focus=section.querySelector("h1,h2")||section;
+  focus.setAttribute("tabindex","-1");focus.focus({preventScroll:true});
+  section.scrollIntoView({block:"start",behavior:"instant"});
+}
+for(const link of document.querySelectorAll(".nav-link")){
+  link.addEventListener("click",event=>{
+    const id=link.getAttribute("href")?.slice(1);
+    if(id&&$(id)){event.preventDefault();goToSection(id)}
+  });
+}
+document.addEventListener("keydown",event=>{
+  if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey)return;
+  const target=event.target;
+  if(target instanceof Element&&target.matches("input,select,textarea,button,[contenteditable]"))return;
+  if(event.key==="/"&&!event.altKey){event.preventDefault();$("search").focus();$("search").scrollIntoView({block:"center"});return}
+  if(event.altKey&&event.shiftKey){
+    const sections={Digit1:"overview",Digit2:"attention-panel",Digit3:"evidence",Digit4:"reviews",Digit5:"tasks",Digit6:"milestones",Digit7:"system-pressure",Digit8:"view-settings"};
+    const id=sections[event.code];if(id){event.preventDefault();goToSection(id)}
+  }
+});
+applyLayout();refreshSavedViews();saveViewPreferences();
+
 init();
 loadMetrics(true);

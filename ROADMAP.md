@@ -35,3 +35,8 @@ Implemented: exact-head failed checks, stale observations, owner decisions, stal
 ## M8 · Local aggregate system pressure
 
 Implemented: opt-in loopback CPU, RAM, supported DRM GPU busy and root filesystem pressure readings on Linux; bounded sampling/cache, source labels and unknown states. No process inspection or settings changes.
+
+
+## M9 · Personalized workspace
+
+Implemented: compact/comfortable layout, optional panel visibility, bounded named views stored locally, accessible navigation and keyboard shortcuts, and lazy history rendering.

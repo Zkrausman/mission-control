@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/styles.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/attention.js" defer></script>
+  <script src="/views.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -20,16 +21,18 @@
       </a>
       <div class="nav-caption">MISSION CHANNELS</div>
       <nav>
-        <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
-        <a class="nav-link" href="#evidence"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
-        <a class="nav-link" href="#reviews"><span class="nav-icon">▤</span>Reviews</a>
-        <a class="nav-link" href="#system-pressure"><span class="nav-icon">◈</span>System pressure</a>
-        <a class="nav-link" href="#milestones"><span class="nav-icon">◇</span>Milestones</a>
-        <a class="nav-link" href="#tasks"><span class="nav-icon">◷</span>Task history</a>
+        <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
+        <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
+        <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
+        <a class="nav-link" href="#reviews" aria-keyshortcuts="Alt+Shift+4"><span class="nav-icon">▤</span>Reviews</a>
+        <a class="nav-link" href="#tasks" aria-keyshortcuts="Alt+Shift+5"><span class="nav-icon">◷</span>Task history</a>
+        <a class="nav-link" href="#milestones" aria-keyshortcuts="Alt+Shift+6"><span class="nav-icon">◇</span>Milestones</a>
+        <a class="nav-link" href="#system-pressure" aria-keyshortcuts="Alt+Shift+7"><span class="nav-icon">◈</span>System pressure</a>
+        <a class="nav-link" href="#view-settings" aria-keyshortcuts="Alt+Shift+8"><span class="nav-icon">⊞</span>Saved views</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M4</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M9</span></div>
       </div>
     </aside>
 
@@ -61,7 +64,7 @@
           <p class="section-note">Counts describe supplied records, not merge readiness. Historical and unverified runs never count as passing the head.</p>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">BLOCKERS</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
         </section>
-        <section class="panel attention-panel" aria-labelledby="attention-heading">
+        <section id="attention-panel" class="panel attention-panel" aria-labelledby="attention-heading">
           <div class="panel-heading"><div><div class="eyebrow">02 / DECISION QUEUE</div><h2 id="attention-heading">Attention inbox</h2></div><span class="soft-count" id="attention-count">—</span></div>
           <div class="inbox-controls">
             <label>Reason <select id="attention-reason"><option value="">All reasons</option><option value="failed">Exact-head failure</option><option value="owner">Owner decision</option><option value="blocked">Stalled</option><option value="review">Review changes</option><option value="stale">Stale observation</option></select></label>
@@ -69,15 +72,15 @@
             <label class="inbox-toggle"><input type="checkbox" id="attention-show-ack"> Show acknowledged</label>
           </div>
           <p id="attention-info" class="section-note" role="status"></p>
-          <div id="attention-list" class="attention-list"></div>
+          <div id="attention-list" class="attention-list" tabindex="0" role="region" aria-label="Scrollable attention inbox items"></div>
         </section>
-      </div>
       <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
         <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
         <p id="metrics-state" role="status" class="section-note">Reading local metric availability…</p>
         <div id="pressure-cards" class="pressure-grid"></div>
       </section>
-      <section class="projects-panel panel">
+      </div>
+      <section id="portfolio" class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
         <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>
       </section>
@@ -88,19 +91,48 @@
           <p id="drill-prompt" class="section-note">Select a project to inspect its evidence, source, and freshness.</p>
           <div id="drill-content"></div>
         </section>
-        <section class="panel timeline-panel" aria-labelledby="timeline-heading">
+        <section id="recent-observations" class="panel timeline-panel" aria-labelledby="timeline-heading">
           <div class="panel-heading"><div><div class="eyebrow">04 / OBSERVATION LOG</div><h2 id="timeline-heading">Recent changes</h2></div><span class="live-caption">Supplied timestamps</span></div>
           <ol id="timeline" class="timeline"></ol>
         </section>
       </div>
       <div class="filter-bar" aria-label="Filter records">
         <div class="filter-label"><span class="filter-glyph">⌕</span>FILTER VIEW</div>
-        <label class="search-wrap"><span class="sr-only">Search records</span><span class="search-icon">⌕</span><input id="search" type="search" placeholder="Search projects and records…" autocomplete="off"></label>
+        <label class="search-wrap"><span class="sr-only">Search records</span><span class="search-icon">⌕</span><input id="search" aria-keyshortcuts="/" maxlength="120" type="search" placeholder="Search projects and records…" autocomplete="off"></label>
         <label><span class="sr-only">Filter by project</span><select id="project-filter"><option value="">All projects</option></select></label>
         <label><span class="sr-only">Filter by status</span><select id="status-filter"><option value="">All statuses</option></select></label>
         <button id="clear-filters" class="clear-button" type="button">Clear</button>
       </div>
 
+      <section id="view-settings" class="panel view-settings" aria-labelledby="view-heading">
+        <div class="panel-heading"><div><div class="eyebrow">WORKSPACE PERSONALIZATION</div><h2 id="view-heading">Saved views &amp; layout</h2></div><span class="live-caption">Local browser</span></div>
+        <div class="settings-grid">
+          <div>
+            <h3>Display layout</h3>
+            <label>Density <select id="view-density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+            <fieldset class="panel-toggles"><legend>Show panels</legend>
+              <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
+              <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
+              <label><input type="checkbox" id="toggle-recent-observations" checked> Recent observations</label>
+              <label><input type="checkbox" id="toggle-milestones" checked> Milestones</label>
+            </fieldset>
+            <button id="reset-layout" class="clear-button" type="button">Reset layout</button>
+          </div>
+          <div>
+            <h3>Named filter views</h3>
+            <label>View name <input id="view-name" type="text" maxlength="40" placeholder="e.g. Release focus"></label>
+            <button id="save-view" class="clear-button" type="button">Save current view</button>
+            <label>Saved views <select id="saved-view-select"><option value="">Choose a saved view</option></select></label>
+            <div class="view-actions"><button id="load-view" class="clear-button" type="button">Load</button><button id="delete-view" class="clear-button" type="button">Delete</button></div>
+          </div>
+          <div class="shortcut-list">
+            <h3>Keyboard navigation</h3>
+            <p><kbd>/</kbd> Focus search</p><p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1–8</kbd> Navigate sections in sidebar order.</p>
+            <p>Shortcuts work outside form controls; standard Tab navigation is always available.</p>
+          </div>
+        </div>
+        <p id="views-storage" class="section-note"></p><p id="view-message" role="status" class="section-note"></p>
+      </section>
       <section id="milestones" class="data-panel panel milestone-panel" aria-labelledby="milestone-heading">
         <div class="panel-heading"><div><div class="eyebrow">05 / DELIVERY ROADMAP</div><h2 id="milestone-heading">Milestones &amp; dependencies</h2></div><span class="soft-count" id="milestone-total">—</span></div>
         <p class="section-note">Ordered by supplied due date; statuses and history are owner observations. Arrows describe declared prerequisites, not predicted delivery.</p>
@@ -118,7 +150,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M4</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M9</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
