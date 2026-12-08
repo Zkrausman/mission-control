@@ -12,12 +12,13 @@ type Reading struct {
 }
 
 type Sample struct {
-	Enabled    bool    `json:"enabled"`
-	ObservedAt string  `json:"observed_at,omitempty"`
-	CPU        Reading `json:"cpu"`
-	RAM        Reading `json:"ram"`
-	GPU        Reading `json:"gpu"`
-	Disk       Reading `json:"disk"`
+	Enabled    bool     `json:"enabled"`
+	ObservedAt string   `json:"observed_at,omitempty"`
+	CPU        Reading  `json:"cpu"`
+	RAM        Reading  `json:"ram"`
+	GPU        Reading  `json:"gpu"`
+	Disk       Reading  `json:"disk"`
+	Pressure   Pressure `json:"pressure"`
 }
 
 type Counters struct{ Total, Idle uint64 }
@@ -26,22 +27,24 @@ type rawSample struct {
 	cpuOK          bool
 	cpuSource      string
 	ram, gpu, disk Reading
+	pressure       rawPressure
 }
 
 type Sampler struct {
-	mu         sync.Mutex
-	read       func() rawSample
-	clock      func() time.Time
-	previous   Counters
-	previousOK bool
-	last       time.Time
-	cached     Sample
+	mu             sync.Mutex
+	read           func() rawSample
+	clock          func() time.Time
+	previous       Counters
+	previousOK     bool
+	previousPaging pagingCounters
+	last           time.Time
+	cached         Sample
 }
 
 func New() *Sampler { return &Sampler{read: readPlatform, clock: time.Now} }
 func Disabled() Sample {
 	u := Reading{Source: "Local OS", Reason: "Disabled by operator"}
-	return Sample{CPU: u, RAM: u, GPU: u, Disk: u}
+	return Sample{CPU: u, RAM: u, GPU: u, Disk: u, Pressure: disabledPressure()}
 }
 func value(v float64, source string) Reading {
 	if v < 0 || v > 100 {
@@ -77,9 +80,11 @@ func (s *Sampler) Read() Sample {
 			}
 		}
 	}
+	pressure := pressureSample(r.pressure, s.previousPaging, now.Sub(s.last), now, s.cached.Pressure.History)
+	s.previousPaging = r.pressure.paging
 	s.previous = r.cpu
 	s.previousOK = r.cpuOK
 	s.last = now
-	s.cached = Sample{Enabled: true, ObservedAt: now.UTC().Format(time.RFC3339), CPU: cpu, RAM: r.ram, GPU: r.gpu, Disk: r.disk}
+	s.cached = Sample{Enabled: true, ObservedAt: now.UTC().Format(time.RFC3339), CPU: cpu, RAM: r.ram, GPU: r.gpu, Disk: r.disk, Pressure: pressure}
 	return s.cached
 }

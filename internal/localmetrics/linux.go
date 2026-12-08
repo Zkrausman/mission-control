@@ -109,5 +109,21 @@ func readPlatform() rawSample {
 	if syscall.Statfs("/", &fs) == nil && fs.Blocks > 0 && fs.Bavail <= fs.Blocks {
 		r.disk = value(100*float64(fs.Blocks-fs.Bavail)/float64(fs.Blocks), "Linux root filesystem unavailable capacity")
 	}
+	r.pressure = readLinuxPressure()
 	return r
+}
+
+func readLinuxPressure() rawPressure {
+	read := func(resource string, full bool) StallReading {
+		source := "Linux system PSI " + resource
+		if data, err := readBounded("/proc/pressure/" + resource); err == nil {
+			return parsePSI(data, source, full)
+		}
+		return unknownStall(source, "PSI unavailable")
+	}
+	p := rawPressure{cpu: read("cpu", false), memory: read("memory", true), io: read("io", true), pagingSource: "Linux aggregate vmstat counters"}
+	if data, err := readBounded("/proc/vmstat"); err == nil {
+		p.paging = parsePaging(data)
+	}
+	return p
 }
