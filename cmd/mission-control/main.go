@@ -3,12 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -17,7 +15,6 @@ import (
 
 	"mission-control/internal/dashboard"
 	"mission-control/internal/githubmeta"
-	"mission-control/internal/localmetrics"
 )
 
 const maxSnapshotBytes = 1 << 20
@@ -34,6 +31,8 @@ func run(args []string) error {
 		return usageError()
 	}
 	switch args[0] {
+	case "local":
+		return runLocal(args[1:])
 	case "validate":
 		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
 		var paths snapshotFlags
@@ -64,40 +63,16 @@ func run(args []string) error {
 		if flags.NArg() != 0 || len(paths) == 0 {
 			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080] [--proxy-authority HOST:PORT]")
 		}
-		if err := requireLoopback(*addr); err != nil {
-			return err
-		}
-		snapshot, err := dashboard.ReadSnapshots(paths, maxSnapshotBytes)
+		listener, server, err := newDashboardServer(paths, *addr, *enableMetrics, proxyAuthorities)
 		if err != nil {
 			return err
-		}
-		listener, err := net.Listen("tcp", *addr)
-		if err != nil {
-			return fmt.Errorf("listen on %s: %w", *addr, err)
 		}
 		defer listener.Close()
-
-		metrics := localmetrics.Disabled
-		if *enableMetrics {
-			metrics = localmetrics.New().Read
-		}
-		server := &http.Server{
-			Handler:           allowedHTTPAuthority(dashboard.NewStoreHandlerWithMetrics(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now), metrics), proxyAuthorities),
-			ReadHeaderTimeout: 5 * time.Second,
-		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		go func() {
-			<-ctx.Done()
-			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_ = server.Shutdown(shutdownCtx)
-		}()
 		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())
-		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("serve dashboard: %w", err)
-		}
-		return nil
+		return serveContext(ctx, listener, server)
+
 	case "github-snapshot":
 		flags := flag.NewFlagSet("github-snapshot", flag.ContinueOnError)
 		var repositories repositoryFlags
@@ -138,7 +113,7 @@ func requireLoopback(addr string) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot> [options]")
+	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local> [options]")
 }
 
 type repositoryFlags []string
