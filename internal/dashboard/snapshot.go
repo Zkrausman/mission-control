@@ -29,13 +29,14 @@ var (
 // Snapshot is a deliberately small allowlist of generic delivery facts. It has
 // no arbitrary metadata maps, repository crawler configuration, or commands.
 type Snapshot struct {
-	Synthetic   bool       `json:"synthetic,omitempty"`
-	Version     string     `json:"version"`
-	GeneratedAt string     `json:"generated_at,omitempty"`
-	Projects    []Project  `json:"projects"`
-	Evidence    []Evidence `json:"evidence"`
-	Reviews     []Review   `json:"reviews"`
-	Tasks       []Task     `json:"tasks"`
+	Synthetic   bool        `json:"synthetic,omitempty"`
+	Version     string      `json:"version"`
+	GeneratedAt string      `json:"generated_at,omitempty"`
+	Projects    []Project   `json:"projects"`
+	Evidence    []Evidence  `json:"evidence"`
+	Reviews     []Review    `json:"reviews"`
+	Tasks       []Task      `json:"tasks"`
+	Milestones  []Milestone `json:"milestones,omitempty"`
 }
 
 type Project struct {
@@ -293,7 +294,7 @@ func (s Snapshot) Validate(now time.Time) error {
 			return fmt.Errorf("%s.stalled_since is only valid for stalled tasks", prefix)
 		}
 	}
-	return nil
+	return validateMilestones(s, projectIDs, seen, now)
 }
 
 func validateRecordBase(prefix, id, projectID string, projectIDs map[string]struct{}, provenance Provenance, seen map[string]struct{}) error {

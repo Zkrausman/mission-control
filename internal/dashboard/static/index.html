@@ -22,6 +22,7 @@
         <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#evidence"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews"><span class="nav-icon">▤</span>Reviews</a>
+        <a class="nav-link" href="#milestones"><span class="nav-icon">◇</span>Milestones</a>
         <a class="nav-link" href="#tasks"><span class="nav-icon">◷</span>Task history</a>
       </nav>
       <div class="sidebar-bottom">
@@ -87,6 +88,11 @@
         <button id="clear-filters" class="clear-button" type="button">Clear</button>
       </div>
 
+      <section id="milestones" class="data-panel panel milestone-panel" aria-labelledby="milestone-heading">
+        <div class="panel-heading"><div><div class="eyebrow">05 / DELIVERY ROADMAP</div><h2 id="milestone-heading">Milestones &amp; dependencies</h2></div><span class="soft-count" id="milestone-total">—</span></div>
+        <p class="section-note">Ordered by supplied due date; statuses and history are owner observations. Arrows describe declared prerequisites, not predicted delivery.</p>
+        <div class="milestone-layout"><div id="milestone-list" class="milestone-list"></div><div class="dependency-panel"><h3>Dependency map</h3><div id="dependency-graph" class="dependency-graph"></div></div></div>
+      </section>
       <section id="evidence" class="data-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">DELIVERY SIGNALS</div><h2>CI &amp; test evidence</h2></div><span id="evidence-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">CHECK</th><th scope="col">PROJECT</th><th scope="col">TYPE</th><th scope="col">HEAD STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="evidence-rows"><tr><td colspan="6" class="loading">Loading…</td></tr></tbody></table></div>
