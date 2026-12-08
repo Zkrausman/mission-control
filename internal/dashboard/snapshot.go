@@ -39,10 +39,12 @@ type Snapshot struct {
 }
 
 type Project struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	HeadSHA     string `json:"head_sha,omitempty"`
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Description string      `json:"description,omitempty"`
+	HeadSHA     string      `json:"head_sha,omitempty"`
+	ObservedAt  string      `json:"observed_at,omitempty"`
+	Provenance  *Provenance `json:"provenance,omitempty"`
 }
 
 type Provenance struct {
@@ -170,6 +172,17 @@ func (s Snapshot) Validate(now time.Time) error {
 			return fmt.Errorf("duplicate project id %q", project.ID)
 		}
 		projectIDs[project.ID] = struct{}{}
+		if err := validateOptionalTimestamp(fmt.Sprintf("projects[%d].observed_at", i), project.ObservedAt, now); err != nil {
+			return err
+		}
+		if project.Provenance != nil {
+			if err := validateText(fmt.Sprintf("projects[%d].provenance.source", i), project.Provenance.Source, 80, true); err != nil {
+				return err
+			}
+			if err := validateText(fmt.Sprintf("projects[%d].provenance.reference", i), project.Provenance.Reference, 240, false); err != nil {
+				return err
+			}
+		}
 		if project.HeadSHA != "" && !shaPattern.MatchString(project.HeadSHA) {
 			return fmt.Errorf("projects[%d].head_sha must be a full lowercase 40-character SHA", i)
 		}

@@ -6,7 +6,7 @@ Delivered: typed bounded JSON snapshot, synthetic fixture, loopback-only read-on
 
 ## M2 · Read-only GitHub metadata adapter
 
-Implemented locally as an opt-in adapter that reads bounded project, workflow, and open pull request review metadata from explicitly named public GitHub repositories. It is unauthenticated and read-only, avoids repository-content crawling, and records source and observation time. Live GitHub endpoint acceptance remains unverified.
+Implemented locally as an opt-in adapter that reads bounded project, workflow, and open pull request review metadata from explicitly named public GitHub repositories. It is unauthenticated and read-only, avoids repository-content crawling, and records source and observation time. Live GitHub endpoint acceptance passed against the public Mission Control repository.
 
 ## M3 · Owner-supplied task evidence and history
 
@@ -15,3 +15,8 @@ Implemented: owner-supplied chronological task history with provenance, shared J
 ## M4 · Accessibility and performance polish
 
 Implemented: cockpit overview with exact-head matrix, attention queue, recent observations and provenance drilldown; responsive tables, keyboard focus, skip navigation, expandable task history and reduced-motion-aware local animation. Further assistive technology qualification remains follow-up work.
+
+
+## M5 · Explicit project health inputs
+
+Implemented: bounded multi-snapshot loading, project observation provenance and age, atomic last-good refresh, and local-only HTTP authority.

@@ -35,14 +35,15 @@ func run(args []string) error {
 	switch args[0] {
 	case "validate":
 		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
-		path := flags.String("snapshot", "", "path to an explicitly supplied JSON snapshot")
+		var paths snapshotFlags
+		flags.Var(&paths, "snapshot", "explicit snapshot path (repeat up to five times)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
-		if flags.NArg() != 0 || *path == "" {
+		if flags.NArg() != 0 || len(paths) == 0 {
 			return fmt.Errorf("usage: mission-control validate --snapshot FILE")
 		}
-		snapshot, err := dashboard.ReadSnapshot(*path, maxSnapshotBytes)
+		snapshot, err := dashboard.ReadSnapshots(paths, maxSnapshotBytes)
 		if err != nil {
 			return err
 		}
@@ -50,18 +51,19 @@ func run(args []string) error {
 		return nil
 	case "serve":
 		flags := flag.NewFlagSet("serve", flag.ContinueOnError)
-		path := flags.String("snapshot", "", "path to an explicitly supplied JSON snapshot")
+		var paths snapshotFlags
+		flags.Var(&paths, "snapshot", "explicit snapshot path (repeat up to five times)")
 		addr := flags.String("addr", "127.0.0.1:8080", "loopback listen address")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
-		if flags.NArg() != 0 || *path == "" {
+		if flags.NArg() != 0 || len(paths) == 0 {
 			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080]")
 		}
 		if err := requireLoopback(*addr); err != nil {
 			return err
 		}
-		snapshot, err := dashboard.ReadSnapshot(*path, maxSnapshotBytes)
+		snapshot, err := dashboard.ReadSnapshots(paths, maxSnapshotBytes)
 		if err != nil {
 			return err
 		}
@@ -72,7 +74,7 @@ func run(args []string) error {
 		defer listener.Close()
 
 		server := &http.Server{
-			Handler:           dashboard.NewStoreHandler(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshot(*path, maxSnapshotBytes) }, time.Now)),
+			Handler:           loopbackHostOnly(dashboard.NewStoreHandler(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now))),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -138,4 +140,33 @@ func (r *repositoryFlags) String() string { return strings.Join(*r, ",") }
 func (r *repositoryFlags) Set(value string) error {
 	*r = append(*r, value)
 	return nil
+}
+
+type snapshotFlags []string
+
+func (s *snapshotFlags) String() string { return strings.Join(*s, ",") }
+func (s *snapshotFlags) Set(value string) error {
+	if value == "" || len(*s) >= dashboard.MaxInputSnapshots {
+		return fmt.Errorf("supply 1-%d explicit nonempty snapshot paths", dashboard.MaxInputSnapshots)
+	}
+	*s = append(*s, value)
+	return nil
+}
+
+// Restrict incoming HTTP authorities to loopback, including when the caller
+// provides a custom address. The server never accepts network hostnames.
+func loopbackHostOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		host = strings.Trim(host, "[]")
+		ip := net.ParseIP(host)
+		if ip == nil || !ip.IsLoopback() {
+			http.Error(w, "loopback host required", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
