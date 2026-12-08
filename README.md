@@ -90,7 +90,7 @@ Metrics are disabled by default and served only through the local `/api/system-m
 
 The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Preferences and named views are stored only in the current browser; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
 
-Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+8` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
+Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+9` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
 
 ## M10 · Private phone access via Tailscale Serve
 
@@ -116,6 +116,12 @@ For a phone already on the same authorized tailnet, use a separate HTTPS port an
 5. To remove only this example mapping when finished, use `tailscale serve --https=8443 off` after checking that the mapping is yours.
 
 Do not use Funnel, a public listener, or a wildcard authority. If Serve requests a permissions or tailnet HTTPS policy change, stop and let the tailnet owner decide. Mission Control does not configure Tailscale, change access policy, or add authentication. The setup commands follow the [official Tailscale Serve CLI reference](https://tailscale.com/docs/reference/tailscale-cli/serve).
+
+## M11 · Owner decision inbox
+
+The optional `decisions` collection supports up to 100 explicit owner asks. Each has a stable record ID, project ID, title, rationale, scope, observed status (`pending`, `approved`, `declined`, or `completed`), optional observation timestamp, and provenance. States describe the supplied observation only. The inbox never submits an approval, executes an action or infers an outcome.
+
+An optional `approval_url` can link to an existing official GitHub pull request or Actions run supplied by the operator. Only the exact HTTPS page forms are accepted; query strings, fragments, other domains and arbitrary action URLs are rejected. Mission Control does not contact these URLs to confirm existence or authorization. The operator supplies the actual existing page, and any opening or approval occurs separately in the official interface. The synthetic fixture intentionally contains no approval links. Find the inbox through the sidebar or `Alt+Shift+9`.
 
 ## Checks
 

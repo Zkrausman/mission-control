@@ -45,3 +45,8 @@ Implemented: compact/comfortable layout, optional panel visibility, bounded name
 ## M10 · Private reverse proxy authority
 
 Implemented: opt-in exact DNS hostname/port allowlist for trusted local reverse proxies, strict default loopback authority, no forwarded-header trust, and documented private Tailscale Serve deployment.
+
+
+## M11 · Read-only owner decision inbox
+
+Implemented: explicit bounded owner asks with rationale, scope, observed status and provenance, freshness, optional official approval-page links, and filtering. No decision submission, execution or inference.

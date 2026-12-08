@@ -50,3 +50,12 @@ Headless Chrome rendered the dashboard through that proxy at desktop and
 mobile widths. Tailscale Serve command syntax was checked against installed
 CLI help and its official documentation. No Tailscale configuration, access
 policy, certificate or phone connection was changed or exercised.
+
+## M11 owner decision inbox
+
+Validated all four explicit observation states, required rationale and scope,
+bounded records/IDs and exact official GitHub page link shapes. A local
+synthetic browser test displayed all four states, one operator-supplied
+public PR page link, no submission controls, status filtering, keyboard
+navigation and mobile overflow containment. The official link was not
+opened or used to submit anything. Go race/build/vet and Node tests passed.

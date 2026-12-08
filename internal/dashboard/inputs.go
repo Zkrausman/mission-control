@@ -53,6 +53,7 @@ func CombineSnapshots(inputs []Snapshot, now time.Time) (Snapshot, error) {
 		output.Reviews = append(output.Reviews, input.Reviews...)
 		output.Tasks = append(output.Tasks, input.Tasks...)
 		output.Milestones = append(output.Milestones, input.Milestones...)
+		output.Decisions = append(output.Decisions, input.Decisions...)
 	}
 	if !missing && !oldest.IsZero() {
 		output.GeneratedAt = oldest.UTC().Format(time.RFC3339)

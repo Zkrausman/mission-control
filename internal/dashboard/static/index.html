@@ -29,10 +29,11 @@
         <a class="nav-link" href="#milestones" aria-keyshortcuts="Alt+Shift+6"><span class="nav-icon">◇</span>Milestones</a>
         <a class="nav-link" href="#system-pressure" aria-keyshortcuts="Alt+Shift+7"><span class="nav-icon">◈</span>System pressure</a>
         <a class="nav-link" href="#view-settings" aria-keyshortcuts="Alt+Shift+8"><span class="nav-icon">⊞</span>Saved views</a>
+        <a class="nav-link" href="#decisions" aria-keyshortcuts="Alt+Shift+9"><span class="nav-icon">◇</span>Decision inbox</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M9</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M11</span></div>
       </div>
     </aside>
 
@@ -72,6 +73,7 @@
             <label class="inbox-toggle"><input type="checkbox" id="attention-show-ack"> Show acknowledged</label>
           </div>
           <p id="attention-info" class="section-note" role="status"></p>
+          <a id="owner-asks-link" class="source-link section-note" href="#decisions">Owner decision observations</a>
           <div id="attention-list" class="attention-list" tabindex="0" role="region" aria-label="Scrollable attention inbox items"></div>
         </section>
       <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
@@ -127,11 +129,16 @@
           </div>
           <div class="shortcut-list">
             <h3>Keyboard navigation</h3>
-            <p><kbd>/</kbd> Focus search</p><p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1–8</kbd> Navigate sections in sidebar order.</p>
+            <p><kbd>/</kbd> Focus search</p><p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1–9</kbd> Navigate sections in sidebar order.</p>
             <p>Shortcuts work outside form controls; standard Tab navigation is always available.</p>
           </div>
         </div>
         <p id="views-storage" class="section-note"></p><p id="view-message" role="status" class="section-note"></p>
+      </section>
+      <section id="decisions" class="panel decision-panel" aria-labelledby="decision-heading">
+        <div class="panel-heading"><div><div class="eyebrow">OWNER OBSERVATIONS</div><h2 id="decision-heading">Decision inbox</h2></div><span id="decision-pending" class="soft-count">—</span></div>
+        <p class="section-note">Recorded owner asks and observed outcomes. This inbox does not submit or infer approval.</p>
+        <div id="decision-list" class="decision-grid"></div>
       </section>
       <section id="milestones" class="data-panel panel milestone-panel" aria-labelledby="milestone-heading">
         <div class="panel-heading"><div><div class="eyebrow">05 / DELIVERY ROADMAP</div><h2 id="milestone-heading">Milestones &amp; dependencies</h2></div><span class="soft-count" id="milestone-total">—</span></div>
@@ -150,7 +157,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M9</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M11</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
