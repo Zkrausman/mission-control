@@ -1,0 +1,108 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"mission-control/internal/dashboard"
+)
+
+const maxSnapshotBytes = 1 << 20
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		log.Print(err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) == 0 {
+		return usageError()
+	}
+	switch args[0] {
+	case "validate":
+		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
+		path := flags.String("snapshot", "", "path to an explicitly supplied JSON snapshot")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 || *path == "" {
+			return fmt.Errorf("usage: mission-control validate --snapshot FILE")
+		}
+		snapshot, err := dashboard.ReadSnapshot(*path, maxSnapshotBytes)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("valid snapshot: %d projects, %d evidence records, %d reviews, %d tasks\n", len(snapshot.Projects), len(snapshot.Evidence), len(snapshot.Reviews), len(snapshot.Tasks))
+		return nil
+	case "serve":
+		flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+		path := flags.String("snapshot", "", "path to an explicitly supplied JSON snapshot")
+		addr := flags.String("addr", "127.0.0.1:8080", "loopback listen address")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 || *path == "" {
+			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080]")
+		}
+		if err := requireLoopback(*addr); err != nil {
+			return err
+		}
+		snapshot, err := dashboard.ReadSnapshot(*path, maxSnapshotBytes)
+		if err != nil {
+			return err
+		}
+		listener, err := net.Listen("tcp", *addr)
+		if err != nil {
+			return fmt.Errorf("listen on %s: %w", *addr, err)
+		}
+		defer listener.Close()
+
+		server := &http.Server{
+			Handler:           dashboard.NewHandler(snapshot),
+			ReadHeaderTimeout: 5 * time.Second,
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		go func() {
+			<-ctx.Done()
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = server.Shutdown(shutdownCtx)
+		}()
+		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve dashboard: %w", err)
+		}
+		return nil
+	default:
+		return usageError()
+	}
+}
+
+func requireLoopback(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("invalid listen address %q: %w", addr, err)
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil || !ip.IsLoopback() {
+		return fmt.Errorf("listen address must use a loopback IP (127.0.0.1 or ::1)")
+	}
+	return nil
+}
+
+func usageError() error {
+	return fmt.Errorf("usage: mission-control <serve|validate> --snapshot FILE")
+}
