@@ -2,9 +2,9 @@
 
 Mission Control is a local-first, read-only engineering operations cockpit. It brings project delivery signals, exact-head CI and test evidence, reviews, owner-supplied task history, and the work that needs attention into one responsive view.
 
-![Mission Control cockpit showing explicitly labeled synthetic projects, an exact-head evidence matrix, an attention queue, and recent observations](docs/cockpit-demo.png)
+![Mission Control cockpit showing explicitly labeled synthetic projects, an exact-head evidence matrix, an attention inbox, disabled system pressure panel, and project provenance](docs/cockpit-demo.png)
 
-*Screenshot of the bundled synthetic demonstration. No real project or account data is shown.*
+*Screenshot of the bundled synthetic demonstration with local metrics disabled. No real project or account data is shown.*
 
 The dashboard accepts one explicitly supplied JSON snapshot. It does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere. An optional CLI command imports bounded metadata from explicitly named public GitHub repositories. The dashboard itself remains local.
 
@@ -85,6 +85,12 @@ go run ./cmd/mission-control serve --snapshot fixtures/demo.json --system-metric
 ```
 
 Metrics are disabled by default and served only through the local `/api/system-metrics` endpoint. On Linux, CPU busy uses deltas of aggregate counters, RAM used uses total minus available memory, root-disk pressure uses total minus available filesystem capacity, and GPU busy is the mean of readable supported DRM device busy counters (at most eight indices). Unsupported or unavailable values remain unknown. A second sample is needed for CPU; samples are cached for two seconds. The reported GPU value covers readable supported devices only. Other operating systems report unavailable values. The panel explicitly labels real local OS samples even when the project snapshot is synthetic; metrics are never written to the project snapshot or transmitted by Mission Control.
+
+## M9 · Saved views and keyboard navigation
+
+The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Preferences and named views are stored only in the current browser; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
+
+Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+8` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
 
 ## Checks
 

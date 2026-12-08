@@ -23,3 +23,18 @@ network, layout, paint, animation playback or end-to-end latency. The larger
 fixture used five evidence records, five reviews and five tasks per project.
 It did not stress the maximum history length or assistive technology; these
 remain follow-up qualification work.
+
+
+## M5–M9 acceptance
+
+- M5: combined two explicit synthetic input files using the CLI and browser; project provenance and source age rendered at desktop and mobile widths. Live unauthenticated import of the public Mission Control repository validated.
+- M6: three supplied milestones and prerequisite edges rendered at desktop/mobile widths; timeline, history and dependency validation passed.
+- M7: browser acknowledgement/restore survived page reload; exact-head failure filtering and mobile overflow containment passed. Node regression covers disappearing and reappearing issues after HEAD changes.
+- M8: opt-in local Linux endpoint and browser panel accepted CPU, RAM and root filesystem readings; supported DRM GPU busy was unavailable on the test host and displayed unknown. Default-disabled endpoint verified. No actual local metrics are included in fixtures or screenshots.
+- M9: browser verified save/reload/load/delete, compact layout, panel visibility, navigation to hidden sections, search shortcut and mobile overflow containment.
+- Bounded M9 stress fixture: five independently valid input files with 50 projects, 250 evidence records, 250 reviews, 250 tasks, 100 milestones and 25 history events per task/milestone (8,750 events). The dependency map capped visible edges at 100 and closed history rendered no event rows until expansion; 25 events were available when expanded.
+
+Single-machine headless Chrome timings: 52.7 ms initial JavaScript render,
+median 1.65 ms and max 16.2 ms over twelve project filter interactions. These
+measure DOM construction and JavaScript only, excluding network, layout,
+paint and animation playback.

@@ -141,3 +141,19 @@ body { background:radial-gradient(ellipse at 80% 0%,#142334 0%,var(--bg) 65%); }
 
 .pressure-panel{border-top:2px solid #6de5ff}.pressure-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pressure-card{min-width:0;padding:12px;border:1px solid var(--line);background:var(--panel-2);border-radius:6px;display:grid;align-content:start;gap:6px}.pressure-value{font-size:27px;letter-spacing:-.03em}.pressure-meter{width:100%;height:12px;accent-color:var(--accent)}.pressure-meter::-webkit-meter-optimum-value{background:var(--accent)}.pressure-meter::-moz-meter-bar{background:var(--accent)}.pressure-card p{margin:0}
 @media(max-width:760px){.pressure-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pressure-value{font-size:22px}}
+
+[hidden]{display:none!important}
+.view-settings{border-top:2px solid var(--accent)}.settings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.settings-grid>div{min-width:0;border:1px solid var(--line);padding:13px;border-radius:6px;background:var(--panel-2)}.settings-grid h3{font-size:13px;margin:0 0 12px;color:var(--text);letter-spacing:.03em}.settings-grid label{display:grid;gap:4px;color:var(--muted);font-size:12px;margin-bottom:9px}.settings-grid select,.settings-grid input[type=text]{min-width:0;width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;min-height:36px;padding:7px}.settings-grid fieldset{border:1px solid var(--line);border-radius:5px;margin:0 0 10px;padding:8px}.settings-grid legend{font-size:11px;color:var(--muted)}.panel-toggles label{display:flex;align-items:center;gap:7px;margin:5px 0}.panel-toggles input{accent-color:var(--accent)}.settings-grid .clear-button{min-height:36px;margin-bottom:8px}.view-actions{display:flex;gap:8px}.shortcut-list p{color:var(--muted);font-size:12px}kbd{font:11px monospace;background:#0b121e;color:#d5e9f2;border:1px solid var(--line);border-radius:4px;padding:3px 5px}.view-settings>#view-message{margin:0}
+body.density-compact .panel{padding:11px;margin-bottom:10px}body.density-compact .metric-card{min-height:86px;padding:10px}body.density-compact .metric-number{font-size:27px}body.density-compact tbody td{padding:7px 8px}body.density-compact .intro{padding:16px 0 14px}body.density-compact .milestone-card,body.density-compact .project-card,body.density-compact .attention-item{padding:8px}body.density-compact .panel-heading{margin-bottom:8px}
+@media(max-width:760px){.settings-grid{grid-template-columns:1fr;gap:8px}}
+
+/* Keep the command overview compact even when the inbox contains many issues. */
+.operations-grid{align-items:start}.attention-list{max-height:340px;overflow-y:auto;overscroll-behavior-y:contain;padding:2px 5px 2px 1px;scrollbar-color:#45677a #142130}.attention-list:focus-visible{outline-offset:2px}
+@media(max-width:760px){.attention-list{max-height:360px}}
+@media(min-width:1101px){
+ .operations-grid:not(.second-grid){grid-template-areas:"matrix inbox" "pressure inbox";grid-template-rows:auto auto;align-items:start}
+ .command-panel{grid-area:matrix}.attention-panel{grid-area:inbox;align-self:stretch}.pressure-panel{grid-area:pressure}
+ .pressure-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pressure-card{padding:9px;gap:4px}.pressure-value{font-size:23px}
+ .attention-list{max-height:490px}
+}
