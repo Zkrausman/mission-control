@@ -283,25 +283,31 @@ func localStop(root string, cfg localConfig) error {
 		return err
 	}
 	if _, err := controlRequest(root, cfg, "stop"); err != nil {
-		return err
+		stopped, lockErr := workerStopped(root)
+		if lockErr != nil {
+			return lockErr
+		}
+		if !stopped {
+			return err
+		}
+		status.State = "stopped"
+		return printStatus(status)
 	}
+	// The acknowledged stop may close the socket while a new status request
+	// is being accepted. Wait for the lifetime lock, not a closing socket.
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
-		_, err := controlRequest(root, cfg, "status")
-		if isStopped(err) {
-			stopped, lockErr := workerStopped(root)
-			if lockErr != nil {
-				return lockErr
-			}
-			if stopped {
-				status.State = "stopped"
-				return printStatus(status)
-			}
-		} else if err != nil {
+		stopped, err := workerStopped(root)
+		if err != nil {
 			return err
+		}
+		if stopped {
+			status.State = "stopped"
+			return printStatus(status)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+
 	return fmt.Errorf("local worker did not stop")
 }
 

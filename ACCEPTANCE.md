@@ -83,3 +83,8 @@ init, start, idempotent start, status, live HTTP refresh, replacement,
 rollback, stop and restart with the original snapshot retained. No system
 service, global configuration, Tailscale setting or public listener is
 created by the kit. The same isolated smoke runs in CI.
+
+Initial PR CI exposed a shutdown-time EOF while polling the control socket.
+Stop now waits for release of the worker lifetime lock after acknowledging
+the fixed stop request. A focused regression reproduces the closing-socket
+transition, and the isolated restart smoke was rerun after the correction.
