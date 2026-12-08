@@ -60,3 +60,8 @@ Implemented: opt-in CPU/memory/I/O PSI windows and bounded in-memory sample hist
 ## M13 · Durable local deployment
 
 Implemented: SHA-256-pinned local binary and private state directory, validated atomic snapshot replacement and previous-version rollback, detached loopback worker, private Unix control socket for start/status/stop, and isolated restart acceptance.
+
+
+## M14 · Live mission map
+
+Implemented: paged interactive project lanes, milestone and latest CI/test nodes, real prerequisite edges with visible coverage counts, evidence/provenance drilldown, reduced-motion-aware local animation and mobile scrolling.

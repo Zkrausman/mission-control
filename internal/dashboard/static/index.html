@@ -9,6 +9,7 @@
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/attention.js" defer></script>
   <script src="/views.js" defer></script>
+  <script src="/mission-map.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -22,6 +23,7 @@
       <div class="nav-caption">MISSION CHANNELS</div>
       <nav>
         <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
+        <a class="nav-link" href="#mission-map"><span class="nav-icon">◎</span>Mission map</a>
         <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
         <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews" aria-keyshortcuts="Alt+Shift+4"><span class="nav-icon">▤</span>Reviews</a>
@@ -33,7 +35,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M12</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M14</span></div>
       </div>
     </aside>
 
@@ -59,6 +61,14 @@
         <article class="metric-card"><div class="metric-top"><span>STALLED / AWAITING</span><span class="metric-icon coral">◷</span></div><strong id="task-count" class="metric-number">—</strong><small>Explicit task status only</small></article>
       </section>
 
+      <section id="mission-map" class="panel map-panel" aria-labelledby="map-heading">
+        <div class="panel-heading"><div><div class="eyebrow">LIVE SNAPSHOT / MISSION GEOMETRY</div><h2 id="map-heading">Mission map</h2></div><span id="map-freshness" class="live-caption">Snapshot age unknown</span></div>
+        <p class="section-note">Interactive observed projects, declared milestone prerequisites and latest supplied CI/test events. Refresh the snapshot to update; motion reflects changes in the view, not simulated activity.</p>
+        <div class="map-controls"><button id="map-previous" class="clear-button" type="button">Previous projects</button><span id="map-page" role="status" class="soft-count">—</span><button id="map-next" class="clear-button" type="button">Next projects</button><span class="map-legend"><i class="membership-swatch"></i> Membership <i class="dependency-swatch"></i> Declared prerequisite</span></div>
+        <div id="map-scroller" class="map-scroller" tabindex="0" role="region" aria-label="Scrollable mission map"><div id="map-canvas"></div></div>
+        <p id="map-coverage" class="section-note"></p>
+        <div id="map-detail" class="map-detail" aria-label="Selected map observation"></div>
+      </section>
       <div class="operations-grid">
         <section class="panel command-panel" aria-labelledby="matrix-heading">
           <div class="panel-heading"><div><div class="eyebrow">01 / REVISION EVIDENCE</div><h2 id="matrix-heading">Project health matrix</h2></div><span class="live-caption">Exact-head observations</span></div>
@@ -122,6 +132,7 @@
             <h3>Display layout</h3>
             <label>Density <select id="view-density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
             <fieldset class="panel-toggles"><legend>Show panels</legend>
+              <label><input type="checkbox" id="toggle-mission-map" checked> Mission map</label>
               <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
               <label><input type="checkbox" id="toggle-pressure-trends" checked> Stall trends</label>
               <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
@@ -167,7 +178,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M12</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M14</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
