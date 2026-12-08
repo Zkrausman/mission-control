@@ -20,3 +20,8 @@ Implemented: cockpit overview with exact-head matrix, attention queue, recent ob
 ## M5 · Explicit project health inputs
 
 Implemented: bounded multi-snapshot loading, project observation provenance and age, atomic last-good refresh, and local-only HTTP authority.
+
+
+## M6 · Milestone timeline and dependencies
+
+Implemented: validated explicit milestones, chronological owner-supplied delivery history, due-date ordering, bounded prerequisite map and timeline observations persisted in the input snapshot.

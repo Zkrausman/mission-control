@@ -66,7 +66,7 @@ function fillProjectFilter(projects) {
 
 function fillStatusFilter(snapshot) {
   const values = new Set();
-  for (const list of [snapshot.evidence || [], snapshot.reviews || [], snapshot.tasks || []]) {
+  for (const list of [snapshot.evidence || [], snapshot.reviews || [], snapshot.tasks || [], snapshot.milestones || []]) {
     for (const item of list) values.add(list === snapshot.evidence ? (state.view.revision_evidence[item.id]?.current_status || "unknown") : (item.status || "unknown"));
   }
   const select = $("status-filter");
@@ -153,6 +153,10 @@ function renderTimeline(projects) {
     for(const event of task.history||[]) events.push({project:task.project_id,title:task.title,status:event.status,at:event.timestamp,kind:"Task history"});
     if(!task.history?.length&&task.updated_at) events.push({project:task.project_id,title:task.title,status:task.status,at:task.updated_at,kind:"Task status"});
   }
+  for(const m of state.snapshot.milestones||[]){
+    for(const event of m.history||[])events.push({project:m.project_id,title:m.title,status:event.status,at:event.timestamp,kind:"Milestone history"});
+    if(!m.history?.length&&m.observed_at)events.push({project:m.project_id,title:m.title,status:m.status,at:m.observed_at,kind:"Milestone observation"});
+  }
   events.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   for(const event of events.slice(0,5)) {
     const row=el("li"); const text=el("div","timeline-body");
@@ -182,6 +186,46 @@ function renderDrilldown(projects) {
   }
   if(rows.length>4)root.append(el("p","section-note",`Showing 4 of ${rows.length} records. Full filtered tables below.`));
   if(!rows.length) root.append(emptyState("No records supplied","Project head alone is not evidence."));
+}
+
+function renderMilestones(projects) {
+  const root=$("milestone-list"), graph=$("dependency-graph");
+  root.replaceChildren();graph.replaceChildren();
+  const all=state.snapshot.milestones||[];
+  const byID=new Map(all.map(m=>[m.id,m]));
+  const items=all.filter(m=>recordMatches(m,projects.get(m.project_id),"milestone")).sort((a,b)=>(a.due_at?Date.parse(a.due_at):Infinity)-(b.due_at?Date.parse(b.due_at):Infinity));
+  $("milestone-total").textContent=String(items.length);
+  if(!items.length){root.append(emptyState("No matching milestone observations","Declare milestones and dependencies in the supplied snapshot."));graph.append(el("p","section-note","No dependencies in view."));return}
+  // Draw a compact dependency list instead of inventing schedule coordinates.
+  let edges=0;
+  for(const item of items) {
+    const node=el("article","milestone-card");
+    const head=el("div","drill-row");head.append(el("strong","",item.title),statusPill(item.status));node.append(head);
+    node.append(el("p","secondary-cell",projects.get(item.project_id)?.name||"Unknown"));
+    if(item.due_at)node.append(el("p","secondary-cell","Due · "+dateLabel(item.due_at)));
+    else node.append(el("p","secondary-cell","Due date unknown"));
+    const fresh=freshness(item.observed_at);
+    node.append(el("p",`freshness ${fresh.className}`,fresh.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
+    if(item.history?.length){
+      const details=el("details","history");details.append(el("summary","","Delivery history · "+item.history.length+" observations"));
+      const list=el("ol");
+      for(const evt of item.history){const entry=el("li");entry.append(el("strong","",titleCase(evt.status)+" · "+dateLabel(evt.timestamp)),el("div","",evt.note||"No note"),provenance(evt.provenance));list.append(entry)}
+      details.append(list);node.append(details);
+    }
+    root.append(node);
+    for(const dep of item.depends_on||[]){
+      edges++;
+      if(edges>100)continue;
+      const previous=byID.get(dep);
+      const row=el("div","dependency-edge");
+      const from=el("div","dependency-node");from.append(el("strong","",previous?.title||dep),statusPill(previous?.status||"unknown"));
+      const to=el("div","dependency-node");to.append(el("strong","",item.title),statusPill(item.status));
+      const arrow=el("span","dependency-arrow","→");arrow.setAttribute("aria-label","prerequisite for");
+      row.append(from,arrow,to);graph.append(row);
+    }
+  }
+  if(edges>100)graph.append(el("p","section-note",`Showing 100 of ${edges} declared dependency edges. See JSON view or filter by project.`));
+  if(!graph.childElementCount)graph.append(el("p","section-note","No explicit dependencies in view."));
 }
 
 function renderProjects() {
@@ -351,6 +395,7 @@ function renderFiltered(projects = projectMap()) {
   renderEvidence(projects);
   renderReviews(projects);
   renderTasks(projects);
+ renderMilestones(projects);
   performance.mark("mc-filter-end");
   performance.measure("mc-filter","mc-filter-start","mc-filter-end");
   performance.clearMarks("mc-filter-start");performance.clearMarks("mc-filter-end");

@@ -50,7 +50,7 @@ This adapter is read-only and unauthenticated. Its automated tests use synthetic
 
 ## Snapshot format
 
-See [`fixtures/demo.json`](fixtures/demo.json) for a complete synthetic example. Version 1 has four collections: `projects`, `evidence`, `reviews`, and `tasks`. Each record has a stable generic ID, project ID, explicit status, and provenance (`source`, plus an optional reference). Evidence kinds are `ci` and `test`; evidence statuses are `passed`, `failed`, `running`, `pending`, `skipped`, `neutral`, `cancelled`, and `unknown`; review statuses are `approved`, `changes_requested`, `pending`, and `unknown`; task statuses are `open`, `in_progress`, `stalled`, `awaiting_owner`, `done`, and `unknown`. Timestamps use RFC3339. Missing observation timestamps or explicit `unknown` statuses stay visible as unknown. Evidence older than 24 hours is labeled stale by the browser; this age is a display rule, not a claim about whether a check is still valid.
+See [`fixtures/demo.json`](fixtures/demo.json) for a complete synthetic example. Version 1 includes four original collections: `projects`, `evidence`, `reviews`, and `tasks`. Each record has a stable generic ID, project ID, explicit status, and provenance (`source`, plus an optional reference). Evidence kinds are `ci` and `test`; evidence statuses are `passed`, `failed`, `running`, `pending`, `skipped`, `neutral`, `cancelled`, and `unknown`; review statuses are `approved`, `changes_requested`, `pending`, and `unknown`; task statuses are `open`, `in_progress`, `stalled`, `awaiting_owner`, `done`, and `unknown`. Timestamps use RFC3339. Missing observation timestamps or explicit `unknown` statuses stay visible as unknown. Evidence older than 24 hours is labeled stale by the browser; this age is a display rule, not a claim about whether a check is still valid.
 
 The decoder rejects unknown JSON fields, duplicate IDs, invalid statuses or references, malformed or future timestamps, absolute filesystem paths, credential-like strings, oversized files, and collections beyond 50 projects or 250 records of each other type. Keep supplied records generic and remove private project names, paths, credentials, and other sensitive details before importing. The synthetic fixture contains no live telemetry. The Go implementation has no third-party dependencies. The local browser bundle includes Anime.js 4.2.2 (MIT), pinned to the official npm release and served from embedded assets. See [third-party notices](THIRD_PARTY.md).
 
@@ -65,6 +65,12 @@ Task records may include up to 25 owner-supplied history events in strictly incr
 ## M4 · Operations cockpit
 
 The overview shows an exact-head health matrix, attention queue of explicitly failed checks, requested changes and blocked/awaiting-owner tasks, recent timestamped observations, project cards and a source/freshness drilldown. The synthetic demo is marked explicitly. Source links are limited to GitHub workflow run and pull request references; all other provenance remains text. Animations run on snapshot load or refresh only and respect reduced-motion preferences. The dashboard uses local static assets and does not contact a CDN.
+
+## M6 · Delivery milestones and dependencies
+
+A snapshot can also provide up to 100 `milestones`, each with a stable ID, project ID, title, status, observation timestamp, optional RFC3339 due date, provenance, up to 25 history events and up to 12 explicit prerequisite IDs (`depends_on`). Dependencies must refer to other milestones in the same validated input, cannot repeat or form cycles, and are never inferred. The latest history event must match the current observation. Milestones are ordered by their supplied due dates and have expandable delivery history. The map draws declared prerequisite arrows, displaying at most 100 edges at once and indicating when more exist.
+
+The operator maintains the persistent input file; Mission Control neither creates milestones nor writes history. A later refresh reads the updated file, while restarting the server restores the observations already stored in that file.
 
 ## Checks
 

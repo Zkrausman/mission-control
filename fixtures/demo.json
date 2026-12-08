@@ -285,5 +285,92 @@
         }
       ]
     }
+  ],
+  "milestones": [
+    {
+      "id": "atlas-milestone",
+      "project_id": "atlas",
+      "title": "Service contract review",
+      "status": "done",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "due_at": "2026-12-09T17:00:00Z",
+      "provenance": {
+        "source": "Synthetic owner milestone log",
+        "reference": "demo observation"
+      },
+      "history": [
+        {
+          "timestamp": "2026-12-04T10:00:00Z",
+          "status": "open",
+          "note": "Contract scope recorded.",
+          "provenance": {
+            "source": "Synthetic owner milestone log",
+            "reference": "demo observation"
+          }
+        },
+        {
+          "timestamp": "2026-12-08T08:20:00Z",
+          "status": "done",
+          "note": "Owner accepted review evidence.",
+          "provenance": {
+            "source": "Synthetic owner milestone log",
+            "reference": "demo observation"
+          }
+        }
+      ]
+    },
+    {
+      "id": "notes-milestone",
+      "project_id": "field-notes",
+      "title": "Documentation handoff",
+      "status": "stalled",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "due_at": "2026-12-10T17:00:00Z",
+      "depends_on": [
+        "atlas-milestone"
+      ],
+      "provenance": {
+        "source": "Synthetic owner milestone log",
+        "reference": "demo observation"
+      },
+      "history": [
+        {
+          "timestamp": "2026-12-08T08:20:00Z",
+          "status": "stalled",
+          "note": "Awaiting reconciled examples.",
+          "provenance": {
+            "source": "Synthetic owner milestone log",
+            "reference": "demo observation"
+          }
+        }
+      ]
+    },
+    {
+      "id": "orbit-milestone",
+      "project_id": "orbit-ui",
+      "title": "Preview release candidate",
+      "status": "in_progress",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "due_at": "2026-12-12T17:00:00Z",
+      "depends_on": [
+        "atlas-milestone",
+        "notes-milestone"
+      ],
+      "provenance": {
+        "source": "Synthetic owner milestone log",
+        "reference": "demo observation"
+      },
+      "history": [
+        {
+          "timestamp": "2026-12-08T08:20:00Z",
+          "status": "in_progress",
+          "note": "Preview changes under review.",
+          "provenance": {
+            "source": "Synthetic owner milestone log",
+            "reference": "demo observation"
+          }
+        }
+      ]
+    }
   ]
 }
