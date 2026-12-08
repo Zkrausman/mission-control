@@ -168,6 +168,8 @@ function renderDrilldown(projects) {
   const project=selected||projects.values().next().value;
   $("drill-prompt").textContent=project?(selected?"Selected: ":"Preview: ")+project.name+" · "+(project.head_sha||"head unknown"):"No projects supplied.";
   if(!project)return;
+  const observed=freshness(project.observed_at);
+  root.append(el("p",`freshness ${observed.className}`,`Head observation · ${observed.label} · ${dateLabel(project.observed_at)}`),provenance(project.provenance));
   const data=summarise(project);
   const rows=[...data.records.map(r=>({title:r.name,status:state.view.revision_evidence[r.id]?.current_status||"unknown",at:r.observed_at,provenance:r.provenance,detail:state.view.revision_evidence[r.id]?.relation})),
     ...data.reviews.map(r=>({title:r.title,status:r.status,at:r.observed_at,provenance:r.provenance,detail:"review"})),
@@ -199,6 +201,9 @@ function renderProjects() {
     card.append(top);
     card.append(el("p", "project-description", project.description || "No description supplied"));
     card.append(el("p","secondary-cell", project.head_sha ? "Head · "+project.head_sha : "Head unknown"));
+    const observed=freshness(project.observed_at);
+    card.append(el("p",`freshness ${observed.className}`,`Project observation · ${observed.label} · ${dateLabel(project.observed_at)}`));
+    card.append(provenance(project.provenance));
     const signals = el("div", "project-signals");
       const reviewCount = (state.snapshot.reviews || []).filter((item) => item.project_id === project.id).length;
     const current = summarise(project).counts;

@@ -7,19 +7,34 @@
       "id": "atlas",
       "name": "Atlas Service",
       "description": "Synthetic service delivery signals",
-      "head_sha": "1111111111111111111111111111111111111111"
+      "head_sha": "1111111111111111111111111111111111111111",
+      "provenance": {
+        "source": "Synthetic owner snapshot",
+        "reference": "demo project"
+      },
+      "observed_at": "2026-12-08T08:20:00Z"
     },
     {
       "id": "field-notes",
       "name": "Field Notes",
       "description": "Synthetic documentation workflow",
-      "head_sha": "2222222222222222222222222222222222222222"
+      "head_sha": "2222222222222222222222222222222222222222",
+      "provenance": {
+        "source": "Synthetic owner snapshot",
+        "reference": "demo project"
+      },
+      "observed_at": "2026-12-08T08:20:00Z"
     },
     {
       "id": "orbit-ui",
       "name": "Orbit UI",
       "description": "Synthetic interface project",
-      "head_sha": "3333333333333333333333333333333333333333"
+      "head_sha": "3333333333333333333333333333333333333333",
+      "provenance": {
+        "source": "Synthetic owner snapshot",
+        "reference": "demo project"
+      },
+      "observed_at": "2026-12-08T08:20:00Z"
     }
   ],
   "evidence": [

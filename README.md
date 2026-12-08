@@ -24,7 +24,17 @@ go run ./cmd/mission-control validate --snapshot ./delivery-snapshot.json
 go run ./cmd/mission-control serve --snapshot ./delivery-snapshot.json --addr 127.0.0.1:8090
 ```
 
-The input is a regular file capped at 1 MiB. The server loads it at startup. Refresh snapshot rereads only that configured file, once per request with a one-second cooldown and one read in flight. Invalid or missing replacements leave the last validated snapshot visible and marked stale. Replace the input atomically; the server never writes it. The web server exposes only the embedded dashboard and the supplied snapshot API. It does not serve arbitrary files or execute programs.
+Each input is a regular file capped at 1 MiB. The server loads it at startup. Refresh snapshot rereads only that configured file, once per request with a one-second cooldown and one read in flight. Invalid or missing replacements leave the last validated snapshot visible and marked stale. Replace the input atomically; the server never writes it. The web server exposes only the embedded dashboard and the supplied snapshot API. It does not serve arbitrary files or execute programs.
+
+## M5 · Multiple explicit health inputs
+
+Pass `--snapshot` up to five times to combine owner-supplied local project observations and separately exported public GitHub metadata. For example:
+
+```sh
+go run ./cmd/mission-control serve --snapshot ./delivery-snapshot.json --snapshot ./github-snapshot.json
+```
+
+Each input must validate independently, project and record IDs must be unique across inputs, and synthetic and non-synthetic data cannot be mixed. The combined limits remain 50 projects and 250 records per collection. The oldest supplied generation time determines combined snapshot age; a missing timestamp remains unknown. Project-level `observed_at` and `provenance` are optional and shown separately from individual check timestamps. GitHub project observations are timestamped when the public branch reference was read. Refresh rereads the same bounded input list, retaining all previous valid observations if any input fails. The server does not request GitHub or transmit local snapshots.
 
 ## M2 · Public GitHub metadata
 
