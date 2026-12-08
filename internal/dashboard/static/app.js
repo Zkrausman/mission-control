@@ -32,6 +32,7 @@ function freshness(timestamp) {
 }
 
 function statusClass(status) {
+  if(status==="stale")return "status-stale";
   if (["passed", "approved", "done"].includes(status)) return "status-good";
   if (["failed", "changes_requested", "stalled"].includes(status)) return "status-bad";
   if (["awaiting_owner", "pending"].includes(status)) return "status-warn";
@@ -100,7 +101,7 @@ function summarise(project) {
   for(const record of records) counts[state.view.revision_evidence[record.id]?.current_status||"unknown"]++;
   const reviews=(state.snapshot.reviews||[]).filter(r=>r.project_id===project.id);
   const tasks=(state.snapshot.tasks||[]).filter(t=>t.project_id===project.id);
-  const blocked=tasks.filter(t=>["stalled","awaiting_owner"].includes(t.status)).length;
+  const blocked=[...tasks,...(state.snapshot.milestones||[]).filter(m=>m.project_id===project.id)].filter(t=>["stalled","awaiting_owner"].includes(t.status)).length;
   const changes=reviews.filter(r=>r.status==="changes_requested").length;
   return {records,counts,reviews,tasks,blocked,changes,attention:counts.failed+changes+blocked};
 }
@@ -125,23 +126,50 @@ function renderMatrix(projects) {
   }
 }
 
+const ACK_KEY="mission-control.attention.v1";
+let acknowledgementStorage=true;
+let acknowledged=[];
+try { acknowledged=MissionAttention.normalise(JSON.parse(localStorage.getItem(ACK_KEY)||"[]")); }
+catch { acknowledgementStorage=false; }
+function persistAcknowledgements() {
+  try { localStorage.setItem(ACK_KEY,JSON.stringify(acknowledged)); }
+  catch { acknowledgementStorage=false; }
+}
+function updateAcknowledgement(key,wasAcknowledged) {
+  acknowledged=wasAcknowledged?MissionAttention.restore(acknowledged,key):MissionAttention.acknowledge(acknowledged,key);
+  persistAcknowledgements();
+  renderAttention(projectMap());
+  $("attention-reason").focus();
+}
+
 function renderAttention(projects) {
   const list=$("attention-list");list.replaceChildren();
-  const queue=[];
-  for(const task of state.snapshot.tasks||[]) {
-    if(["stalled","awaiting_owner"].includes(task.status)) queue.push({project:task.project_id,title:task.title,status:task.status,at:task.updated_at});
+  const selected=$("attention-project").value;
+  $("attention-project").length=1;
+  for(const project of projects.values()){
+    const option=el("option","",project.name);option.value=project.id;$("attention-project").append(option);
   }
-  for(const review of state.snapshot.reviews||[]) if(review.status==="changes_requested") queue.push({project:review.project_id,title:review.title,status:review.status,at:review.observed_at});
-  for(const record of state.snapshot.evidence||[]) if(state.view.revision_evidence[record.id]?.current_status==="failed") queue.push({project:record.project_id,title:record.name,status:"failed",at:record.observed_at});
-  $("attention-count").textContent=String(queue.length);
-  if(!queue.length) return list.append(emptyState("No explicit blockers supplied","This does not establish that all work is healthy."));
-  for(const item of queue.slice(0,6)) {
-    const card=el("button","attention-item");card.type="button";
-    const body=el("span","attention-body");body.append(el("strong","",item.title),el("small","",projects.get(item.project)?.name||"Unknown"));
-    card.append(statusPill(item.status),body,el("span","attention-arrow","↗"));
-    card.addEventListener("click",()=>selectProject(item.project));list.append(card);
+  $("attention-project").value=projects.has(selected)?selected:"";
+  const queue=MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now());
+  const ack=new Set(acknowledged);
+  const unacknowledged=queue.filter(i=>!ack.has(i.key)).length;
+  $("attention-count").textContent=String(unacknowledged);
+  const reason=$("attention-reason").value,project=$("attention-project").value,show=$("attention-show-ack").checked;
+  const visible=queue.filter(item=>(!reason||item.reason===reason)&&(!project||item.project===project)&&(show||!ack.has(item.key)));
+  $("attention-info").textContent=`${unacknowledged} unacknowledged of ${queue.length} issues · ${visible.length} matching${acknowledgementStorage?" · Local browser only":" · Session only (storage unavailable)"}`;
+  if(!visible.length)return list.append(emptyState("No matching inbox items","Acknowledging an item does not resolve its underlying status."));
+  for(const item of visible.slice(0,20)){
+    const card=el("article","attention-item");
+    const body=el("div","attention-body");
+    const open=el("button","project-select",item.title);open.type="button";open.addEventListener("click",()=>selectProject(item.project));
+    body.append(open,el("small","",(projects.get(item.project)?.name||"Unknown")+" · "+dateLabel(item.at)));
+    if(item.provenance)body.append(provenance(item.provenance));
+    const was=ack.has(item.key);
+    const button=el("button","inbox-ack",was?"Restore":"Acknowledge");button.type="button";button.setAttribute("aria-label",(was?"Restore ":"Acknowledge ")+item.title+" · "+item.reason);
+    button.addEventListener("click",()=>updateAcknowledgement(item.key,was));
+    card.append(statusPill(item.status),body,button);list.append(card);
   }
-  if(queue.length>6) list.append(el("p","section-note",`Showing 6 of ${queue.length} supplied attention items. See full record tables below.`));
+  if(visible.length>20)list.append(el("p","section-note",`Showing 20 of ${visible.length} matches. Refine the reason or project filter to see more.`));
 }
 
 function renderTimeline(projects) {
@@ -431,6 +459,10 @@ async function init(refresh = false) {
     if (!response.ok) throw new Error(`Snapshot request returned ${response.status}`);
     state.view = await response.json();
     state.snapshot = state.view.snapshot;
+    if(state.view.refresh_state==="ready"){
+      acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));
+      persistAcknowledgements();
+    }
     fillProjectFilter(state.snapshot.projects || []);
     fillStatusFilter(state.snapshot);
     $("project-filter").value = state.project;
@@ -469,5 +501,6 @@ $("clear-filters").addEventListener("click", () => {
 matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>{
   if(event.matches&&state.animation){for(const animation of state.animation)animation.cancel();state.animation=null;for(const node of document.querySelectorAll(".metric-card,.command-panel,.attention-panel,.timeline li,.attention-item .status-pill")){node.style.removeProperty("opacity");node.style.removeProperty("transform");}}
 });
+for(const id of ["attention-reason","attention-project","attention-show-ack"]) $(id).addEventListener("change",()=>{if(state.snapshot)renderAttention(projectMap())});
 $("refresh").addEventListener("click", () => init(true));
 init();

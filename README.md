@@ -72,12 +72,17 @@ A snapshot can also provide up to 100 `milestones`, each with a stable ID, proje
 
 The operator maintains the persistent input file; Mission Control neither creates milestones nor writes history. A later refresh reads the updated file, while restarting the server restores the observations already stored in that file.
 
+## M7 · Local attention inbox
+
+The inbox distinguishes current-head failures, owner decisions, stalled work, requested review changes and timestamped observations older than 24 hours. Unknown timestamps are not called stale. Filter by reason or project. Acknowledgements are retained in this browser only (up to 500 issue identities), and can be restored with **Show acknowledged**. A changed observation timestamp or revision is a new issue; an issue removed by a successfully loaded snapshot loses its acknowledgement if it later returns. No upstream status is changed, and acknowledgements are never sent to the server or GitHub.
+
 ## Checks
 
 ```sh
 go test -race ./...
 go build ./...
 go vet ./...
+node --test tests/*.test.cjs
 ```
 
 The same Go checks run in GitHub Actions. See [local acceptance evidence](ACCEPTANCE.md) for browser and bounded-fixture results.
