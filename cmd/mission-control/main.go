@@ -17,6 +17,7 @@ import (
 
 	"mission-control/internal/dashboard"
 	"mission-control/internal/githubmeta"
+	"mission-control/internal/localmetrics"
 )
 
 const maxSnapshotBytes = 1 << 20
@@ -54,6 +55,7 @@ func run(args []string) error {
 		var paths snapshotFlags
 		flags.Var(&paths, "snapshot", "explicit snapshot path (repeat up to five times)")
 		addr := flags.String("addr", "127.0.0.1:8080", "loopback listen address")
+		enableMetrics := flags.Bool("system-metrics", false, "opt in to aggregate local OS pressure readings")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -73,8 +75,12 @@ func run(args []string) error {
 		}
 		defer listener.Close()
 
+		metrics := localmetrics.Disabled
+		if *enableMetrics {
+			metrics = localmetrics.New().Read
+		}
 		server := &http.Server{
-			Handler:           loopbackHostOnly(dashboard.NewStoreHandler(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now))),
+			Handler:           loopbackHostOnly(dashboard.NewStoreHandlerWithMetrics(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now), metrics)),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

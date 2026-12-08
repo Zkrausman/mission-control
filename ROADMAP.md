@@ -30,3 +30,8 @@ Implemented: validated explicit milestones, chronological owner-supplied deliver
 ## M7 · Attention inbox
 
 Implemented: exact-head failed checks, stale observations, owner decisions, stalled milestones/tasks and review changes; reason/project filters and reversible browser-local acknowledgements with bounded storage.
+
+
+## M8 · Local aggregate system pressure
+
+Implemented: opt-in loopback CPU, RAM, supported DRM GPU busy and root filesystem pressure readings on Linux; bounded sampling/cache, source labels and unknown states. No process inspection or settings changes.
