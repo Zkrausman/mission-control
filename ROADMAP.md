@@ -6,7 +6,7 @@ Delivered: typed bounded JSON snapshot, synthetic fixture, loopback-only read-on
 
 ## M2 · Read-only GitHub metadata adapter
 
-Add an opt-in adapter that reads bounded project, workflow, check, and review metadata from GitHub. Keep it read-only, avoid repository-content crawling, and show source and observation time for every imported signal.
+Implemented locally as an opt-in adapter that reads bounded project, workflow, and open pull request review metadata from explicitly named public GitHub repositories. It is unauthenticated and read-only, avoids repository-content crawling, and records source and observation time. Live GitHub endpoint acceptance remains unverified.
 
 ## M3 · Owner-supplied task evidence and history
 

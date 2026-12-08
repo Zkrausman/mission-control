@@ -20,6 +20,18 @@ go run ./cmd/mission-control serve --snapshot ./delivery-snapshot.json --addr 12
 
 The path is read once at startup, capped at 1 MiB, and kept in memory for the lifetime of the process. The web server exposes only the embedded dashboard and the supplied snapshot API. It does not serve arbitrary files or execute programs.
 
+## M2 · Public GitHub metadata
+
+The optional `github-snapshot` command fetches public repository metadata, up to 10 recent workflow runs, up to 10 open pull requests, and up to 100 reviews for each returned pull request. It accepts only explicitly supplied `OWNER/NAME` values, up to five repositories per call. It makes bounded `GET` requests to `api.github.com`, sends no authorization header, refuses private or unavailable repositories, does not follow redirects, and never reads repository files or writes to GitHub. Responses are capped at 256 KiB each. Snapshot JSON is written to standard output for you to save or pipe explicitly:
+
+```sh
+go run ./cmd/mission-control github-snapshot --repository example/atlas-service > github-snapshot.json
+go run ./cmd/mission-control validate --snapshot github-snapshot.json
+go run ./cmd/mission-control serve --snapshot github-snapshot.json
+```
+
+This adapter is read-only and unauthenticated. Its tests use only synthetic JSON fixtures and an in-memory HTTP transport; no live GitHub endpoint was contacted during development.
+
 ## Snapshot format
 
 See [`fixtures/demo.json`](fixtures/demo.json) for a complete synthetic example. Version 1 has four collections: `projects`, `evidence`, `reviews`, and `tasks`. Each record has a stable generic ID, project ID, explicit status, and provenance (`source`, plus an optional reference). Evidence kinds are `ci` and `test`; evidence statuses are `passed`, `failed`, `running`, and `unknown`; review statuses are `approved`, `changes_requested`, `pending`, and `unknown`; task statuses are `open`, `in_progress`, `stalled`, `awaiting_owner`, `done`, and `unknown`. Timestamps use RFC3339. Missing observation timestamps or explicit `unknown` statuses stay visible as unknown. Evidence older than 24 hours is labeled stale by the browser; this age is a display rule, not a claim about whether a check is still valid.

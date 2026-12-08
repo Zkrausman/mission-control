@@ -145,10 +145,10 @@ func (s Snapshot) Validate(now time.Time) error {
 			return fmt.Errorf("duplicate project id %q", project.ID)
 		}
 		projectIDs[project.ID] = struct{}{}
-		if err := validateText(fmt.Sprintf("projects[%d].name", i), project.Name, 100, true); err != nil {
+		if err := validateText(fmt.Sprintf("projects[%d].name", i), project.Name, 140, true); err != nil {
 			return err
 		}
-		if err := validateText(fmt.Sprintf("projects[%d].description", i), project.Description, 240, false); err != nil {
+		if err := validateText(fmt.Sprintf("projects[%d].description", i), project.Description, 350, false); err != nil {
 			return err
 		}
 	}
@@ -162,7 +162,7 @@ func (s Snapshot) Validate(now time.Time) error {
 		if evidence.Kind != "ci" && evidence.Kind != "test" {
 			return fmt.Errorf("%s.kind must be ci or test", prefix)
 		}
-		if err := validateText(prefix+".name", evidence.Name, 120, true); err != nil {
+		if err := validateText(prefix+".name", evidence.Name, 240, true); err != nil {
 			return err
 		}
 		if !oneOf(evidence.Status, "passed", "failed", "running", "unknown") {
@@ -177,7 +177,7 @@ func (s Snapshot) Validate(now time.Time) error {
 		if err := validateRecordBase(prefix, review.ID, review.ProjectID, projectIDs, review.Provenance, seen); err != nil {
 			return err
 		}
-		if err := validateText(prefix+".title", review.Title, 160, true); err != nil {
+		if err := validateText(prefix+".title", review.Title, 240, true); err != nil {
 			return err
 		}
 		if !oneOf(review.Status, "approved", "changes_requested", "pending", "unknown") {
@@ -225,7 +225,7 @@ func validateRecordBase(prefix, id, projectID string, projectIDs map[string]stru
 	if err := validateText(prefix+".provenance.source", provenance.Source, 80, true); err != nil {
 		return err
 	}
-	return validateText(prefix+".provenance.reference", provenance.Reference, 120, false)
+	return validateText(prefix+".provenance.reference", provenance.Reference, 240, false)
 }
 
 func validateID(field, value string) error {

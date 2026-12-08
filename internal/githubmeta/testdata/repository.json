@@ -1,0 +1,7 @@
+{
+  "private": false,
+  "full_name": "example/atlas-service",
+  "name": "atlas-service",
+  "description": "Synthetic public repository for Mission Control adapter tests",
+  "default_branch": "main"
+}
