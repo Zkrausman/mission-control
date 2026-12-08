@@ -29,15 +29,16 @@ var (
 // Snapshot is a deliberately small allowlist of generic delivery facts. It has
 // no arbitrary metadata maps, repository crawler configuration, or commands.
 type Snapshot struct {
-	Synthetic   bool        `json:"synthetic,omitempty"`
-	Version     string      `json:"version"`
-	GeneratedAt string      `json:"generated_at,omitempty"`
-	Projects    []Project   `json:"projects"`
-	Evidence    []Evidence  `json:"evidence"`
-	Reviews     []Review    `json:"reviews"`
-	Tasks       []Task      `json:"tasks"`
-	Milestones  []Milestone `json:"milestones,omitempty"`
-	Decisions   []Decision  `json:"decisions,omitempty"`
+	Synthetic    bool          `json:"synthetic,omitempty"`
+	Version      string        `json:"version"`
+	GeneratedAt  string        `json:"generated_at,omitempty"`
+	Projects     []Project     `json:"projects"`
+	Evidence     []Evidence    `json:"evidence"`
+	Reviews      []Review      `json:"reviews"`
+	Tasks        []Task        `json:"tasks"`
+	Milestones   []Milestone   `json:"milestones,omitempty"`
+	Decisions    []Decision    `json:"decisions,omitempty"`
+	PullRequests []PullRequest `json:"pull_requests,omitempty"`
 }
 
 type Project struct {
@@ -62,6 +63,8 @@ type Evidence struct {
 	Name       string     `json:"name"`
 	Status     string     `json:"status"`
 	ObservedAt string     `json:"observed_at,omitempty"`
+	QueuedAt   string     `json:"queued_at,omitempty"`
+	StartedAt  string     `json:"started_at,omitempty"`
 	Provenance Provenance `json:"provenance"`
 }
 
@@ -214,7 +217,7 @@ func (s Snapshot) Validate(now time.Time) error {
 		if !oneOf(evidence.Status, "passed", "failed", "running", "pending", "skipped", "neutral", "cancelled", "unknown") {
 			return fmt.Errorf("%s.status is invalid", prefix)
 		}
-		if err := validateOptionalTimestamp(prefix+".observed_at", evidence.ObservedAt, now); err != nil {
+		if err := validateOrderedDates(prefix, now, lifecycleField{"queued_at", evidence.QueuedAt}, lifecycleField{"started_at", evidence.StartedAt}, lifecycleField{"observed_at", evidence.ObservedAt}); err != nil {
 			return err
 		}
 	}
@@ -298,7 +301,10 @@ func (s Snapshot) Validate(now time.Time) error {
 	if err := validateMilestones(s, projectIDs, seen, now); err != nil {
 		return err
 	}
-	return validateDecisions(s, projectIDs, seen, now)
+	if err := validateDecisions(s, projectIDs, seen, now); err != nil {
+		return err
+	}
+	return validatePullRequests(s, projectIDs, seen, now)
 }
 
 func validateRecordBase(prefix, id, projectID string, projectIDs map[string]struct{}, provenance Provenance, seen map[string]struct{}) error {

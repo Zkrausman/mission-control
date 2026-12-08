@@ -21,3 +21,14 @@ test("bounds visible nodes, pages and reports hidden declared edges",()=>{
  assert.equal(first.edges.length,MILESTONES_PER_PROJECT-1);
  assert.equal(last.page,1);assert.equal(last.lanes.length,1);
 });
+
+test("all undated evidence is labelled undated rather than latest",()=>{
+ const snapshot={projects:[{id:"a"}],evidence:[{id:"z",project_id:"a"},{id:"a",project_id:"a"}]};
+ const model=build(snapshot,{});
+ assert.equal(model.lanes[0].evidenceLabel,"UNDATED CI / TEST");
+ assert.equal(model.lanes[0].undatedEvidence,2);
+ snapshot.evidence[0].observed_at="2026-12-08T10:00:00Z";
+ const lane=build(snapshot,{}).lanes[0];
+ assert.equal(lane.evidenceLabel,"LATEST DATED CI / TEST");
+ assert.equal(lane.evidence.id,"z");
+});

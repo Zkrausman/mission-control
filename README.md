@@ -183,3 +183,17 @@ python3 tests/local-deploy-smoke.py /tmp/mission-control-test  # Linux
 ```
 
 The same Go checks run in GitHub Actions. See [local acceptance evidence](ACCEPTANCE.md) for browser and bounded-fixture results.
+
+## M15 · Delivery analytics
+
+Optional `pull_requests` (up to 250 per snapshot) contain unique record IDs,
+project IDs, titles, explicit status (`open`, `merged`, `closed`, `unknown`),
+provenance, and optional RFC3339 `opened_at`, `review_requested_at`,
+`reviewed_at`, and `merged_at`. CI evidence may include explicit
+`queued_at` and `started_at` timestamps. Missing timestamps do not imply
+zero wait. The dashboard shows sample medians, dated supplied mergers,
+reported CI/test outcome counts by UTC observation day, and recurring blocked
+episodes in supplied task/milestone histories. Unknown observations never
+establish a resumed episode. The public GitHub adapter does not claim to
+provide complete historical PR or CI timing coverage; supply lifecycle
+observations explicitly. All scope and provenance remain local.

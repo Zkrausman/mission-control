@@ -10,6 +10,7 @@
   <script src="/attention.js" defer></script>
   <script src="/views.js" defer></script>
   <script src="/mission-map.js" defer></script>
+  <script src="/analytics.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -24,6 +25,7 @@
       <nav>
         <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#mission-map"><span class="nav-icon">◎</span>Mission map</a>
+        <a class="nav-link" href="#delivery-analytics"><span class="nav-icon">▥</span>Delivery analytics</a>
         <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
         <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews" aria-keyshortcuts="Alt+Shift+4"><span class="nav-icon">▤</span>Reviews</a>
@@ -35,7 +37,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M14</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M15</span></div>
       </div>
     </aside>
 
@@ -63,7 +65,7 @@
 
       <section id="mission-map" class="panel map-panel" aria-labelledby="map-heading">
         <div class="panel-heading"><div><div class="eyebrow">LIVE SNAPSHOT / MISSION GEOMETRY</div><h2 id="map-heading">Mission map</h2></div><span id="map-freshness" class="live-caption">Snapshot age unknown</span></div>
-        <p class="section-note">Interactive observed projects, declared milestone prerequisites and latest supplied CI/test events. Refresh the snapshot to update; motion reflects changes in the view, not simulated activity.</p>
+        <p class="section-note">Interactive observed projects, declared milestone prerequisites and latest dated CI/test events or an explicitly undated observation. Refresh the snapshot to update; motion reflects changes in the view, not simulated activity.</p>
         <div class="map-controls"><button id="map-previous" class="clear-button" type="button">Previous projects</button><span id="map-page" role="status" class="soft-count">—</span><button id="map-next" class="clear-button" type="button">Next projects</button><span class="map-legend"><i class="membership-swatch"></i> Membership <i class="dependency-swatch"></i> Declared prerequisite</span></div>
         <div id="map-scroller" class="map-scroller" tabindex="0" role="region" aria-label="Scrollable mission map"><div id="map-canvas"></div></div>
         <p id="map-coverage" class="section-note"></p>
@@ -101,6 +103,19 @@
           <section class="psi-card"><h3>Heavy-job readiness · advisory only</h3><strong id="heavy-job-advice" class="job-advice job-unknown">Unknown</strong><ul id="heavy-job-reasons"></ul><p class="section-note">Observation-based guidance only. No work is dispatched or authorized.</p></section>
         </div>
       </section>
+      <section id="delivery-analytics" class="panel analytics-panel" aria-labelledby="analytics-heading">
+        <div class="panel-heading"><div><div class="eyebrow">EVIDENCE-BASED DELIVERY INTELLIGENCE</div><h2 id="analytics-heading">Delivery analytics</h2></div><span id="analytics-freshness" class="live-caption">Snapshot age unknown</span></div>
+        <p class="section-note">Explicit supplied observations only. Missing records are not zero activity, and these partial histories cannot establish a fleet-wide rate.</p>
+        <label class="analytics-filter">Project <select id="analytics-project"><option value="">All supplied projects</option></select></label>
+        <div id="analytics-cards" class="analytics-grid"></div>
+        <div class="map-controls"><button id="analytics-previous" class="clear-button" type="button">Newer days</button><span id="analytics-page" role="status" class="soft-count">—</span><button id="analytics-next" class="clear-button" type="button">Older days</button></div>
+        <div class="analytics-charts">
+          <section class="analytics-card"><h3>Observed PR throughput · supplied merges</h3><p class="section-note">Counts by UTC merge date, not an estimate of total PR activity.</p><div id="analytics-throughput"></div></section>
+          <section class="analytics-card"><h3>Reported CI/test quality · by observation day</h3><p id="analytics-quality-note" class="section-note"></p><div id="analytics-quality"></div></section>
+        </div>
+        <section class="analytics-card"><h3>Recurring blockers</h3><p class="section-note">Repeated entries into stalled or awaiting-owner states in supplied histories; current blockers alone are not recurrence evidence.</p><ul id="analytics-blockers" class="analytics-blockers"></ul></section>
+        <details class="analytics-card analytics-sources"><summary>Supplied pull-request lifecycle evidence</summary><ul id="analytics-pr-sources" class="analytics-blockers"></ul></details>
+      </section>
       <section id="portfolio" class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
         <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>
@@ -133,6 +148,7 @@
             <label>Density <select id="view-density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
             <fieldset class="panel-toggles"><legend>Show panels</legend>
               <label><input type="checkbox" id="toggle-mission-map" checked> Mission map</label>
+              <label><input type="checkbox" id="toggle-delivery-analytics" checked> Delivery analytics</label>
               <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
               <label><input type="checkbox" id="toggle-pressure-trends" checked> Stall trends</label>
               <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
@@ -178,7 +194,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M14</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M15</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
