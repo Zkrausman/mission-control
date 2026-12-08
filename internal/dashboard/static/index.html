@@ -7,6 +7,7 @@
   <title>Mission Control · Delivery</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
+  <script src="/attention.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -57,10 +58,16 @@
         <section class="panel command-panel" aria-labelledby="matrix-heading">
           <div class="panel-heading"><div><div class="eyebrow">01 / REVISION EVIDENCE</div><h2 id="matrix-heading">Project health matrix</h2></div><span class="live-caption">Exact-head observations</span></div>
           <p class="section-note">Counts describe supplied records, not merge readiness. Historical and unverified runs never count as passing the head.</p>
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">ATTENTION</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">BLOCKERS</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
         </section>
         <section class="panel attention-panel" aria-labelledby="attention-heading">
-          <div class="panel-heading"><div><div class="eyebrow">02 / DECISION QUEUE</div><h2 id="attention-heading">Needs attention</h2></div><span class="soft-count" id="attention-count">—</span></div>
+          <div class="panel-heading"><div><div class="eyebrow">02 / DECISION QUEUE</div><h2 id="attention-heading">Attention inbox</h2></div><span class="soft-count" id="attention-count">—</span></div>
+          <div class="inbox-controls">
+            <label>Reason <select id="attention-reason"><option value="">All reasons</option><option value="failed">Exact-head failure</option><option value="owner">Owner decision</option><option value="blocked">Stalled</option><option value="review">Review changes</option><option value="stale">Stale observation</option></select></label>
+            <label>Project <select id="attention-project"><option value="">All projects</option></select></label>
+            <label class="inbox-toggle"><input type="checkbox" id="attention-show-ack"> Show acknowledged</label>
+          </div>
+          <p id="attention-info" class="section-note" role="status"></p>
           <div id="attention-list" class="attention-list"></div>
         </section>
       </div>

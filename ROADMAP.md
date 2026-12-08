@@ -25,3 +25,8 @@ Implemented: bounded multi-snapshot loading, project observation provenance and 
 ## M6 · Milestone timeline and dependencies
 
 Implemented: validated explicit milestones, chronological owner-supplied delivery history, due-date ordering, bounded prerequisite map and timeline observations persisted in the input snapshot.
+
+
+## M7 · Attention inbox
+
+Implemented: exact-head failed checks, stale observations, owner decisions, stalled milestones/tasks and review changes; reason/project filters and reversible browser-local acknowledgements with bounded storage.
