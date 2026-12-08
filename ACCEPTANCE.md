@@ -72,3 +72,19 @@ under a simulated elapsed browser clock, and contained mobile overflow.
 Parser tests cover malformed PSI, counter resets, missing samples, interval
 and history bounds, disabled metrics, and unknown/caution/low advisory cases.
 Actual host values are not committed or included in public screenshots.
+
+## M13 local deployment kit
+
+A temporary synthetic state directory verified private file permissions,
+binary checksum pinning and tamper rejection, initial validation, atomic
+replacement, invalid candidate retention, and rollback including recovery
+from an invalid active snapshot. The isolated Linux CLI smoke exercised
+init, start, idempotent start, status, live HTTP refresh, replacement,
+rollback, stop and restart with the original snapshot retained. No system
+service, global configuration, Tailscale setting or public listener is
+created by the kit. The same isolated smoke runs in CI.
+
+Initial PR CI exposed a shutdown-time EOF while polling the control socket.
+Stop now waits for release of the worker lifetime lock after acknowledging
+the fixed stop request. A focused regression reproduces the closing-socket
+transition, and the isolated restart smoke was rerun after the correction.

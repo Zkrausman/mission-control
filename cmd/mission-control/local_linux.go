@@ -1,0 +1,389 @@
+//go:build linux
+
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+)
+
+const localSocketFile = "control.sock"
+const localLogFile = "server.log"
+
+type localStatus struct {
+	State        string `json:"state"`
+	Revision     string `json:"revision"`
+	BinarySHA256 string `json:"binary_sha256"`
+	Addr         string `json:"addr"`
+}
+
+func defaultLocalState() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".local", "state", "mission-control")
+}
+
+func runLocal(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback>")
+	}
+	action := args[0]
+	flags := flag.NewFlagSet("local "+action, flag.ContinueOnError)
+	state := flags.String("state-dir", defaultLocalState(), "private local state directory")
+	input := ""
+	addr := "127.0.0.1:8080"
+	metrics := false
+	var authorities proxyAuthorityFlags
+	switch action {
+	case "init":
+		flags.StringVar(&input, "snapshot", "", "explicit validated snapshot input")
+		flags.StringVar(&addr, "addr", addr, "fixed loopback listen address")
+		flags.BoolVar(&metrics, "system-metrics", false, "opt in to local aggregate metrics")
+		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
+	case "replace":
+		flags.StringVar(&input, "snapshot", "", "explicit replacement snapshot")
+	case "start", "status", "stop", "rollback", "worker":
+	default:
+		return fmt.Errorf("unknown local operation")
+	}
+	if err := flags.Parse(args[1:]); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *state == "" {
+		return fmt.Errorf("invalid local operation arguments")
+	}
+	root, err := filepath.Abs(*state)
+	if err != nil {
+		return err
+	}
+	if len(filepath.Join(root, localSocketFile)) >= 108 {
+		return fmt.Errorf("state path too long for local control socket")
+	}
+	if action == "init" {
+		if input == "" {
+			return fmt.Errorf("local init requires --snapshot")
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		rev, mod := localRevision()
+		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics}
+		if err := initializeLocal(root, input, exe, cfg); err != nil {
+			return err
+		}
+		fmt.Println("Initialized private local state; binary and snapshot pinned")
+		return nil
+	}
+	cfg, err := loadLocalConfig(root)
+	if err != nil {
+		return err
+	}
+	if action == "worker" {
+		return runLocalWorker(root, cfg)
+	}
+	lock, err := localLock(root, "management.lock", false)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	switch action {
+	case "start":
+		return localStart(root, cfg)
+	case "status":
+		status, err := controlRequest(root, cfg, "status")
+		if isStopped(err) {
+			stopped, lockErr := workerStopped(root)
+			if lockErr != nil {
+				return lockErr
+			}
+			if !stopped {
+				return fmt.Errorf("worker lock held but control socket unavailable")
+			}
+			status = localStatus{State: "stopped", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}
+		} else if err != nil {
+			return err
+		}
+		return printStatus(status)
+	case "stop":
+		return localStop(root, cfg)
+	case "replace":
+		if input == "" {
+			return fmt.Errorf("local replace requires --snapshot")
+		}
+		data, err := snapshotBytes(input)
+		if err != nil {
+			return err
+		}
+		if err := replaceSnapshot(root, data); err != nil {
+			return err
+		}
+		fmt.Println("Validated snapshot installed; refresh dashboard to read it")
+		return nil
+	case "rollback":
+		if err := rollbackSnapshot(root); err != nil {
+			return err
+		}
+		fmt.Println("Previous validated snapshot restored; refresh dashboard to read it")
+		return nil
+	}
+	return fmt.Errorf("unknown local operation")
+}
+
+func printStatus(status localStatus) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(status)
+}
+
+func localLock(root, name string, nonblock bool) (*os.File, error) {
+	path := filepath.Join(root, name)
+	if info, err := os.Lstat(path); err == nil && (!info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0) {
+		return nil, fmt.Errorf("invalid local lock file")
+	} else if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	mode := syscall.LOCK_EX
+	if nonblock {
+		mode |= syscall.LOCK_NB
+	}
+	if err := syscall.Flock(int(file.Fd()), mode); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func workerStopped(root string) (bool, error) {
+	lock, err := localLock(root, "worker.lock", true)
+	if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	lock.Close()
+	return true, nil
+}
+
+func isStopped(err error) bool {
+	return errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED)
+}
+
+func controlRequest(root string, cfg localConfig, request string) (localStatus, error) {
+	conn, err := net.DialTimeout("unix", filepath.Join(root, localSocketFile), time.Second)
+	if err != nil {
+		return localStatus{}, err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(time.Second))
+	if _, err := io.WriteString(conn, request+"\n"); err != nil {
+		return localStatus{}, err
+	}
+	var status localStatus
+	if err := json.NewDecoder(io.LimitReader(conn, 4096)).Decode(&status); err != nil {
+		return status, err
+	}
+	if status.BinarySHA256 != cfg.BinarySHA256 || status.Revision != cfg.Revision || status.Addr != cfg.Addr || status.State != "running" {
+		return status, fmt.Errorf("local worker identity did not match configured pin")
+	}
+	return status, nil
+}
+
+func localStart(root string, cfg localConfig) error {
+	if err := verifyLocalBinary(root, cfg); err != nil {
+		return err
+	}
+	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
+		return fmt.Errorf("active snapshot invalid; run local rollback")
+	}
+	status, err := controlRequest(root, cfg, "status")
+	if err == nil {
+		return printStatus(status)
+	}
+	if !isStopped(err) {
+		return err
+	}
+	stopped, err := workerStopped(root)
+	if err != nil {
+		return err
+	}
+	if !stopped {
+		return fmt.Errorf("worker lock held but control socket unavailable")
+	}
+	logPath := filepath.Join(root, localLogFile)
+	if info, err := os.Lstat(logPath); err == nil && (!info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0) {
+		return fmt.Errorf("invalid local log file")
+	} else if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	// No shell, arbitrary command or environment-supplied executable. Launch
+	// only the private, checksum-verified Mission Control binary.
+	cmd := exec.Command(filepath.Join(root, localBinaryFile), "local", "worker", "--state-dir", root)
+	cmd.Stdin = nil
+	cmd.Stdout = log
+	cmd.Stderr = log
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	if err := cmd.Process.Release(); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		status, err := controlRequest(root, cfg, "status")
+		if err == nil {
+			return printStatus(status)
+		}
+		if !isStopped(err) {
+			return err
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return fmt.Errorf("local worker did not become ready; inspect server.log")
+}
+
+func localStop(root string, cfg localConfig) error {
+	status, err := controlRequest(root, cfg, "status")
+	if isStopped(err) {
+		stopped, lockErr := workerStopped(root)
+		if lockErr != nil {
+			return lockErr
+		}
+		if !stopped {
+			return fmt.Errorf("worker lock held but control socket unavailable")
+		}
+		return printStatus(localStatus{State: "stopped", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr})
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := controlRequest(root, cfg, "stop"); err != nil {
+		stopped, lockErr := workerStopped(root)
+		if lockErr != nil {
+			return lockErr
+		}
+		if !stopped {
+			return err
+		}
+		status.State = "stopped"
+		return printStatus(status)
+	}
+	// The acknowledged stop may close the socket while a new status request
+	// is being accepted. Wait for the lifetime lock, not a closing socket.
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		stopped, err := workerStopped(root)
+		if err != nil {
+			return err
+		}
+		if stopped {
+			status.State = "stopped"
+			return printStatus(status)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	return fmt.Errorf("local worker did not stop")
+}
+
+func runLocalWorker(root string, cfg localConfig) error {
+	if err := verifyLocalBinary(root, cfg); err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	current, err := os.Stat(exe)
+	if err != nil {
+		return err
+	}
+	pinned, err := os.Stat(filepath.Join(root, localBinaryFile))
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(current, pinned) {
+		return fmt.Errorf("worker must be the pinned binary")
+	}
+	lock, err := localLock(root, "worker.lock", true)
+	if err != nil {
+		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
+	}
+	defer lock.Close()
+	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
+		return err
+	}
+	listener, server, err := newDashboardServer([]string{filepath.Join(root, localSnapshotFile)}, cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	socket := filepath.Join(root, localSocketFile)
+	if info, err := os.Lstat(socket); err == nil {
+		if info.Mode()&os.ModeSocket == 0 {
+			return fmt.Errorf("local control path is not a socket")
+		}
+		if err := os.Remove(socket); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	control, err := net.Listen("unix", socket)
+	if err != nil {
+		return err
+	}
+	defer control.Close()
+	if err := os.Chmod(socket, 0o600); err != nil {
+		return err
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}
+	go func() {
+		for {
+			conn, err := control.Accept()
+			if err != nil {
+				cancel()
+				return
+			}
+			// Only a bounded pair of local lifecycle verbs over a private Unix socket.
+			_ = conn.SetDeadline(time.Now().Add(time.Second))
+			line, err := bufio.NewReader(io.LimitReader(conn, 32)).ReadString('\n')
+			if err == nil && (line == "status\n" || line == "stop\n") {
+				_ = json.NewEncoder(conn).Encode(status)
+				if line == "stop\n" {
+					cancel()
+				}
+			}
+			_ = conn.Close()
+		}
+	}()
+	fmt.Println("Private Mission Control local worker ready")
+	return serveContext(ctx, listener, server)
+}

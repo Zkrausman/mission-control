@@ -133,6 +133,38 @@ Heavy-job readiness is advisory only. Caution triggers on CPU some avg10 ≥20%,
 
 See [Linux kernel PSI documentation](https://docs.kernel.org/accounting/psi.html) for the definitions of the native stall windows.
 
+## M13 · Durable local deployment kit (Linux)
+
+The direct `serve` command remains available. For a restartable local deployment, initialize a private state directory from a validated snapshot and a binary built at a known checkout. The kit copies and SHA-256 pins that executable; it also records the source revision and whether the checkout was modified. All state stays outside the repository.
+
+```sh
+go build -trimpath -buildvcs=true -o ./mission-control ./cmd/mission-control
+./mission-control local init --snapshot ./delivery-snapshot.json
+```
+
+The default directory is `~/.local/state/mission-control` (0700); `--state-dir` selects another private directory. Initialization refuses an existing directory. For an already-authorized private Serve mapping, add the exact `--proxy-authority` and fixed loopback `--addr` to the init command. Add `--system-metrics` only if desired. No Tailscale configuration is created or changed.
+
+Use the pinned executable for subsequent operations:
+
+```sh
+~/.local/state/mission-control/mission-control local start
+~/.local/state/mission-control/mission-control local status
+~/.local/state/mission-control/mission-control local stop
+```
+
+Start launches only the verified pinned binary, detached from the current terminal, and waits for its private Unix control socket. Status reports running/stopped and the binary pin. Stop contacts that socket; it does not kill a process by a potentially reused PID or expose control over HTTP. The worker lock prevents duplicate instances. Logs are kept at `server.log` in the private directory. This is a manual restart kit; it does not install a system service or automatically restart after reboot.
+
+To change observations safely:
+
+```sh
+~/.local/state/mission-control/mission-control local replace --snapshot ./next-snapshot.json
+~/.local/state/mission-control/mission-control local rollback
+```
+
+Replacement validates before writing, preserves the previous validated bytes, then atomically renames a synced private snapshot. A rejected candidate does not change either snapshot. Rollback restores the previous valid snapshot (including when the active file is corrupt); the dashboard reads the new state on its next **Refresh snapshot** or restart. The server's in-memory last-good behavior is unchanged.
+
+For an intentional binary version upgrade, build the desired clean revision, initialize a new explicit state directory using the last validated snapshot and desired loopback settings, stop the old worker, verify the new worker, and retain old state until accepted. The kit never performs an automatic binary or configuration upgrade.
+
 ## Checks
 
 ```sh
@@ -140,6 +172,8 @@ go test -race ./...
 go build ./...
 go vet ./...
 node --test tests/*.test.cjs
+go build -o /tmp/mission-control-test ./cmd/mission-control
+python3 tests/local-deploy-smoke.py /tmp/mission-control-test  # Linux
 ```
 
 The same Go checks run in GitHub Actions. See [local acceptance evidence](ACCEPTANCE.md) for browser and bounded-fixture results.

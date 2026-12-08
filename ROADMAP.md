@@ -55,3 +55,8 @@ Implemented: explicit bounded owner asks with rationale, scope, observed status 
 ## M12 · Linux stall and paging trends
 
 Implemented: opt-in CPU/memory/I/O PSI windows and bounded in-memory sample history, comparable swap and major fault deltas, freshness/unknown handling and non-executing heavy-job advisory.
+
+
+## M13 · Durable local deployment
+
+Implemented: SHA-256-pinned local binary and private state directory, validated atomic snapshot replacement and previous-version rollback, detached loopback worker, private Unix control socket for start/status/stop, and isolated restart acceptance.
