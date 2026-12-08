@@ -65,3 +65,10 @@ Implemented: SHA-256-pinned local binary and private state directory, validated 
 ## M14 · Live mission map
 
 Implemented: paged interactive project lanes, milestone and latest CI/test nodes, real prerequisite edges with visible coverage counts, evidence/provenance drilldown, reduced-motion-aware local animation and mobile scrolling.
+
+## M15 · Delivery analytics
+
+Implemented: bounded optional lifecycle evidence, coverage-aware median
+review/CI queue waits, dated supplied merge counts, reported CI/test outcome
+charts by UTC observation day, and repeated blocked episodes. No estimated
+activity, inferred wait, or full-history claim.

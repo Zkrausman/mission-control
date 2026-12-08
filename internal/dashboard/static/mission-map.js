@@ -15,7 +15,7 @@
    const events=latestEvidence(evidence.filter(e=>e.project_id===project.id));
    const latest=events[0];
    return{project,milestones:allMilestones.slice(0,MILESTONES_PER_PROJECT),milestoneTotal:allMilestones.length,
-    evidence:latest||null,evidenceTotal:events.length,currentStatus:latest?(revision[latest.id]?.current_status||"unknown"):"unknown"};
+    evidence:latest||null,evidenceTotal:events.length,undatedEvidence:events.filter(e=>!Number.isFinite(observed(e.observed_at))).length,evidenceLabel:latest?(Number.isFinite(observed(latest.observed_at))?"LATEST DATED CI / TEST":"UNDATED CI / TEST"):"",currentStatus:latest?(revision[latest.id]?.current_status||"unknown"):"unknown"};
   });
   const visibleMilestones=new Set(lanes.flatMap(l=>l.milestones.map(m=>m.id)));
   const edges=[];

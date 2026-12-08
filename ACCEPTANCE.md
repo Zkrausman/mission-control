@@ -97,3 +97,13 @@ and CI detail selection, source and freshness labels, reduced motion and
 mobile map containment. Missing exact-head CI remains unknown, and hidden
 edges are counted rather than inferred. Node tests cover bounded pagination,
 declared-only edges and historical CI status.
+
+## M15 delivery analytics
+
+Synthetic browser acceptance showed two dated supplied merges, a 3.0-hour
+median review wait from two timestamp pairs and a rounded five-minute median
+CI queue wait from two timestamp pairs. Selecting the project with absent
+lifecycle timing showed Unknown for all three values. Historical CI outcomes
+remain distinct from exact-head readiness, and mobile viewport containment
+passed. Tests cover date offsets, missing pairs, reversed/future dates,
+unknown states, repeated blocking episodes, and undated mission map evidence.

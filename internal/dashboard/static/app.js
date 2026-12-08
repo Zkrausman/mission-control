@@ -353,8 +353,9 @@ function renderEvidence(projects) {
     if (item.head_sha) status.append(el("div","secondary-cell sha",item.head_sha));
     cell(row,status);
     const fresh = freshness(item.observed_at);
-    cell(row, el("span", `freshness ${fresh.className}`, `${fresh.label} · ${dateLabel(item.observed_at)}`));
-    cell(row, provenance(item.provenance));
+    const dates=el("div");dates.append(el("span", `freshness ${fresh.className}`, `${fresh.label} · ${dateLabel(item.observed_at)}`));
+    if(item.kind==="ci"&&(item.queued_at||item.started_at)){dates.append(el("div","secondary-cell","Queued · "+dateLabel(item.queued_at)),el("div","secondary-cell","Started · "+dateLabel(item.started_at)));}
+    cell(row,dates);cell(row, provenance(item.provenance));
     root.append(row);
   }
 }
@@ -504,7 +505,7 @@ function renderMissionMap(){
   }
   if(lane.evidence){
    const e=lane.evidence,relation=state.view.revision_evidence[e.id];
-   const item={type:"evidence",id:e.id,project:project.id,title:e.name,x:928,y:y+24,w:244,h:88,status:lane.currentStatus,subtitle:(relation?.relation||"unknown")+" · "+dateLabel(e.observed_at),label:"LATEST CI / TEST"};
+   const item={type:"evidence",id:e.id,project:project.id,title:e.name,x:928,y:y+24,w:244,h:88,status:lane.currentStatus,subtitle:(relation?.relation||"unknown")+" · "+dateLabel(e.observed_at),label:lane.evidenceLabel};
    nodeItems.push(item);
    lines.append(svgEl("path",{d:`M ${projectNode.x+projectNode.w} ${projectNode.y+83} L ${item.x} ${item.y+83}`,class:"map-membership"}));
   }else{
@@ -538,7 +539,7 @@ function renderMissionMap(){
  canvas.append(svg);
  const visibleMilestones=model.lanes.reduce((total,l)=>total+l.milestones.length,0);
  const allMilestones=(state.snapshot.milestones||[]).length;
- $("map-coverage").textContent=`${visibleMilestones} / ${allMilestones} milestone nodes · ${model.edges.length} / ${model.declaredEdges} declared prerequisite edges (only edges with both nodes visible). Each project shows its latest supplied evidence; full records remain available below.`;
+ $("map-coverage").textContent=`${visibleMilestones} / ${allMilestones} milestone nodes · ${model.edges.length} / ${model.declaredEdges} declared prerequisite edges (only edges with both nodes visible). Each project shows its latest dated evidence, or one undated observation when no date is supplied. Undated events cannot be chronologically ordered. Full records remain below.`;
  mapSelectionDetail();
  if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof window.anime?.animate==="function"){
   const {animate,stagger}=window.anime;
@@ -553,11 +554,62 @@ matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>
  if(event.matches){for(const a of missionMapAnimation)a.cancel();missionMapAnimation=[];for(const n of $("map-canvas").querySelectorAll(".map-node,.map-dependency"))n.style.removeProperty("opacity")}
 });
 
+let analyticsScope="",analyticsPage=0;
+const analyticsPageSize=12;
+function analyticsNumber(value){if(value===null)return "Unknown";if(value<60000)return value===0?"0 min":"< 1 min";if(value<3600000)return Math.round(value/60000)+" min";return (value/3600000).toFixed(1)+" h"}
+function renderDeliveryAnalytics(){
+ const snapshot=state.snapshot,projects=projectMap(),select=$("analytics-project");
+ if(analyticsScope&&!projects.has(analyticsScope))analyticsScope="";
+ select.replaceChildren(el("option","","All supplied projects"));select.firstChild.value="";
+ for(const project of projects.values()){const option=el("option","",project.name);option.value=project.id;select.append(option)}
+ select.value=analyticsScope;
+ const a=MissionAnalytics.build(snapshot,analyticsScope);
+ $("analytics-freshness").textContent=freshness(snapshot.generated_at).className==="unknown"?"Snapshot age unknown · supplied history":state.view.stale?"Stale snapshot · supplied history":"Fresh snapshot · supplied history";
+ const cards=$("analytics-cards");cards.replaceChildren();
+ function card(label,value,desc){const c=el("article","analytics-card");c.append(el("h3","",label),el("strong","analytics-value",value),el("p","secondary-cell",desc));cards.append(c)}
+ card("Dated PR merges",a.mergedCount?String(a.mergedCount):"Unknown",a.prCount+" supplied PR records · "+a.undatedMerged+" merged without date");
+ card("Median review wait",analyticsNumber(a.review.value),a.review.count+" / "+a.prCount+" PRs with both timestamps");
+ card("Median CI queue wait",analyticsNumber(a.ci.value),a.ci.count+" / "+a.ciCount+" CI records with both timestamps");
+ card("Recurring blockers",a.historyCount?String(a.blockers.length):"Unknown",a.historyCount+" / "+a.workCount+" work records with history");
+ const days=[...new Set([...a.throughput.map(x=>x.date),...a.quality.map(x=>x.date)])].sort().reverse();
+ const pages=Math.max(1,Math.ceil(days.length/analyticsPageSize));analyticsPage=Math.min(analyticsPage,pages-1);
+ const visible=days.slice(analyticsPage*analyticsPageSize,(analyticsPage+1)*analyticsPageSize).reverse();
+ $("analytics-page").textContent="Page "+(analyticsPage+1)+" of "+pages+" · "+days.length+" dated observation days (UTC)";
+ $("analytics-previous").disabled=analyticsPage===0;$("analytics-next").disabled=analyticsPage===pages-1;
+ const throughput=$("analytics-throughput"),quality=$("analytics-quality"),blockers=$("analytics-blockers");throughput.replaceChildren();quality.replaceChildren();blockers.replaceChildren();
+ const maxMerge=Math.max(1,...a.throughput.map(x=>x.count)),maxQuality=Math.max(1,...a.quality.map(x=>Object.values(x.counts).reduce((sum,n)=>sum+n,0)));
+ const tMap=new Map(a.throughput.map(x=>[x.date,x.count])),qMap=new Map(a.quality.map(x=>[x.date,x.counts]));
+ function barRow(date){const row=el("div","analytics-row");row.append(el("span","analytics-day",date));return row}
+ for(const date of visible){
+  const t=barRow(date),q=barRow(date),count=tMap.get(date),counts=qMap.get(date);
+  const tb=el("div","analytics-track"),qb=el("div","analytics-track");
+  if(count!==undefined){const fill=el("span","analytics-segment analytics-merge");fill.style.width=(count/maxMerge*100)+"%";tb.append(fill)}
+  t.append(tb,el("span","analytics-row-label",count!==undefined?count+" merged":"Not observed"));throughput.append(t);
+  if(counts){for(const [kind,n] of Object.entries(counts).sort()){const segment=el("span","analytics-segment "+statusClass(kind));segment.style.width=(n/maxQuality*100)+"%";segment.title=titleCase(kind)+": "+n;qb.append(segment)}}
+  q.append(qb,el("span","analytics-row-label",counts?Object.entries(counts).sort().map(([kind,n])=>n+" "+titleCase(kind)).join(" · "):"Not observed"));quality.append(q);
+ }
+ if(!visible.length){throughput.append(emptyState("Unknown","No dated PR or CI/test observations supplied."));quality.append(emptyState("Unknown","No dated CI/test or PR observations supplied."))}
+ $("analytics-quality-note").textContent=a.undatedEvidence+" / "+a.evidenceCount+" CI/test records lack a timestamp. Reported statuses include historical revisions; they do not establish current-head readiness.";
+ if(a.blockers.length){for(const item of a.blockers.slice(0,12)){const row=el("li","");row.append(el("span","",item.title),el("span","secondary-cell",projects.get(item.project_id)?.name||item.project_id),el("strong","",item.count+" observed episodes"));blockers.append(row)}}else blockers.append(el("li","secondary-cell",a.historyCount?"No repeated blocked episodes in supplied histories.":"Unknown · no task or milestone history supplied."));
+ if(a.blockers.length>12)blockers.append(el("li","secondary-cell","Showing 12 of "+a.blockers.length+" recurring blockers."));
+ const sources=$("analytics-pr-sources");sources.replaceChildren();
+ const prs=(snapshot.pull_requests||[]).filter(p=>!analyticsScope||p.project_id===analyticsScope);
+ for(const p of prs){
+  const row=el("li","analytics-source"),heading=el("div","analytics-source-title");
+  heading.append(el("strong","",p.title),statusPill(p.status));
+  row.append(heading,el("span","secondary-cell",projects.get(p.project_id)?.name||p.project_id),el("span","secondary-cell","Opened · "+dateLabel(p.opened_at)+" · merged · "+dateLabel(p.merged_at)),el("span","secondary-cell","Review requested · "+dateLabel(p.review_requested_at)+" · reviewed · "+dateLabel(p.reviewed_at)),provenance(p.provenance));sources.append(row);
+ }
+ if(!prs.length)sources.append(el("li","secondary-cell","Unknown · no pull-request lifecycle observations supplied."));
+}
+$("analytics-project").addEventListener("change",e=>{analyticsScope=e.target.value;analyticsPage=0;if(state.snapshot)renderDeliveryAnalytics()});
+$("analytics-previous").addEventListener("click",()=>{if(state.snapshot){analyticsPage--;renderDeliveryAnalytics()}});
+$("analytics-next").addEventListener("click",()=>{if(state.snapshot){analyticsPage++;renderDeliveryAnalytics()}});
+
 function render() {
   const snapshot = state.snapshot;
   const projects = projectMap();
   $("data-mode").textContent=snapshot.synthetic ? "SYNTHETIC DEMO" : "SUPPLIED SNAPSHOT";
-  renderMissionMap();renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
+  renderMissionMap();renderDeliveryAnalytics();renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
   const timestamp = snapshot.generated_at;
   $("generated-at").textContent = dateLabel(timestamp);
   const snapshotAge = freshness(timestamp);

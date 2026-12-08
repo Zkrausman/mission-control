@@ -49,7 +49,9 @@
         "source": "Synthetic CI",
         "reference": "run 184"
       },
-      "head_sha": "1111111111111111111111111111111111111111"
+      "head_sha": "1111111111111111111111111111111111111111",
+      "queued_at": "2026-12-08T08:00:00Z",
+      "started_at": "2026-12-08T08:03:00Z"
     },
     {
       "id": "atlas-test-63",
@@ -75,7 +77,9 @@
         "source": "Synthetic CI",
         "reference": "run 91"
       },
-      "head_sha": "2222222222222222222222222222222222222222"
+      "head_sha": "2222222222222222222222222222222222222222",
+      "queued_at": "2026-12-08T07:59:00Z",
+      "started_at": "2026-12-08T08:05:00Z"
     },
     {
       "id": "orbit-test-12",
@@ -238,6 +242,24 @@
           "timestamp": "2026-12-03T10:00:00Z",
           "status": "open",
           "note": "Owner recorded task for next milestone.",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 5"
+          }
+        },
+        {
+          "timestamp": "2026-12-03T12:00:00Z",
+          "status": "stalled",
+          "note": "Synthetic first blocked observation",
+          "provenance": {
+            "source": "Synthetic task log",
+            "reference": "task 5"
+          }
+        },
+        {
+          "timestamp": "2026-12-03T16:00:00Z",
+          "status": "in_progress",
+          "note": "Synthetic resumed observation",
           "provenance": {
             "source": "Synthetic task log",
             "reference": "task 5"
@@ -423,6 +445,57 @@
       "observed_at": "2026-12-08T08:20:00Z",
       "provenance": {
         "source": "Synthetic owner decision log",
+        "reference": "demo observation"
+      }
+    }
+  ],
+  "pull_requests": [
+    {
+      "id": "atlas-delivery-41",
+      "project_id": "atlas",
+      "title": "Synthetic reliability milestone",
+      "status": "merged",
+      "opened_at": "2026-12-05T10:00:00Z",
+      "review_requested_at": "2026-12-05T10:30:00Z",
+      "reviewed_at": "2026-12-05T12:30:00Z",
+      "merged_at": "2026-12-05T14:00:00Z",
+      "provenance": {
+        "source": "Synthetic PR lifecycle",
+        "reference": "demo observation"
+      }
+    },
+    {
+      "id": "notes-delivery-12",
+      "project_id": "field-notes",
+      "title": "Synthetic documentation milestone",
+      "status": "merged",
+      "opened_at": "2026-12-07T09:00:00Z",
+      "review_requested_at": "2026-12-07T10:00:00Z",
+      "reviewed_at": "2026-12-07T14:00:00Z",
+      "merged_at": "2026-12-07T15:00:00Z",
+      "provenance": {
+        "source": "Synthetic PR lifecycle",
+        "reference": "demo observation"
+      }
+    },
+    {
+      "id": "orbit-delivery-8",
+      "project_id": "orbit-ui",
+      "title": "Synthetic earlier change",
+      "status": "merged",
+      "provenance": {
+        "source": "Synthetic PR lifecycle",
+        "reference": "demo observation"
+      }
+    },
+    {
+      "id": "orbit-delivery-9",
+      "project_id": "orbit-ui",
+      "title": "Synthetic open change",
+      "status": "open",
+      "opened_at": "2026-12-08T07:30:00Z",
+      "provenance": {
+        "source": "Synthetic PR lifecycle",
         "reference": "demo observation"
       }
     }
