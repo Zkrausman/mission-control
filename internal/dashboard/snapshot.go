@@ -37,6 +37,7 @@ type Snapshot struct {
 	Reviews     []Review    `json:"reviews"`
 	Tasks       []Task      `json:"tasks"`
 	Milestones  []Milestone `json:"milestones,omitempty"`
+	Decisions   []Decision  `json:"decisions,omitempty"`
 }
 
 type Project struct {
@@ -294,7 +295,10 @@ func (s Snapshot) Validate(now time.Time) error {
 			return fmt.Errorf("%s.stalled_since is only valid for stalled tasks", prefix)
 		}
 	}
-	return validateMilestones(s, projectIDs, seen, now)
+	if err := validateMilestones(s, projectIDs, seen, now); err != nil {
+		return err
+	}
+	return validateDecisions(s, projectIDs, seen, now)
 }
 
 func validateRecordBase(prefix, id, projectID string, projectIDs map[string]struct{}, provenance Provenance, seen map[string]struct{}) error {

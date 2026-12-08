@@ -157,3 +157,6 @@ body.density-compact .panel{padding:11px;margin-bottom:10px}body.density-compact
  .pressure-card{padding:9px;gap:4px}.pressure-value{font-size:23px}
  .attention-list{max-height:490px}
 }
+
+.decision-panel{border-top:2px solid var(--accent)}.decision-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.decision-card{border:1px solid var(--line);border-left:3px solid #4c8197;background:var(--panel-2);border-radius:6px;padding:14px;min-width:0;overflow-wrap:anywhere}.decision-card p{margin:5px 0}.decision-detail{margin:10px 0}.decision-detail p{font-size:13px;color:var(--text);line-height:1.45}.decision-link{display:inline-block;margin-top:8px;font-size:13px;font-weight:650}
+@media(max-width:760px){.decision-grid{grid-template-columns:1fr}}

@@ -372,5 +372,59 @@
         }
       ]
     }
+  ],
+  "decisions": [
+    {
+      "id": "decision-1",
+      "project_id": "atlas",
+      "title": "Choose rollout window",
+      "rationale": "The service contract review is complete; timing still needs an owner decision.",
+      "scope": "Review the proposed rollout window only.",
+      "status": "pending",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "provenance": {
+        "source": "Synthetic owner decision log",
+        "reference": "demo observation"
+      }
+    },
+    {
+      "id": "decision-2",
+      "project_id": "field-notes",
+      "title": "Approve wording scope",
+      "rationale": "The examples require a narrowly scoped clarification.",
+      "scope": "Documentation wording; no code or deployment changes.",
+      "status": "approved",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "provenance": {
+        "source": "Synthetic owner decision log",
+        "reference": "demo observation"
+      }
+    },
+    {
+      "id": "decision-3",
+      "project_id": "orbit-ui",
+      "title": "Defer optional preview update",
+      "rationale": "Release package verification requires attention first.",
+      "scope": "Optional preview update only.",
+      "status": "declined",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "provenance": {
+        "source": "Synthetic owner decision log",
+        "reference": "demo observation"
+      }
+    },
+    {
+      "id": "decision-4",
+      "project_id": "atlas",
+      "title": "Review contract evidence",
+      "rationale": "Owner observation recorded the review as complete.",
+      "scope": "Record outcome of supplied contract review.",
+      "status": "completed",
+      "observed_at": "2026-12-08T08:20:00Z",
+      "provenance": {
+        "source": "Synthetic owner decision log",
+        "reference": "demo observation"
+      }
+    }
   ]
 }

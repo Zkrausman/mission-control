@@ -33,8 +33,8 @@ function freshness(timestamp) {
 
 function statusClass(status) {
   if(status==="stale")return "status-stale";
-  if (["passed", "approved", "done"].includes(status)) return "status-good";
-  if (["failed", "changes_requested", "stalled"].includes(status)) return "status-bad";
+  if (["passed", "approved", "done", "completed"].includes(status)) return "status-good";
+  if (["failed", "changes_requested", "stalled", "declined"].includes(status)) return "status-bad";
   if (["awaiting_owner", "pending"].includes(status)) return "status-warn";
   if (["running", "in_progress"].includes(status)) return "status-info";
   return "status-neutral";
@@ -67,7 +67,7 @@ function fillProjectFilter(projects) {
 
 function fillStatusFilter(snapshot) {
   const values = new Set();
-  for (const list of [snapshot.evidence || [], snapshot.reviews || [], snapshot.tasks || [], snapshot.milestones || []]) {
+  for (const list of [snapshot.evidence || [], snapshot.reviews || [], snapshot.tasks || [], snapshot.milestones || [], snapshot.decisions || []]) {
     for (const item of list) values.add(list === snapshot.evidence ? (state.view.revision_evidence[item.id]?.current_status || "unknown") : (item.status || "unknown"));
   }
   const select = $("status-filter");
@@ -151,6 +151,7 @@ function renderAttention(projects) {
   }
   $("attention-project").value=projects.has(selected)?selected:"";
   const queue=MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now());
+  $("owner-asks-link").textContent=(state.snapshot.decisions||[]).filter(d=>d.status==="pending").length+" pending owner decision observations →";
   const ack=new Set(acknowledged);
   const unacknowledged=queue.filter(i=>!ack.has(i.key)).length;
   $("attention-count").textContent=String(unacknowledged);
@@ -269,6 +270,27 @@ function renderMilestones(projects) {
   if(!graph.childElementCount)graph.append(el("p","section-note","No explicit dependencies in view."));
 }
 
+function renderDecisions(projects) {
+  const root=$("decision-list");root.replaceChildren();
+  const items=(state.snapshot.decisions||[]).filter(item=>recordMatches(item,projects.get(item.project_id),"decisions"));
+  items.sort((a,b)=>Number(b.status==="pending")-Number(a.status==="pending")||(Date.parse(b.observed_at)||0)-(Date.parse(a.observed_at)||0));
+  $("decision-pending").textContent=items.filter(d=>d.status==="pending").length+" pending / "+items.length+" shown";
+  if(!items.length){root.append(emptyState("No matching decision observations","Supply owner asks in a validated snapshot. Missing decisions are unknown."));return}
+  for(const item of items){
+    const card=el("article","decision-card");
+    const heading=el("div","drill-row");heading.append(el("strong","",item.title),statusPill(item.status));card.append(heading);
+    card.append(el("p","secondary-cell",projects.get(item.project_id)?.name||"Unknown project"));
+    const why=el("div","decision-detail");why.append(el("span","eyebrow","Rationale"),el("p","",item.rationale));
+    const scope=el("div","decision-detail");scope.append(el("span","eyebrow","Scope"),el("p","",item.scope));
+    card.append(why,scope);
+    const age=freshness(item.observed_at);card.append(el("p",`freshness ${age.className}`,age.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
+    if(item.approval_url&&/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/(pull|actions\/runs)\/[1-9][0-9]{0,18}$/.test(item.approval_url)){
+      const link=el("a","source-link decision-link","Open supplied GitHub approval page ↗");link.href=item.approval_url;link.target="_blank";link.rel="noopener noreferrer";card.append(link);
+    }else card.append(el("p","secondary-cell","No official approval link supplied"));
+    root.append(card);
+  }
+}
+
 function renderProjects() {
   const root = $("projects");
   root.replaceChildren();
@@ -300,7 +322,7 @@ function renderProjects() {
 }
 
 function recordMatches(record, project, type, extra) {
-  const haystack = [record.title, record.name, project?.name, project?.description, record.provenance?.source, record.provenance?.reference].join(" ").toLowerCase();
+  const haystack = [record.title, record.name, record.rationale, record.scope, project?.name, project?.description, record.provenance?.source, record.provenance?.reference].join(" ").toLowerCase();
   return (!state.project || record.project_id === state.project) &&
     (!state.status || (type === "evidence" ? state.view.revision_evidence[record.id]?.current_status : record.status) === state.status) &&
     (!state.query || haystack.includes(state.query)) &&
@@ -428,6 +450,7 @@ function renderFiltered(projects = projectMap()) {
   renderReviews(projects);
   renderTasks(projects);
  renderMilestones(projects);
+ renderDecisions(projects);
   performance.mark("mc-filter-end");
   performance.measure("mc-filter","mc-filter-start","mc-filter-end");
   performance.clearMarks("mc-filter-start");performance.clearMarks("mc-filter-end");
@@ -645,7 +668,7 @@ document.addEventListener("keydown",event=>{
   if(target instanceof Element&&target.matches("input,select,textarea,button,[contenteditable]"))return;
   if(event.key==="/"&&!event.altKey){event.preventDefault();$("search").focus();$("search").scrollIntoView({block:"center"});return}
   if(event.altKey&&event.shiftKey){
-    const sections={Digit1:"overview",Digit2:"attention-panel",Digit3:"evidence",Digit4:"reviews",Digit5:"tasks",Digit6:"milestones",Digit7:"system-pressure",Digit8:"view-settings"};
+    const sections={Digit1:"overview",Digit2:"attention-panel",Digit3:"evidence",Digit4:"reviews",Digit5:"tasks",Digit6:"milestones",Digit7:"system-pressure",Digit8:"view-settings",Digit9:"decisions"};
     const id=sections[event.code];if(id){event.preventDefault();goToSection(id)}
   }
 });
