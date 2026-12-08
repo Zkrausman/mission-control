@@ -1,6 +1,12 @@
 # Mission Control
 
-Mission Control is a local-first, read-only dashboard for engineering delivery evidence. M1 accepts one explicitly supplied JSON snapshot containing generic project records, CI and test evidence, review status, and stalled or awaiting-owner tasks. The dashboard does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere.
+Mission Control is a local-first, read-only engineering operations cockpit. It brings project delivery signals, exact-head CI and test evidence, reviews, owner-supplied task history, and the work that needs attention into one responsive view.
+
+![Mission Control cockpit showing explicitly labeled synthetic projects, an exact-head evidence matrix, an attention queue, and recent observations](docs/cockpit-demo.png)
+
+*Screenshot of the bundled synthetic demonstration. No real project or account data is shown.*
+
+The dashboard accepts one explicitly supplied JSON snapshot. It does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere. An optional CLI command imports bounded metadata from explicitly named public GitHub repositories. The dashboard itself remains local.
 
 ## Run the synthetic demo
 
@@ -18,13 +24,37 @@ go run ./cmd/mission-control validate --snapshot ./delivery-snapshot.json
 go run ./cmd/mission-control serve --snapshot ./delivery-snapshot.json --addr 127.0.0.1:8090
 ```
 
-The path is read once at startup, capped at 1 MiB, and kept in memory for the lifetime of the process. The web server exposes only the embedded dashboard and the supplied snapshot API. It does not serve arbitrary files or execute programs.
+The input is a regular file capped at 1 MiB. The server loads it at startup. Refresh snapshot rereads only that configured file, once per request with a one-second cooldown and one read in flight. Invalid or missing replacements leave the last validated snapshot visible and marked stale. Replace the input atomically; the server never writes it. The web server exposes only the embedded dashboard and the supplied snapshot API. It does not serve arbitrary files or execute programs.
+
+## M2 · Public GitHub metadata
+
+The optional `github-snapshot` command fetches public repository metadata, the default-branch head SHA, up to 10 recent workflow runs, up to 10 open pull requests, and up to 100 reviews for each returned pull request. It accepts only explicitly supplied `OWNER/NAME` values, up to five repositories per call. It makes bounded `GET` requests to `api.github.com`, sends no authorization header, refuses private or unavailable repositories, does not follow redirects, and never reads repository files or writes to GitHub. Responses are capped at 256 KiB each. Snapshot JSON is written to standard output for you to save or pipe explicitly:
+
+```sh
+go run ./cmd/mission-control github-snapshot --repository Zkrausman/mission-control > github-snapshot.json
+go run ./cmd/mission-control validate --snapshot github-snapshot.json
+go run ./cmd/mission-control serve --snapshot github-snapshot.json
+```
+
+This adapter is read-only and unauthenticated. Its automated tests use synthetic JSON fixtures and an in-memory HTTP transport. A separate live smoke check successfully imported an actual public snapshot from this repository and validated it. GitHub public rate limits apply; the adapter does not retry or request account access.
 
 ## Snapshot format
 
-See [`fixtures/demo.json`](fixtures/demo.json) for a complete synthetic example. Version 1 has four collections: `projects`, `evidence`, `reviews`, and `tasks`. Each record has a stable generic ID, project ID, explicit status, and provenance (`source`, plus an optional reference). Evidence kinds are `ci` and `test`; evidence statuses are `passed`, `failed`, `running`, and `unknown`; review statuses are `approved`, `changes_requested`, `pending`, and `unknown`; task statuses are `open`, `in_progress`, `stalled`, `awaiting_owner`, `done`, and `unknown`. Timestamps use RFC3339. Missing observation timestamps or explicit `unknown` statuses stay visible as unknown. Evidence older than 24 hours is labeled stale by the browser; this age is a display rule, not a claim about whether a check is still valid.
+See [`fixtures/demo.json`](fixtures/demo.json) for a complete synthetic example. Version 1 has four collections: `projects`, `evidence`, `reviews`, and `tasks`. Each record has a stable generic ID, project ID, explicit status, and provenance (`source`, plus an optional reference). Evidence kinds are `ci` and `test`; evidence statuses are `passed`, `failed`, `running`, `pending`, `skipped`, `neutral`, `cancelled`, and `unknown`; review statuses are `approved`, `changes_requested`, `pending`, and `unknown`; task statuses are `open`, `in_progress`, `stalled`, `awaiting_owner`, `done`, and `unknown`. Timestamps use RFC3339. Missing observation timestamps or explicit `unknown` statuses stay visible as unknown. Evidence older than 24 hours is labeled stale by the browser; this age is a display rule, not a claim about whether a check is still valid.
 
-The decoder rejects unknown JSON fields, duplicate IDs, invalid statuses or references, malformed or future timestamps, absolute filesystem paths, credential-like strings, oversized files, and collections beyond 50 projects or 250 records of each other type. Keep supplied records generic and remove private project names, paths, credentials, and other sensitive details before importing. The synthetic fixture contains no live telemetry. The Go implementation has no third-party dependencies.
+The decoder rejects unknown JSON fields, duplicate IDs, invalid statuses or references, malformed or future timestamps, absolute filesystem paths, credential-like strings, oversized files, and collections beyond 50 projects or 250 records of each other type. Keep supplied records generic and remove private project names, paths, credentials, and other sensitive details before importing. The synthetic fixture contains no live telemetry. The Go implementation has no third-party dependencies. The local browser bundle includes Anime.js 4.2.2 (MIT), pinned to the official npm release and served from embedded assets. See [third-party notices](THIRD_PARTY.md).
+
+## M3 · Evidence and history
+
+A project may supply a full 40-character lowercase `head_sha`; a CI or test record may supply the SHA it actually checked. The view shows the reported outcome separately from the head status. Historical or unverified evidence always has unknown current-head status even when its reported result passed. A matching outcome is a per-record observation, not a merge or release decision.
+
+Task records may include up to 25 owner-supplied history events in strictly increasing timestamp order. Each records a status, RFC3339 timestamp, provenance and optional note. The latest event must match the current status, update timestamp and provenance. No private chat or task-system data is discovered. The dashboard shows all task statuses and the summary counts only stalled and awaiting-owner tasks. History is supplied by the owner rather than synthesized or automatically persisted.
+
+`GET /api/view` is the versioned JSON representation used by the human view, including the input snapshot, revision interpretation, refresh state, last attempt and last good timestamps, and stale flag. `GET /api/view?refresh=1` requests one bounded reload. `GET /api/snapshot` returns the last validated input alone for compatibility. An unchanged or old snapshot remains stale according to its own generated timestamp.
+
+## M4 · Operations cockpit
+
+The overview shows an exact-head health matrix, attention queue of explicitly failed checks, requested changes and blocked/awaiting-owner tasks, recent timestamped observations, project cards and a source/freshness drilldown. The synthetic demo is marked explicitly. Source links are limited to GitHub workflow run and pull request references; all other provenance remains text. Animations run on snapshot load or refresh only and respect reduced-motion preferences. The dashboard uses local static assets and does not contact a CDN.
 
 ## Checks
 
@@ -34,4 +64,4 @@ go build ./...
 go vet ./...
 ```
 
-The same standard-library-only checks run in GitHub Actions.
+The same Go checks run in GitHub Actions. See [local acceptance evidence](ACCEPTANCE.md) for browser and bounded-fixture results.

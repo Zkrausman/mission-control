@@ -5,12 +5,17 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
+	"time"
 )
 
 //go:embed static/*
 var staticFiles embed.FS
 
 func NewHandler(snapshot Snapshot) http.Handler {
+	return NewStoreHandler(NewStore(snapshot, nil, time.Now))
+}
+
+func NewStoreHandler(store *Store) http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServer(http.FS(static)))
@@ -18,7 +23,15 @@ func NewHandler(snapshot Snapshot) http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		_ = json.NewEncoder(w).Encode(snapshot)
+		_ = json.NewEncoder(w).Encode(store.View().Snapshot)
+	})
+	mux.HandleFunc("GET /api/view", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method == http.MethodGet && r.URL.Query().Get("refresh") == "1" {
+			store.Refresh()
+		}
+		_ = json.NewEncoder(w).Encode(store.View())
 	})
 	return securityHeaders(mux)
 }

@@ -1,0 +1,5 @@
+# Local snapshots are operator data; keep them outside version control.
+/delivery-snapshot.json
+/github-snapshot.json
+/snapshots/
+/mission-control

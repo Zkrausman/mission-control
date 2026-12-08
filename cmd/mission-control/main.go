@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"mission-control/internal/dashboard"
+	"mission-control/internal/githubmeta"
 )
 
 const maxSnapshotBytes = 1 << 20
@@ -70,7 +72,7 @@ func run(args []string) error {
 		defer listener.Close()
 
 		server := &http.Server{
-			Handler:           dashboard.NewHandler(snapshot),
+			Handler:           dashboard.NewStoreHandler(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshot(*path, maxSnapshotBytes) }, time.Now)),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -84,6 +86,28 @@ func run(args []string) error {
 		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("serve dashboard: %w", err)
+		}
+		return nil
+	case "github-snapshot":
+		flags := flag.NewFlagSet("github-snapshot", flag.ContinueOnError)
+		var repositories repositoryFlags
+		flags.Var(&repositories, "repository", "explicit public GitHub repository in owner/name form (repeat up to five times)")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 || len(repositories) == 0 {
+			return fmt.Errorf("usage: mission-control github-snapshot --repository OWNER/NAME [--repository OWNER/NAME ...]")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		snapshot, err := githubmeta.NewClient().Fetch(ctx, repositories)
+		if err != nil {
+			return err
+		}
+		encoder := json.NewEncoder(os.Stdout)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(snapshot); err != nil {
+			return fmt.Errorf("write snapshot to stdout: %w", err)
 		}
 		return nil
 	default:
@@ -104,5 +128,14 @@ func requireLoopback(addr string) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: mission-control <serve|validate> --snapshot FILE")
+	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot> [options]")
+}
+
+type repositoryFlags []string
+
+func (r *repositoryFlags) String() string { return strings.Join(*r, ",") }
+
+func (r *repositoryFlags) Set(value string) error {
+	*r = append(*r, value)
+	return nil
 }

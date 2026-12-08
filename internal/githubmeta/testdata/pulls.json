@@ -1,0 +1,4 @@
+[
+  { "number": 71, "title": "Synthetic API contract review", "updated_at": "2020-12-08T08:15:00Z", "head": { "sha": "synthetic-head-71" } },
+  { "number": 72, "title": "Synthetic documentation review", "updated_at": "2020-12-08T08:16:00Z", "head": { "sha": "synthetic-head-72" } }
+]

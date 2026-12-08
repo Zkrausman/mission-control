@@ -6,12 +6,12 @@ Delivered: typed bounded JSON snapshot, synthetic fixture, loopback-only read-on
 
 ## M2 · Read-only GitHub metadata adapter
 
-Add an opt-in adapter that reads bounded project, workflow, check, and review metadata from GitHub. Keep it read-only, avoid repository-content crawling, and show source and observation time for every imported signal.
+Implemented locally as an opt-in adapter that reads bounded project, workflow, and open pull request review metadata from explicitly named public GitHub repositories. It is unauthenticated and read-only, avoids repository-content crawling, and records source and observation time. Live GitHub endpoint acceptance remains unverified.
 
 ## M3 · Owner-supplied task evidence and history
 
-Allow task status evidence supplied by the owner and retain a local, inspectable history of changes. Preserve provenance and make missing or stale updates visible.
+Implemented: owner-supplied chronological task history with provenance, shared JSON view, exact SHA evidence interpretation, and bounded reload with stale last-good retention. The owner maintains the input history.
 
 ## M4 · Accessibility and performance polish
 
-Improve keyboard and screen-reader workflows, validate color contrast and responsive behavior, and profile larger snapshots before setting performance budgets.
+Implemented: cockpit overview with exact-head matrix, attention queue, recent observations and provenance drilldown; responsive tables, keyboard focus, skip navigation, expandable task history and reduced-motion-aware local animation. Further assistive technology qualification remains follow-up work.

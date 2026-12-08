@@ -16,9 +16,11 @@ const (
 	SchemaVersion = "1"
 	MaxProjects   = 50
 	MaxRecords    = 250
+	MaxHistory    = 25
 )
 
 var (
+	shaPattern        = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	idPattern         = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 	localPathPattern  = regexp.MustCompile(`(?i)(^|[\s"'=])(/[a-z0-9._-]+(/[a-z0-9._-]+)*|[a-z]:\\[^\s\\]+(\\[^\s\\]+)*)`)
 	credentialPattern = regexp.MustCompile(`(?i)(gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(token|password|secret|api[_-]?key)\s*[:=]\s*[^\s,;]{8,})`)
@@ -27,6 +29,7 @@ var (
 // Snapshot is a deliberately small allowlist of generic delivery facts. It has
 // no arbitrary metadata maps, repository crawler configuration, or commands.
 type Snapshot struct {
+	Synthetic   bool       `json:"synthetic,omitempty"`
 	Version     string     `json:"version"`
 	GeneratedAt string     `json:"generated_at,omitempty"`
 	Projects    []Project  `json:"projects"`
@@ -39,6 +42,7 @@ type Project struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+	HeadSHA     string `json:"head_sha,omitempty"`
 }
 
 type Provenance struct {
@@ -50,6 +54,7 @@ type Evidence struct {
 	ID         string     `json:"id"`
 	ProjectID  string     `json:"project_id"`
 	Kind       string     `json:"kind"`
+	HeadSHA    string     `json:"head_sha,omitempty"`
 	Name       string     `json:"name"`
 	Status     string     `json:"status"`
 	ObservedAt string     `json:"observed_at,omitempty"`
@@ -66,23 +71,43 @@ type Review struct {
 }
 
 type Task struct {
-	ID           string     `json:"id"`
-	ProjectID    string     `json:"project_id"`
-	Title        string     `json:"title"`
-	Status       string     `json:"status"`
-	UpdatedAt    string     `json:"updated_at,omitempty"`
-	StalledSince string     `json:"stalled_since,omitempty"`
-	Provenance   Provenance `json:"provenance"`
+	ID           string      `json:"id"`
+	ProjectID    string      `json:"project_id"`
+	Title        string      `json:"title"`
+	Status       string      `json:"status"`
+	UpdatedAt    string      `json:"updated_at,omitempty"`
+	StalledSince string      `json:"stalled_since,omitempty"`
+	History      []TaskEvent `json:"history,omitempty"`
+	Provenance   Provenance  `json:"provenance"`
+}
+
+// TaskEvent is an explicit owner-supplied observation, not inferred activity.
+type TaskEvent struct {
+	Timestamp  string     `json:"timestamp"`
+	Status     string     `json:"status"`
+	Note       string     `json:"note,omitempty"`
+	Provenance Provenance `json:"provenance"`
 }
 
 // ReadSnapshot reads only the path explicitly supplied by the operator and
 // rejects oversized, malformed, trailing, unknown, or invalid data.
 func ReadSnapshot(path string, maxBytes int64) (Snapshot, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("stat snapshot: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return Snapshot{}, fmt.Errorf("snapshot must be a regular file")
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("open snapshot: %w", err)
 	}
 	defer file.Close()
+	info, err = file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return Snapshot{}, fmt.Errorf("snapshot must be a regular file")
+	}
 	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("read snapshot: %w", err)
@@ -145,10 +170,13 @@ func (s Snapshot) Validate(now time.Time) error {
 			return fmt.Errorf("duplicate project id %q", project.ID)
 		}
 		projectIDs[project.ID] = struct{}{}
-		if err := validateText(fmt.Sprintf("projects[%d].name", i), project.Name, 100, true); err != nil {
+		if project.HeadSHA != "" && !shaPattern.MatchString(project.HeadSHA) {
+			return fmt.Errorf("projects[%d].head_sha must be a full lowercase 40-character SHA", i)
+		}
+		if err := validateText(fmt.Sprintf("projects[%d].name", i), project.Name, 140, true); err != nil {
 			return err
 		}
-		if err := validateText(fmt.Sprintf("projects[%d].description", i), project.Description, 240, false); err != nil {
+		if err := validateText(fmt.Sprintf("projects[%d].description", i), project.Description, 350, false); err != nil {
 			return err
 		}
 	}
@@ -162,10 +190,13 @@ func (s Snapshot) Validate(now time.Time) error {
 		if evidence.Kind != "ci" && evidence.Kind != "test" {
 			return fmt.Errorf("%s.kind must be ci or test", prefix)
 		}
-		if err := validateText(prefix+".name", evidence.Name, 120, true); err != nil {
+		if err := validateText(prefix+".name", evidence.Name, 240, true); err != nil {
 			return err
 		}
-		if !oneOf(evidence.Status, "passed", "failed", "running", "unknown") {
+		if evidence.HeadSHA != "" && !shaPattern.MatchString(evidence.HeadSHA) {
+			return fmt.Errorf("%s.head_sha must be a full lowercase 40-character SHA", prefix)
+		}
+		if !oneOf(evidence.Status, "passed", "failed", "running", "pending", "skipped", "neutral", "cancelled", "unknown") {
 			return fmt.Errorf("%s.status is invalid", prefix)
 		}
 		if err := validateOptionalTimestamp(prefix+".observed_at", evidence.ObservedAt, now); err != nil {
@@ -177,7 +208,7 @@ func (s Snapshot) Validate(now time.Time) error {
 		if err := validateRecordBase(prefix, review.ID, review.ProjectID, projectIDs, review.Provenance, seen); err != nil {
 			return err
 		}
-		if err := validateText(prefix+".title", review.Title, 160, true); err != nil {
+		if err := validateText(prefix+".title", review.Title, 240, true); err != nil {
 			return err
 		}
 		if !oneOf(review.Status, "approved", "changes_requested", "pending", "unknown") {
@@ -204,6 +235,47 @@ func (s Snapshot) Validate(now time.Time) error {
 		if err := validateOptionalTimestamp(prefix+".stalled_since", task.StalledSince, now); err != nil {
 			return err
 		}
+		if len(task.History) > MaxHistory {
+			return fmt.Errorf("%s.history exceeds %d events", prefix, MaxHistory)
+		}
+		var previous time.Time
+		for j, event := range task.History {
+			field := fmt.Sprintf("%s.history[%d]", prefix, j)
+			if !oneOf(event.Status, "open", "in_progress", "stalled", "awaiting_owner", "done", "unknown") {
+				return fmt.Errorf("%s.status is invalid", field)
+			}
+			if err := validateTimestamp(field+".timestamp", event.Timestamp, now); err != nil {
+				return err
+			}
+			date, _ := time.Parse(time.RFC3339, event.Timestamp)
+			if !date.After(previous) {
+				return fmt.Errorf("%s must follow previous event chronologically", field)
+			}
+			previous = date
+			if err := validateText(field+".note", event.Note, 240, false); err != nil {
+				return err
+			}
+			if err := validateText(field+".provenance.source", event.Provenance.Source, 80, true); err != nil {
+				return err
+			}
+			if err := validateText(field+".provenance.reference", event.Provenance.Reference, 240, false); err != nil {
+				return err
+			}
+		}
+		if len(task.History) > 0 {
+			last := task.History[len(task.History)-1]
+			updated, err := time.Parse(time.RFC3339, task.UpdatedAt)
+			if err != nil || !updated.Equal(previous) || last.Status != task.Status || last.Provenance != task.Provenance {
+				return fmt.Errorf("%s current status, update timestamp and provenance must match latest history event", prefix)
+			}
+		}
+		if task.StalledSince != "" && task.UpdatedAt != "" {
+			stalled, _ := time.Parse(time.RFC3339, task.StalledSince)
+			updated, _ := time.Parse(time.RFC3339, task.UpdatedAt)
+			if stalled.After(updated) {
+				return fmt.Errorf("%s.stalled_since follows updated_at", prefix)
+			}
+		}
 		if task.StalledSince != "" && task.Status != "stalled" {
 			return fmt.Errorf("%s.stalled_since is only valid for stalled tasks", prefix)
 		}
@@ -225,7 +297,7 @@ func validateRecordBase(prefix, id, projectID string, projectIDs map[string]stru
 	if err := validateText(prefix+".provenance.source", provenance.Source, 80, true); err != nil {
 		return err
 	}
-	return validateText(prefix+".provenance.reference", provenance.Reference, 120, false)
+	return validateText(prefix+".provenance.reference", provenance.Reference, 240, false)
 }
 
 func validateID(field, value string) error {
