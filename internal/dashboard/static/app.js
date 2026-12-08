@@ -479,7 +479,7 @@ function renderMissionMap(){
  $("map-page").textContent=`Page ${model.page+1} of ${model.pages} · ${model.lanes.length} / ${model.projectTotal} projects`;
  $("map-previous").disabled=model.page===0;$("map-next").disabled=model.page+1>=model.pages;
  const age=freshness(state.snapshot.generated_at);
- $("map-freshness").textContent=(state.view.stale?"Stale / unknown snapshot":age.label+" snapshot")+" · "+dateLabel(state.snapshot.generated_at);
+ $("map-freshness").textContent=(age.className==="unknown"?(state.view.refresh_state!=="ready"?"Last-good snapshot · age unknown":"Snapshot age unknown"):state.view.stale?"Stale snapshot":age.label+" snapshot")+" · "+dateLabel(state.snapshot.generated_at);
  const canvas=$("map-canvas");canvas.replaceChildren();
  for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
  if(!model.lanes.length){missionMapSelection=null;canvas.append(emptyState("No mapped projects","Supply explicitly observed projects."));$("map-coverage").textContent="No declared dependencies";mapSelectionDetail();return}
