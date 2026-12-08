@@ -88,7 +88,7 @@ Metrics are disabled by default and served only through the local `/api/system-m
 
 ## M9 · Saved views and keyboard navigation
 
-The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Preferences and named views are stored only in the current browser; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
+The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations, stall trends and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Preferences and named views are stored only in the current browser; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
 
 Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+9` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
 
@@ -122,6 +122,16 @@ Do not use Funnel, a public listener, or a wildcard authority. If Serve requests
 The optional `decisions` collection supports up to 100 explicit owner asks. Each has a stable record ID, project ID, title, rationale, scope, observed status (`pending`, `approved`, `declined`, or `completed`), optional observation timestamp, and provenance. States describe the supplied observation only. The inbox never submits an approval, executes an action or infers an outcome.
 
 An optional `approval_url` can link to an existing official GitHub pull request or Actions run supplied by the operator. Only the exact HTTPS page forms are accepted; query strings, fragments, other domains and arbitrary action URLs are rejected. Mission Control does not contact these URLs to confirm existence or authorization. The operator supplies the actual existing page, and any opening or approval occurs separately in the official interface. The synthetic fixture intentionally contains no approval links. Find the inbox through the sidebar or `Alt+Shift+9`.
+
+## M12 · Linux pressure-stall trends and paging
+
+The existing `--system-metrics` opt-in also enables read-only system-wide CPU, memory and I/O PSI. Kernel `some` and supported `full` percentages use the native 10/60/300-second windows. CPU full is undefined at the system level and is shown as unavailable. Each request reads only fixed bounded Linux aggregate files; no PSI triggers are registered or written.
+
+Recent manual samples are retained only in memory (at most 30 points, ten minutes). Charts show actual sample times and break lines across missing values or gaps over 60 seconds. Swap pages in/out and major page faults are monotonic `/proc/vmstat` counter deltas across comparable samples no more than 60 seconds apart; first readings, unavailable counters and resets are unknown. A cached response is reused for two seconds. The browser labels readings stale after 15 seconds and never treats stale advice as current.
+
+Heavy-job readiness is advisory only. Caution triggers on CPU some avg10 ≥20%, memory some ≥5%, I/O some ≥10%, memory full ≥1%, I/O full ≥2%, or observed swap activity. Missing required PSI or swap deltas yields unknown unless a known caution already applies. Low observed pressure is not a guarantee of capacity or permission to start work. No job is launched, queued or approved.
+
+See [Linux kernel PSI documentation](https://docs.kernel.org/accounting/psi.html) for the definitions of the native stall windows.
 
 ## Checks
 

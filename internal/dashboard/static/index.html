@@ -33,7 +33,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M11</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M12</span></div>
       </div>
     </aside>
 
@@ -79,9 +79,18 @@
       <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
         <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
         <p id="metrics-state" role="status" class="section-note">Reading local metric availability…</p>
-        <div id="pressure-cards" class="pressure-grid"></div>
+        <div id="pressure-cards" class="pressure-grid"></div><a href="#pressure-trends" class="source-link section-note">View stall trends &amp; paging →</a>
       </section>
       </div>
+      <section id="pressure-trends" class="panel pressure-trends" aria-labelledby="pressure-trends-heading">
+        <div class="panel-heading"><div><div class="eyebrow">LOCAL PRESSURE STALL SIGNALS</div><h2 id="pressure-trends-heading">Stall trends &amp; paging</h2></div><button id="pressure-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
+        <p id="pressure-freshness" class="freshness unknown" role="status">Waiting for local metrics</p>
+        <div id="stall-trends" class="psi-grid"></div>
+        <div class="paging-advice-grid">
+          <section class="psi-card"><h3>Paging deltas</h3><p id="paging-source" class="secondary-cell">No comparable interval</p><div id="paging-deltas" class="psi-windows"></div></section>
+          <section class="psi-card"><h3>Heavy-job readiness · advisory only</h3><strong id="heavy-job-advice" class="job-advice job-unknown">Unknown</strong><ul id="heavy-job-reasons"></ul><p class="section-note">Observation-based guidance only. No work is dispatched or authorized.</p></section>
+        </div>
+      </section>
       <section id="portfolio" class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
         <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>
@@ -114,6 +123,7 @@
             <label>Density <select id="view-density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
             <fieldset class="panel-toggles"><legend>Show panels</legend>
               <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
+              <label><input type="checkbox" id="toggle-pressure-trends" checked> Stall trends</label>
               <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
               <label><input type="checkbox" id="toggle-recent-observations" checked> Recent observations</label>
               <label><input type="checkbox" id="toggle-milestones" checked> Milestones</label>
@@ -157,7 +167,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M11</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M12</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

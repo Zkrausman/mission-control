@@ -1,7 +1,7 @@
 "use strict";
 (function(root){
  const MAX=10;
- const panels=["system-pressure","portfolio","recent-observations","milestones"];
+ const panels=["system-pressure","pressure-trends","portfolio","recent-observations","milestones"];
  const clampString=(value,n)=>typeof value==="string"?value.slice(0,n):"";
  function settings(value){
   const v=value&&typeof value==="object"?value:{};

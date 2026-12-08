@@ -59,3 +59,16 @@ synthetic browser test displayed all four states, one operator-supplied
 public PR page link, no submission controls, status filtering, keyboard
 navigation and mobile overflow containment. The official link was not
 opened or used to submit anything. Go race/build/vet and Node tests passed.
+
+## M12 Linux PSI and paging
+
+Lightweight Go/Node checks ran before a single browser session; the race suite
+ran after stopping the browser. On the local Linux endpoint, CPU, memory and
+I/O some PSI windows were available. The second comparable sample provided
+swap-in, swap-out and major-fault deltas; first-sample deltas were unknown.
+The browser rendered three real trend charts, verified CPU full remains
+undefined, showed comparable paging deltas, suppressed stale advisory status
+under a simulated elapsed browser clock, and contained mobile overflow.
+Parser tests cover malformed PSI, counter resets, missing samples, interval
+and history bounds, disabled metrics, and unknown/caution/low advisory cases.
+Actual host values are not committed or included in public screenshots.

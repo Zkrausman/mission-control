@@ -471,18 +471,107 @@ function animateSnapshot() {
   ];
 }
 
+let lastPressureSample=null;
+let pressureRequestFailed=false;
+const metricDateFormatter=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"medium"});
+function metricDate(value){
+  const at=new Date(value);return Number.isFinite(at.valueOf())?metricDateFormatter.format(at):"Unknown";
+}
+function pressureAge(sample){
+  if(!sample)return "unknown";
+  if(!sample.enabled)return "disabled";
+  if(pressureRequestFailed)return "stale";
+  const age=Date.now()-Date.parse(sample.observed_at);
+  if(!Number.isFinite(age)||age< -5000)return "unknown";
+  return age>15000?"stale":"fresh";
+}
+function updatePressureAge(){
+  const sample=lastPressureSample,p=sample?.pressure;
+  const age=pressureAge(sample);
+  $("pressure-freshness").textContent=age==="disabled"?"Local metrics disabled":age==="unknown"?"Sample freshness unknown":`${titleCase(age)} local sample · ${metricDate(sample.observed_at)}`;
+  $("pressure-freshness").className="freshness "+(age==="disabled"?"unknown":age);
+  const usable=age==="fresh"&&p?.advisory;
+  const state=usable?p.advisory.state:"unknown";
+  $("heavy-job-advice").textContent=state==="caution"?"Caution · pressure observed":state==="low_observed_pressure"?"Low observed pressure · advisory":"Unknown · insufficient fresh observations";
+  $("heavy-job-advice").className="job-advice "+(state==="caution"?"job-warn":state==="low_observed_pressure"?"job-low":"job-unknown");
+  const root=$("heavy-job-reasons");root.replaceChildren();
+  for(const reason of usable?p.advisory.reasons: [age==="disabled"?"Local metrics not enabled":"Sample again to obtain fresh comparable observations."])root.append(el("li","",reason));
+}
+function svgEl(tag,attrs={}){
+  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
+  return node;
+}
+function trendGraph(history,key,label){
+  const valid=history.filter(p=>Number.isFinite(p[key])&&Number.isFinite(Date.parse(p.observed_at)));
+  const group=el("div","trend-chart");
+  if(!valid.length){group.append(el("p","secondary-cell","Recent samples unavailable"));return group}
+  const max=Math.max(1,...valid.map(p=>p[key]));
+  const ceiling=Math.min(100,Math.ceil(max));
+  const start=Date.parse(history[0].observed_at),end=Date.parse(history.at(-1).observed_at);
+  if(!Number.isFinite(start)||!Number.isFinite(end)){group.append(el("p","secondary-cell","Trend timestamps unavailable"));return group}
+  const chart=svgEl("svg",{viewBox:"0 0 300 60",role:"img","aria-label":label+" recent some avg10 samples, scale 0 to "+ceiling+" percent"});
+  chart.append(svgEl("line",{x1:4,y1:55,x2:296,y2:55,class:"psi-baseline"}));
+  let segment="",previous=null;
+  for(const point of history){
+    const time=Date.parse(point.observed_at),value=point[key];
+    if(!Number.isFinite(time)||!Number.isFinite(value)){previous=null;continue}
+    const x=end===start?150:4+292*(time-start)/(end-start);
+    const y=55-50*value/ceiling;
+    segment+=(previous!==null&&time>=previous&&time-previous<=60000?" L ":" M ")+x+" "+y;
+    chart.append(svgEl("circle",{cx:x,cy:y,r:2.5,class:"psi-point"}));
+    previous=time;
+  }
+  chart.prepend(svgEl("path",{d:segment,class:"psi-line",fill:"none"}));
+  group.append(chart,el("small","secondary-cell",`${valid.length} samples · scale 0–${ceiling}% · ${metricDate(history[0].observed_at)} – ${metricDate(history.at(-1).observed_at)}`));
+  return group;
+}
+function renderPressure(sample){
+  lastPressureSample=sample;pressureRequestFailed=false;
+  const pressure=sample.pressure;
+  const root=$("stall-trends");root.replaceChildren();
+  for(const [key,label,historyKey] of [["cpu","CPU stall","cpu_some_avg10"],["memory","Memory stall","memory_some_avg10"],["io","I/O stall","io_some_avg10"]]){
+    const r=pressure?.[key],card=el("article","psi-card");
+    card.append(el("h3","",label),el("p","secondary-cell",r?.source||"Unknown source"));
+    const windows=el("div","psi-windows");
+    for(const [field,window] of [["avg10","10s"],["avg60","60s"],["avg300","300s"]]){
+      const val=r?.some?.[field],v=el("div","psi-window");
+      v.append(el("small","",window+" some"),el("strong","",Number.isFinite(val)?val.toFixed(2)+"%":"Unknown"));windows.append(v);
+    }
+    card.append(windows);
+    if(key==="cpu")card.append(el("p","secondary-cell","Full CPU stall is undefined at system level."));
+    else {
+      const full=r?.full;
+      card.append(el("p","secondary-cell",full?`Full: ${full.avg10.toFixed(2)}% / ${full.avg60.toFixed(2)}% / ${full.avg300.toFixed(2)}% (10 / 60 / 300s)`:"Full stall unavailable"));
+    }
+    if(r?.reason)card.append(el("p","secondary-cell",r.reason));
+    card.append(trendGraph(pressure?.history||[],historyKey,label));root.append(card);
+  }
+  const paging=pressure?.paging;
+  $("paging-source").textContent=(paging?.source||"Unknown source")+(Number.isFinite(paging?.interval_seconds)?" · "+paging.interval_seconds.toFixed(1)+"s interval":" · No comparable interval");
+  const pagingRoot=$("paging-deltas");pagingRoot.replaceChildren();
+  for(const [key,label] of [["swap_in_pages","Swap pages in"],["swap_out_pages","Swap pages out"],["major_faults","Major page faults"]]){
+    const n=paging?.[key],item=el("div","psi-window");
+    item.append(el("small","",label),el("strong","",Number.isSafeInteger(n)&&n>=0?String(n):"Unknown"));pagingRoot.append(item);
+  }
+  if(paging?.reason)pagingRoot.append(el("p","secondary-cell",paging.reason));
+  updatePressureAge();
+}
+$("pressure-refresh").addEventListener("click",()=>loadMetrics(false));
+setInterval(updatePressureAge,5000);
+
 let metricsLoading=false;
 async function loadMetrics(initial=false) {
   if(metricsLoading)return;
   metricsLoading=true;
-  const button=$("metrics-refresh");button.disabled=true;
+  const button=$("metrics-refresh");button.disabled=true; $("pressure-refresh").disabled=true;
   try{
     const result=await fetch("/api/system-metrics",{cache:"no-store"});
     if(!result.ok)throw Error("metrics unavailable");
     const sample=await result.json();
     const root=$("pressure-cards");root.replaceChildren();
     $("metrics-state").textContent=sample.enabled
-      ? "Live local OS sample · "+dateLabel(sample.observed_at)+" · no process data"
+      ? "Local OS sample · "+metricDate(sample.observed_at)+" · no process data"
       : "Disabled by default. Start with --system-metrics to opt in.";
     for(const [key,title] of [["cpu","CPU busy"],["ram","RAM used"],["gpu","GPU busy"],["disk","Root disk pressure"]]){
       const record=sample[key];
@@ -496,11 +585,13 @@ async function loadMetrics(initial=false) {
       card.append(el("small","secondary-cell",record?.source||"Unknown source"));
       root.append(card);
     }
-    button.disabled=!sample.enabled;
+    renderPressure(sample);
+    button.disabled=!sample.enabled; $("pressure-refresh").disabled=!sample.enabled;
     if(initial&&sample.enabled&&sample.cpu?.percent===null) setTimeout(()=>loadMetrics(false),2100);
   }catch{
     $("metrics-state").textContent="Local metrics request failed. Previous readings, if any, may be stale.";
-    button.disabled=false;
+    pressureRequestFailed=true;updatePressureAge();
+    button.disabled=false; $("pressure-refresh").disabled=false;
   }finally{metricsLoading=false}
 }
 $("metrics-refresh").addEventListener("click",()=>loadMetrics(false));
@@ -656,7 +747,7 @@ function goToSection(id){
   focus.setAttribute("tabindex","-1");focus.focus({preventScroll:true});
   section.scrollIntoView({block:"start",behavior:"instant"});
 }
-for(const link of document.querySelectorAll(".nav-link")){
+for(const link of document.querySelectorAll('.nav-link,a[href="#pressure-trends"]')){
   link.addEventListener("click",event=>{
     const id=link.getAttribute("href")?.slice(1);
     if(id&&$(id)){event.preventDefault();goToSection(id)}

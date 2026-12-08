@@ -50,3 +50,8 @@ Implemented: opt-in exact DNS hostname/port allowlist for trusted local reverse 
 ## M11 · Read-only owner decision inbox
 
 Implemented: explicit bounded owner asks with rationale, scope, observed status and provenance, freshness, optional official approval-page links, and filtering. No decision submission, execution or inference.
+
+
+## M12 · Linux stall and paging trends
+
+Implemented: opt-in CPU/memory/I/O PSI windows and bounded in-memory sample history, comparable swap and major fault deltas, freshness/unknown handling and non-executing heavy-job advisory.
