@@ -210,3 +210,29 @@ existing official GitHub page links accompany observations. These are
 supplied evidence, not independent factual verification or a complete
 activity feed. No approval actions, private chat ingestion, external
 ledger, background polling or work dispatch are introduced.
+
+## M17 · Installable private web app
+
+Open the existing private HTTPS Serve URL while your phone is connected to
+the private tailnet (no Funnel). On Android, use Chrome's install option in
+the browser menu or the dashboard's Install control when offered. On iPhone,
+use Safari's Share menu to add the page to your Home Screen and enable
+**Open as Web App** when offered. The icon opens the dashboard in standalone
+mode. The [Android instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
+and [iPhone instructions](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+describe the platform controls; their labels can vary by version.
+
+The app requires a working private connection. The service worker caches
+only a generic unavailable document, its stylesheet and an icon. It never
+caches the dashboard document, API responses, snapshots, metrics or decision
+records; API responses remain `no-store`. Detected disconnection or a failed
+snapshot request removes the live dashboard DOM and in-memory model. Resuming
+or restoring a private document requires a new online load. Retry after
+reconnecting to Tailscale; a browser without service-worker support may
+instead show its own connection error. Server-side last-good snapshot
+semantics still apply when the server is online and explicitly reports a
+failed input refresh. Browser-local user view preferences remain local;
+acknowledgement storage uses opaque SHA-256 fingerprints, not observation
+IDs, timestamps or source references. Existing acknowledgement preferences
+are migrated on the next successful load. This is not a native app, store
+publication, offline data product, or new authorization surface.

@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b1420">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mission Control">
   <title>Mission Control · Delivery</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/attention.js" defer></script>
@@ -12,11 +19,21 @@
   <script src="/mission-map.js" defer></script>
   <script src="/analytics.js" defer></script>
   <script src="/fleet-timeline.js" defer></script>
+  <script src="/pwa.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <a href="#main-title" class="skip-link">Skip to dashboard</a>
-  <div class="shell">
+  <main id="availability-screen" class="availability-screen" aria-live="polite">
+    <div class="availability-card">
+      <img src="/icons/icon-192.png" width="72" height="72" alt="">
+      <p class="availability-kicker">MISSION CONTROL · PRIVATE CONNECTION</p>
+      <h1 id="availability-title" tabindex="-1">Dashboard unavailable until connected</h1>
+      <p id="availability-message">Connecting to the private server. No local copy of dashboard data is used.</p>
+      <a class="availability-button" href="/">Try again</a>
+    </div>
+  </main>
+  <div class="shell" id="dashboard-shell" hidden>
+    <a href="#main-title" class="skip-link">Skip to dashboard</a>
     <aside class="sidebar" aria-label="Main navigation">
       <a class="brand" href="#overview" aria-label="Mission Control overview">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -39,7 +56,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M16</span></div>
+        <div class="sidebar-version">MISSION CONTROL <span>M17</span></div>
       </div>
     </aside>
 
@@ -49,6 +66,12 @@
         <div class="snapshot-state" role="status"><span id="snapshot-dot" class="state-dot"></span><span id="snapshot-label">SNAPSHOT VIEW</span></div>
       </header>
       <div class="refresh-strip"><p id="refresh-state" role="status">Reading local snapshot…</p><button id="refresh" type="button" class="clear-button">Refresh snapshot</button><a href="/api/view" class="api-link">JSON view ↗</a></div>
+      <details id="install-guide" class="install-guide">
+        <summary>Install Mission Control on your phone</summary>
+        <p>Connect to your private Tailscale server. On Android Chrome, use the browser menu to install the web app. On iPhone Safari, open Share, choose Add to Home Screen, and enable Open as Web App when offered.</p>
+        <p id="install-state">The home-screen app requires a live private connection. It never stores dashboard observations for offline use.</p>
+        <button id="install-app" class="clear-button" type="button" hidden>Install Mission Control</button>
+      </details>
       <section class="intro">
         <div>
           <div class="eyebrow">OPERATIONS / DELIVERY INTELLIGENCE</div>
@@ -204,7 +227,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M16</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M17</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

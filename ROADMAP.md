@@ -79,3 +79,9 @@ Implemented: chronological fleet observation history with UTC grouping,
 unknown-date separation, exact-head failure context, provenance and
 existing official links, local type/project/search filtering, bounded
 pagination, responsive keyboard-accessible controls and reduced motion.
+
+## M17 · Installable private PWA
+
+Implemented: standalone manifest, full-bleed regular and maskable PNG icons,
+iOS home-screen metadata, browser install guidance, generic offline fallback
+only, no observation cache, and connected-document invalidation and reload.

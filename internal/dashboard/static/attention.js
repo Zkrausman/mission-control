@@ -44,7 +44,14 @@
   }
   function restore(keys,key){return keys.filter(v=>v!==key)}
   function reconcile(keys,queue){const live=new Set(queue.map(item=>item.key));return normalise(keys.filter(key=>live.has(key)))}
-  const api={derive,normalise,acknowledge,restore,reconcile,LIMIT};
+  function normaliseFingerprints(value){
+    return Array.isArray(value)?[...new Set(value.filter(v=>typeof v==="string"&&/^[0-9a-f]{64}$/.test(v)))].slice(-LIMIT):[];
+  }
+  async function fingerprint(key){
+    const bytes=await globalThis.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+    return [...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
+  }
+  const api={derive,normalise,acknowledge,restore,reconcile,normaliseFingerprints,fingerprint,LIMIT};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.MissionAttention=api;
 })(globalThis);

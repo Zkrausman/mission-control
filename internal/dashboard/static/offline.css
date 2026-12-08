@@ -1,0 +1,10 @@
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;color:#eef6ff;background:#0b1420}
+*{box-sizing:border-box}
+.offline-page{margin:0;min-height:100dvh;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.availability-card{width:min(100%,440px);padding:clamp(20px,5vw,34px);border:1px solid #314758;border-radius:16px;background:#142130;box-shadow:0 12px 40px #07111db0}
+.availability-card img{border-radius:18px}
+.availability-kicker{color:#91c6d7;font-size:11px;font-weight:700;letter-spacing:.12em}
+.availability-card h1{font-size:clamp(24px,6vw,32px);line-height:1.2;margin:.5rem 0}
+.availability-card p{color:#b7c9d9}
+.availability-button{display:inline-flex;align-items:center;padding:10px 18px;min-height:44px;background:#76d8ed;color:#0b1420;border-radius:7px;font-weight:700;text-decoration:none;border:0;cursor:pointer}
+.availability-button:focus-visible{outline:3px solid #fff;outline-offset:4px}
