@@ -167,7 +167,7 @@ For an intentional binary version upgrade, build the desired clean revision, ini
 
 ## M14 · Live mission map
 
-The map shows the loaded snapshot as interactive project lanes, supplied milestone nodes, and the latest supplied CI/test observation for each project. Select a node by mouse or keyboard (Enter/Space) to inspect its source, observation age, exact-head interpretation and explicitly named prerequisites. Dotted edges show project membership; solid arrows represent only declared milestone prerequisite relationships. No project dependency is inferred from names or activity. The map displays up to five projects per page and three milestone nodes per project, reporting omitted nodes and prerequisite edges. Full records remain available in the existing tables.
+The map shows the loaded snapshot as interactive project lanes, supplied milestone nodes, and the latest dated CI/test observation (or one explicitly undated observation if all are undated) for each project. Select a node by mouse or keyboard (Enter/Space) to inspect its source, observation age, exact-head interpretation and explicitly named prerequisites. Dotted edges show project membership; solid arrows represent only declared milestone prerequisite relationships. No project dependency is inferred from names or activity. The map displays up to five projects per page and three milestone nodes per project, reporting omitted nodes and prerequisite edges. Full records remain available in the existing tables.
 
 The map updates when the snapshot is refreshed; its short Anime.js reveal reflects the view update and is disabled under reduced motion. Missing observations remain unknown. It is a read-only map with no automatic dispatch or command actions.
 
@@ -197,3 +197,16 @@ episodes in supplied task/milestone histories. Unknown observations never
 establish a resumed episode. The public GitHub adapter does not claim to
 provide complete historical PR or CI timing coverage; supply lifecycle
 observations explicitly. All scope and provenance remain local.
+
+## M16 · Fleet timeline
+
+The chronological fleet timeline combines supplied milestone and task
+histories, reported CI/test failures (including historical revisions),
+owner decision observations, and dated or undated PR merges. It shows
+newest first by actual timestamp, groups by UTC day, and separates unknown
+dates. Project, type and text filters work locally; each page displays up
+to 25 events with the matching total. Source references and validated
+existing official GitHub page links accompany observations. These are
+supplied evidence, not independent factual verification or a complete
+activity feed. No approval actions, private chat ingestion, external
+ledger, background polling or work dispatch are introduced.

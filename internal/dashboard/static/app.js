@@ -480,7 +480,7 @@ function renderMissionMap(){
  $("map-page").textContent=`Page ${model.page+1} of ${model.pages} · ${model.lanes.length} / ${model.projectTotal} projects`;
  $("map-previous").disabled=model.page===0;$("map-next").disabled=model.page+1>=model.pages;
  const age=freshness(state.snapshot.generated_at);
- $("map-freshness").textContent=(age.className==="unknown"?(state.view.refresh_state!=="ready"?"Last-good snapshot · age unknown":"Snapshot age unknown"):state.view.stale?"Stale snapshot":age.label+" snapshot")+" · "+dateLabel(state.snapshot.generated_at);
+ $("map-freshness").textContent=(state.snapshot.synthetic?"Synthetic demo · ":"")+(age.className==="unknown"?(state.view.refresh_state!=="ready"?"Last-good snapshot · age unknown":"Snapshot age unknown"):state.view.stale?"Stale snapshot":age.label+" snapshot")+" · "+dateLabel(state.snapshot.generated_at);
  const canvas=$("map-canvas");canvas.replaceChildren();
  for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
  if(!model.lanes.length){missionMapSelection=null;canvas.append(emptyState("No mapped projects","Supply explicitly observed projects."));$("map-coverage").textContent="No declared dependencies";mapSelectionDetail();return}
@@ -564,7 +564,7 @@ function renderDeliveryAnalytics(){
  for(const project of projects.values()){const option=el("option","",project.name);option.value=project.id;select.append(option)}
  select.value=analyticsScope;
  const a=MissionAnalytics.build(snapshot,analyticsScope);
- $("analytics-freshness").textContent=freshness(snapshot.generated_at).className==="unknown"?"Snapshot age unknown · supplied history":state.view.stale?"Stale snapshot · supplied history":"Fresh snapshot · supplied history";
+ $("analytics-freshness").textContent=(snapshot.synthetic?"Synthetic demo · ":"")+(freshness(snapshot.generated_at).className==="unknown"?"Snapshot age unknown · supplied history":state.view.stale?"Stale snapshot · supplied history":"Fresh snapshot · supplied history");
  const cards=$("analytics-cards");cards.replaceChildren();
  function card(label,value,desc){const c=el("article","analytics-card");c.append(el("h3","",label),el("strong","analytics-value",value),el("p","secondary-cell",desc));cards.append(c)}
  card("Dated PR merges",a.prCount?String(a.mergedCount):"Unknown",a.prCount+" supplied PR records · "+a.undatedMerged+" merged without date");
@@ -605,11 +605,57 @@ $("analytics-project").addEventListener("change",e=>{analyticsScope=e.target.val
 $("analytics-previous").addEventListener("click",()=>{if(state.snapshot){analyticsPage--;renderDeliveryAnalytics()}});
 $("analytics-next").addEventListener("click",()=>{if(state.snapshot){analyticsPage++;renderDeliveryAnalytics()}});
 
+let fleetPage=0,fleetProject="",fleetType="",fleetQuery="",fleetAnimation=null;
+const fleetTypeLabel={milestone:"Milestone",task:"Task history",failure:"CI / test failure",decision:"Owner decision",merge:"PR merge"};
+function renderFleetTimeline(animate=false){
+ const snapshot=state.snapshot,projects=projectMap(),select=$("fleet-project");
+ if(fleetProject&&!projects.has(fleetProject))fleetProject="";
+ select.replaceChildren(el("option","","All projects"));select.firstChild.value="";
+ for(const project of projects.values()){const option=el("option","",project.name);option.value=project.id;select.append(option)}
+ select.value=fleetProject;
+ const model=MissionTimeline.build(snapshot,state.view.revision_evidence,{project:fleetProject,type:fleetType,query:fleetQuery,page:fleetPage});
+ fleetPage=model.page;
+ const age=freshness(snapshot.generated_at);
+ $("fleet-freshness").textContent=(snapshot.synthetic?"Synthetic demo · ":"")+(age.className==="unknown"?"Snapshot age unknown":state.view.stale?"Stale snapshot":age.label+" snapshot");
+ $("fleet-count").textContent=model.matched+" / "+model.total+" supplied events · "+model.undated+" with unknown date · page "+(model.page+1)+" of "+model.pages;
+ $("fleet-previous").disabled=model.page===0;$("fleet-next").disabled=model.page===model.pages-1;
+ if(fleetAnimation){fleetAnimation.cancel();fleetAnimation=null}
+ const root=$("fleet-events");root.replaceChildren();
+ if(!model.visible){root.append(emptyState("No matching supplied events","Import milestone history, reported failures, decisions or PR merge observations. Missing evidence is unknown."));return}
+ for(const group of model.groups){
+  const day=el("section","fleet-day");day.append(el("h3","fleet-date",group.date==="Unknown date"?group.date:group.date+" UTC"));
+  const list=el("ol","fleet-list");
+  for(const item of group.items){
+   const row=el("li","fleet-event");row.dataset.eventKey=item.key;
+   const meta=el("div","fleet-meta");const at=el(item.epoch===null?"span":"time","fleet-time",item.epoch===null?"Time unknown":new Date(item.epoch).toISOString().slice(11,19)+" UTC");if(item.epoch!==null){at.dateTime=item.at;at.title=item.at}meta.append(at,el("span","fleet-type",fleetTypeLabel[item.type]),el("span","secondary-cell",projects.get(item.project_id)?.name||item.project_id));
+   const body=el("div","fleet-body"),heading=el("div","fleet-title");
+   heading.append(el("h4","",item.title),statusPill(item.status));
+   body.append(heading);
+   if(item.type==="failure")body.append(el("p","secondary-cell",item.note+" · "+item.relation+" revision. Historical results do not establish current-head readiness."));
+   else if(item.note)body.append(el("p","secondary-cell",item.note));
+   body.append(provenance(item.provenance));
+   if(item.approval_url){const link=el("a","source-link","Existing official page ↗");link.href=item.approval_url;link.target="_blank";link.rel="noopener noreferrer";body.append(link)}
+   row.append(meta,body);list.append(row);
+  }
+  day.append(list);root.append(day);
+ }
+ if(animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof window.anime?.animate==="function"){
+  const {animate,stagger}=window.anime;
+  fleetAnimation=animate(root.querySelectorAll(".fleet-event"),{opacity:[.6,1],translateY:[4,0],duration:230,delay:stagger(9),ease:"outQuad"});
+ }
+}
+$("fleet-project").addEventListener("change",e=>{fleetProject=e.target.value;fleetPage=0;if(state.snapshot)renderFleetTimeline(true)});
+$("fleet-type").addEventListener("change",e=>{fleetType=e.target.value;fleetPage=0;if(state.snapshot)renderFleetTimeline(true)});
+$("fleet-search").addEventListener("input",e=>{fleetQuery=e.target.value;fleetPage=0;if(state.snapshot)renderFleetTimeline()});
+$("fleet-previous").addEventListener("click",()=>{if(state.snapshot){fleetPage--;renderFleetTimeline(true)}});
+$("fleet-next").addEventListener("click",()=>{if(state.snapshot){fleetPage++;renderFleetTimeline(true)}});
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>{if(event.matches&&fleetAnimation){fleetAnimation.cancel();fleetAnimation=null;for(const n of $("fleet-events").querySelectorAll(".fleet-event")){n.style.removeProperty("opacity");n.style.removeProperty("transform")}}});
+
 function render() {
   const snapshot = state.snapshot;
   const projects = projectMap();
   $("data-mode").textContent=snapshot.synthetic ? "SYNTHETIC DEMO" : "SUPPLIED SNAPSHOT";
-  renderMissionMap();renderDeliveryAnalytics();renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
+  renderMissionMap();renderDeliveryAnalytics();renderFleetTimeline(true);renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
   const timestamp = snapshot.generated_at;
   $("generated-at").textContent = dateLabel(timestamp);
   const snapshotAge = freshness(timestamp);
