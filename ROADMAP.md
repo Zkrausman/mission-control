@@ -14,4 +14,4 @@ Implemented: owner-supplied chronological task history with provenance, shared J
 
 ## M4 · Accessibility and performance polish
 
-Implemented: improved typography, keyboard focus, skip navigation, responsive tables, visible refresh state, and expandable task history. Further assistive technology and large-snapshot benchmarking remain follow-up work.
+Implemented: cockpit overview with exact-head matrix, attention queue, recent observations and provenance drilldown; responsive tables, keyboard focus, skip navigation, expandable task history and reduced-motion-aware local animation. Further assistive technology qualification remains follow-up work.

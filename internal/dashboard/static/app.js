@@ -1,7 +1,7 @@
 "use strict";
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-const state = { view: null, snapshot: null, query: "", project: "", status: "" };
+const state = { animation: null, view: null, snapshot: null, query: "", project: "", status: "" };
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle:"medium",timeStyle:"short"});
 const $ = (id) => document.getElementById(id);
@@ -78,6 +78,110 @@ function fillStatusFilter(snapshot) {
   });
 }
 
+function selectProject(id) {
+  state.project = id;
+  $("project-filter").value = id;
+  renderFiltered();
+  $("drill-heading").setAttribute("tabindex", "-1");
+  $("drill-heading").focus({preventScroll:true});
+  $("drilldown").scrollIntoView({block:"start",behavior:"instant"});
+}
+
+function projectButton(project) {
+  const button=el("button","project-select",project.name);
+  button.type="button";
+  button.addEventListener("click",()=>selectProject(project.id));
+  return button;
+}
+
+function summarise(project) {
+  const records=(state.snapshot.evidence||[]).filter(e=>e.project_id===project.id);
+  const counts={passed:0,failed:0,running:0,pending:0,skipped:0,neutral:0,cancelled:0,unknown:0};
+  for(const record of records) counts[state.view.revision_evidence[record.id]?.current_status||"unknown"]++;
+  const reviews=(state.snapshot.reviews||[]).filter(r=>r.project_id===project.id);
+  const tasks=(state.snapshot.tasks||[]).filter(t=>t.project_id===project.id);
+  const blocked=tasks.filter(t=>["stalled","awaiting_owner"].includes(t.status)).length;
+  const changes=reviews.filter(r=>r.status==="changes_requested").length;
+  return {records,counts,reviews,tasks,blocked,changes,attention:counts.failed+changes+blocked};
+}
+
+function matrixCell(row,count,tone,provided) {
+  cell(row,el("span","matrix-count "+(count?tone:"zero"),provided?String(count):"—"));
+}
+
+function renderMatrix(projects) {
+  const root=$("matrix-rows");root.replaceChildren();
+  if(!projects.size) return root.append(emptyRow(7,"No project evidence supplied","Import an explicit snapshot to begin."));
+  for(const project of projects.values()) {
+    const data=summarise(project);
+    const row=el("tr");const name=el("div","matrix-project");
+    name.append(projectButton(project),el("div","sha",project.head_sha?project.head_sha.slice(0,12):"HEAD UNKNOWN"));
+    cell(row,name);
+    const c=data.counts, has=data.records.length>0;
+    matrixCell(row,c.passed,"good",has);matrixCell(row,c.failed,"bad",has);
+    matrixCell(row,c.running+c.pending,"warn",has);matrixCell(row,c.skipped+c.neutral,"neutral",has);
+    matrixCell(row,c.unknown+c.cancelled,"neutral",has);matrixCell(row,data.attention,"bad",true);
+    root.append(row);
+  }
+}
+
+function renderAttention(projects) {
+  const list=$("attention-list");list.replaceChildren();
+  const queue=[];
+  for(const task of state.snapshot.tasks||[]) {
+    if(["stalled","awaiting_owner"].includes(task.status)) queue.push({project:task.project_id,title:task.title,status:task.status,at:task.updated_at});
+  }
+  for(const review of state.snapshot.reviews||[]) if(review.status==="changes_requested") queue.push({project:review.project_id,title:review.title,status:review.status,at:review.observed_at});
+  for(const record of state.snapshot.evidence||[]) if(state.view.revision_evidence[record.id]?.current_status==="failed") queue.push({project:record.project_id,title:record.name,status:"failed",at:record.observed_at});
+  $("attention-count").textContent=String(queue.length);
+  if(!queue.length) return list.append(emptyState("No explicit blockers supplied","This does not establish that all work is healthy."));
+  for(const item of queue.slice(0,6)) {
+    const card=el("button","attention-item");card.type="button";
+    const body=el("span","attention-body");body.append(el("strong","",item.title),el("small","",projects.get(item.project)?.name||"Unknown"));
+    card.append(statusPill(item.status),body,el("span","attention-arrow","↗"));
+    card.addEventListener("click",()=>selectProject(item.project));list.append(card);
+  }
+  if(queue.length>6) list.append(el("p","section-note",`Showing 6 of ${queue.length} supplied attention items. See full record tables below.`));
+}
+
+function renderTimeline(projects) {
+  const root=$("timeline");root.replaceChildren();
+  const events=[];
+  for(const record of state.snapshot.evidence||[]) if(record.observed_at) events.push({project:record.project_id,title:record.name,status:state.view.revision_evidence[record.id]?.current_status||"unknown",at:record.observed_at,kind:state.view.revision_evidence[record.id]?.relation==="historical"?"Historical CI / test ("+titleCase(record.status)+")":"CI / test"});
+  for(const record of state.snapshot.reviews||[]) if(record.observed_at) events.push({project:record.project_id,title:record.title,status:record.status,at:record.observed_at,kind:"Review"});
+  for(const task of state.snapshot.tasks||[]) {
+    for(const event of task.history||[]) events.push({project:task.project_id,title:task.title,status:event.status,at:event.timestamp,kind:"Task history"});
+    if(!task.history?.length&&task.updated_at) events.push({project:task.project_id,title:task.title,status:task.status,at:task.updated_at,kind:"Task status"});
+  }
+  events.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  for(const event of events.slice(0,5)) {
+    const row=el("li"); const text=el("div","timeline-body");
+    text.append(el("strong","",event.title),el("small","",`${projects.get(event.project)?.name||"Unknown"} · ${event.kind} · ${dateLabel(event.at)}`));
+    row.append(el("span","timeline-dot"),text,statusPill(event.status));root.append(row);
+  }
+  if(!events.length) root.append(el("li","section-note","No observation timestamps supplied."));
+}
+
+function renderDrilldown(projects) {
+  const root=$("drill-content");root.replaceChildren();
+  const selected=projects.get(state.project);
+  const project=selected||projects.values().next().value;
+  $("drill-prompt").textContent=project?(selected?"Selected: ":"Preview: ")+project.name+" · "+(project.head_sha||"head unknown"):"No projects supplied.";
+  if(!project)return;
+  const data=summarise(project);
+  const rows=[...data.records.map(r=>({title:r.name,status:state.view.revision_evidence[r.id]?.current_status||"unknown",at:r.observed_at,provenance:r.provenance,detail:state.view.revision_evidence[r.id]?.relation})),
+    ...data.reviews.map(r=>({title:r.title,status:r.status,at:r.observed_at,provenance:r.provenance,detail:"review"})),
+    ...data.tasks.map(r=>({title:r.title,status:r.status,at:r.updated_at,provenance:r.provenance,detail:"task"}))];
+  for(const record of rows.slice(0,4)) {
+    const item=el("div","drill-item");
+    const head=el("div","drill-row");head.append(el("strong","",record.title),statusPill(record.status));item.append(head);
+    const fresh=freshness(record.at);item.append(el("p",`freshness ${fresh.className}`,record.detail+" · "+fresh.label+" · "+dateLabel(record.at)));
+    item.append(provenance(record.provenance));root.append(item);
+  }
+  if(rows.length>4)root.append(el("p","section-note",`Showing 4 of ${rows.length} records. Full filtered tables below.`));
+  if(!rows.length) root.append(emptyState("No records supplied","Project head alone is not evidence."));
+}
+
 function renderProjects() {
   const root = $("projects");
   root.replaceChildren();
@@ -91,14 +195,14 @@ function renderProjects() {
     const card = el("article", "project-card");
     const top = el("div", "project-card-top");
     top.append(el("span", "project-mark", project.name.slice(0, 1).toUpperCase()));
-    top.append(el("span", "project-name", project.name));
+    top.append(projectButton(project));
     card.append(top);
     card.append(el("p", "project-description", project.description || "No description supplied"));
     card.append(el("p","secondary-cell", project.head_sha ? "Head · "+project.head_sha : "Head unknown"));
     const signals = el("div", "project-signals");
-    const evidenceCount = (state.snapshot.evidence || []).filter((item) => item.project_id === project.id).length;
-    const reviewCount = (state.snapshot.reviews || []).filter((item) => item.project_id === project.id).length;
-    signals.append(el("span", "", "Signals "), el("b", "", String(evidenceCount)));
+      const reviewCount = (state.snapshot.reviews || []).filter((item) => item.project_id === project.id).length;
+    const current = summarise(project).counts;
+    signals.append(el("span", "", "Head passes "), el("b", "", String(current.passed)),el("span","","Unknown / historical "),el("b","",String(current.unknown)));
     signals.append(el("span", "", "Reviews "), el("b", "", String(reviewCount)));
     card.append(signals);
     root.append(card);
@@ -206,12 +310,21 @@ function emptyRow(columns, title, detail) {
 function provenance(value) {
   const source = value?.source || "Unknown source";
   const reference = value?.reference || "No reference";
-  return el("span", "provenance", `${source} · ${reference}`);
+  const result=el("span","provenance",source+" · ");
+  try {
+    const url=new URL(reference);
+    if(url.protocol==="https:"&&url.hostname==="github.com"&&!url.username&&!url.password&&!url.port&&/^\/[^/]+\/[^/]+\/(actions\/runs|pull)\/\d+$/.test(url.pathname)&&!url.search&&!url.hash) {
+      const link=el("a","source-link",reference);link.href=url.href;link.rel="noopener noreferrer";link.target="_blank";result.append(link);return result;
+    }
+  } catch {}
+  result.append(document.createTextNode(reference));return result;
 }
 
 function render() {
   const snapshot = state.snapshot;
   const projects = projectMap();
+  $("data-mode").textContent=snapshot.synthetic ? "SYNTHETIC DEMO" : "SUPPLIED SNAPSHOT";
+  renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
   const timestamp = snapshot.generated_at;
   $("generated-at").textContent = dateLabel(timestamp);
   const snapshotAge = freshness(timestamp);
@@ -223,9 +336,34 @@ function render() {
   $("review-count").textContent = String((snapshot.reviews || []).length);
   $("task-count").textContent = String((snapshot.tasks || []).filter((item) => ["stalled", "awaiting_owner"].includes(item.status)).length);
   renderProjects();
+  renderFiltered(projects);
+}
+
+function renderFiltered(projects = projectMap()) {
+  performance.clearMeasures("mc-filter");
+  performance.mark("mc-filter-start");
+  renderDrilldown(projects);
   renderEvidence(projects);
   renderReviews(projects);
   renderTasks(projects);
+  performance.mark("mc-filter-end");
+  performance.measure("mc-filter","mc-filter-start","mc-filter-end");
+  performance.clearMarks("mc-filter-start");performance.clearMarks("mc-filter-end");
+}
+
+function animateSnapshot() {
+  if (state.animation) { for(const animation of state.animation) animation.cancel();state.animation=null; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || typeof window.anime?.animate !== "function") return;
+  // Reveal only the bounded overview, not every record or filter redraw.
+  const panels = document.querySelectorAll(".metric-card,.command-panel,.attention-panel");
+  const events = document.querySelectorAll(".timeline li");
+  const dots = document.querySelectorAll(".attention-item .status-pill");
+  const {animate,stagger}=window.anime;
+  state.animation=[
+    animate(panels,{opacity:[0.72,1],translateY:[6,0],duration:260,delay:stagger(22),ease:"outQuad"}),
+    animate(events,{opacity:[0.6,1],translateX:[-5,0],duration:240,delay:stagger(28),ease:"outQuad"}),
+    animate(dots,{scale:[0.96,1],duration:220,ease:"outQuad"})
+  ];
 }
 
 function showError(message) {
@@ -250,7 +388,13 @@ async function init(refresh = false) {
     state.project = $("project-filter").value;
     state.status = $("status-filter").value;
     $("refresh-state").textContent = (state.view.refresh_state === "failed" ? "Refresh failed · showing stale last-good snapshot" : state.view.refresh_state === "refreshing" ? "Refresh in progress · showing last-good snapshot" : "Last successful load") + " · "+dateLabel(state.view.last_good_at);
+    performance.clearMeasures("mc-render");
+    performance.mark("mc-render-start");
     render();
+    performance.mark("mc-render-end");
+    performance.measure("mc-render","mc-render-start","mc-render-end");
+    performance.clearMarks("mc-render-start");performance.clearMarks("mc-render-end");
+    animateSnapshot();
   } catch (error) {
     showError("Could not load the supplied snapshot. Check the local server output.");
     $("refresh-state").textContent = "Refresh unavailable · " + (state.snapshot ? "showing last-good data" : "no snapshot loaded");
@@ -261,16 +405,19 @@ async function init(refresh = false) {
   }
 }
 
-$("search").addEventListener("input", (event) => { state.query = event.target.value.trim().toLowerCase(); if (state.snapshot) render(); });
-$("project-filter").addEventListener("change", (event) => { state.project = event.target.value; if (state.snapshot) render(); });
-$("status-filter").addEventListener("change", (event) => { state.status = event.target.value; if (state.snapshot) render(); });
+$("search").addEventListener("input", (event) => { state.query = event.target.value.trim().toLowerCase(); if (state.snapshot) renderFiltered(); });
+$("project-filter").addEventListener("change", (event) => { state.project = event.target.value; if (state.snapshot) renderFiltered(); });
+$("status-filter").addEventListener("change", (event) => { state.status = event.target.value; if (state.snapshot) renderFiltered(); });
 $("clear-filters").addEventListener("click", () => {
   $("search").value = "";
   $("project-filter").value = "";
   $("status-filter").value = "";
   state.query = ""; state.project = ""; state.status = "";
-  if (state.snapshot) render();
+  if (state.snapshot) renderFiltered();
 });
 
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>{
+  if(event.matches&&state.animation){for(const animation of state.animation)animation.cancel();state.animation=null;for(const node of document.querySelectorAll(".metric-card,.command-panel,.attention-panel,.timeline li,.attention-item .status-pill")){node.style.removeProperty("opacity");node.style.removeProperty("transform");}}
+});
 $("refresh").addEventListener("click", () => init(true));
 init();

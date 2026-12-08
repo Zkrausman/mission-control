@@ -1,5 +1,6 @@
 {
   "version": "1",
+  "synthetic": true,
   "generated_at": "2026-12-08T08:20:00Z",
   "projects": [
     {
@@ -123,6 +124,19 @@
       "provenance": {
         "source": "Synthetic CI",
         "reference": "run 24"
+      }
+    },
+    {
+      "id": "orbit-ci-fail",
+      "project_id": "orbit-ui",
+      "kind": "ci",
+      "name": "Release package verification",
+      "status": "failed",
+      "head_sha": "3333333333333333333333333333333333333333",
+      "observed_at": "2026-12-08T08:18:00Z",
+      "provenance": {
+        "source": "Synthetic CI",
+        "reference": "run 26"
       }
     }
   ],

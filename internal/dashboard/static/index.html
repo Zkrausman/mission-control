@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Mission Control · Delivery</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -16,7 +17,7 @@
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>mission<span class="brand-light">control</span><small>DELIVERY DESK</small></span>
       </a>
-      <div class="nav-caption">WORKSPACE</div>
+      <div class="nav-caption">MISSION CHANNELS</div>
       <nav>
         <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#evidence"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
@@ -37,11 +38,11 @@
       <div class="refresh-strip"><p id="refresh-state" role="status">Reading local snapshot…</p><button id="refresh" type="button" class="clear-button">Refresh snapshot</button><a href="/api/view" class="api-link">JSON view ↗</a></div>
       <section class="intro">
         <div>
-          <div class="eyebrow">ENGINEERING DELIVERY</div>
-          <h1 id="main-title" tabindex="-1">Mission Control</h1>
-          <p class="lede">A clear view of delivery signals, evidence, and work waiting on a decision.</p>
+          <div class="eyebrow">OPERATIONS / DELIVERY INTELLIGENCE</div>
+          <h1 id="main-title" tabindex="-1">Mission Control<span class="heading-period">.</span></h1>
+          <p class="lede">Project signals, exact revision evidence, and the decisions that need your attention.</p>
         </div>
-        <div class="updated-box"><span class="updated-icon">↻</span><span><small>Snapshot generated</small><strong id="generated-at">Unknown</strong></span></div>
+        <div class="intro-meta"><span id="data-mode" class="mode-badge">Loading snapshot</span><div class="updated-box"><span class="updated-icon">↻</span><span><small>Snapshot generated</small><strong id="generated-at">Unknown</strong></span></div></div>
       </section>
 
       <section class="metrics" aria-label="Snapshot summary">
@@ -51,11 +52,33 @@
         <article class="metric-card"><div class="metric-top"><span>STALLED / AWAITING</span><span class="metric-icon coral">◷</span></div><strong id="task-count" class="metric-number">—</strong><small>Explicit task status only</small></article>
       </section>
 
+      <div class="operations-grid">
+        <section class="panel command-panel" aria-labelledby="matrix-heading">
+          <div class="panel-heading"><div><div class="eyebrow">01 / REVISION EVIDENCE</div><h2 id="matrix-heading">Project health matrix</h2></div><span class="live-caption">Exact-head observations</span></div>
+          <p class="section-note">Counts describe supplied records, not merge readiness. Historical and unverified runs never count as passing the head.</p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">ATTENTION</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
+        </section>
+        <section class="panel attention-panel" aria-labelledby="attention-heading">
+          <div class="panel-heading"><div><div class="eyebrow">02 / DECISION QUEUE</div><h2 id="attention-heading">Needs attention</h2></div><span class="soft-count" id="attention-count">—</span></div>
+          <div id="attention-list" class="attention-list"></div>
+        </section>
+      </div>
       <section class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
         <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>
       </section>
 
+      <div class="operations-grid second-grid">
+        <section class="panel drill-panel" id="drilldown" aria-labelledby="drill-heading">
+          <div class="panel-heading"><div><div class="eyebrow">03 / PROJECT INTELLIGENCE</div><h2 id="drill-heading">Project drilldown</h2></div><span class="live-caption">Read only</span></div>
+          <p id="drill-prompt" class="section-note">Select a project to inspect its evidence, source, and freshness.</p>
+          <div id="drill-content"></div>
+        </section>
+        <section class="panel timeline-panel" aria-labelledby="timeline-heading">
+          <div class="panel-heading"><div><div class="eyebrow">04 / OBSERVATION LOG</div><h2 id="timeline-heading">Recent changes</h2></div><span class="live-caption">Supplied timestamps</span></div>
+          <ol id="timeline" class="timeline"></ol>
+        </section>
+      </div>
       <div class="filter-bar" aria-label="Filter records">
         <div class="filter-label"><span class="filter-glyph">⌕</span>FILTER VIEW</div>
         <label class="search-wrap"><span class="sr-only">Search records</span><span class="search-icon">⌕</span><input id="search" type="search" placeholder="Search projects and records…" autocomplete="off"></label>
@@ -76,7 +99,7 @@
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
       </section>
-      <footer><span>MISSION CONTROL <b>·</b> M4</span><span>Read-only local view. Unknown means evidence was not supplied.</span></footer>
+      <footer><span>MISSION CONTROL <b>·</b> M4</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

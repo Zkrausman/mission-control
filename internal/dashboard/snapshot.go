@@ -29,6 +29,7 @@ var (
 // Snapshot is a deliberately small allowlist of generic delivery facts. It has
 // no arbitrary metadata maps, repository crawler configuration, or commands.
 type Snapshot struct {
+	Synthetic   bool       `json:"synthetic,omitempty"`
 	Version     string     `json:"version"`
 	GeneratedAt string     `json:"generated_at,omitempty"`
 	Projects    []Project  `json:"projects"`

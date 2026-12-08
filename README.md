@@ -36,7 +36,7 @@ This adapter is read-only and unauthenticated. Its tests use only synthetic JSON
 
 See [`fixtures/demo.json`](fixtures/demo.json) for a complete synthetic example. Version 1 has four collections: `projects`, `evidence`, `reviews`, and `tasks`. Each record has a stable generic ID, project ID, explicit status, and provenance (`source`, plus an optional reference). Evidence kinds are `ci` and `test`; evidence statuses are `passed`, `failed`, `running`, `pending`, `skipped`, `neutral`, `cancelled`, and `unknown`; review statuses are `approved`, `changes_requested`, `pending`, and `unknown`; task statuses are `open`, `in_progress`, `stalled`, `awaiting_owner`, `done`, and `unknown`. Timestamps use RFC3339. Missing observation timestamps or explicit `unknown` statuses stay visible as unknown. Evidence older than 24 hours is labeled stale by the browser; this age is a display rule, not a claim about whether a check is still valid.
 
-The decoder rejects unknown JSON fields, duplicate IDs, invalid statuses or references, malformed or future timestamps, absolute filesystem paths, credential-like strings, oversized files, and collections beyond 50 projects or 250 records of each other type. Keep supplied records generic and remove private project names, paths, credentials, and other sensitive details before importing. The synthetic fixture contains no live telemetry. The Go implementation has no third-party dependencies.
+The decoder rejects unknown JSON fields, duplicate IDs, invalid statuses or references, malformed or future timestamps, absolute filesystem paths, credential-like strings, oversized files, and collections beyond 50 projects or 250 records of each other type. Keep supplied records generic and remove private project names, paths, credentials, and other sensitive details before importing. The synthetic fixture contains no live telemetry. The Go implementation has no third-party dependencies. The local browser bundle includes Anime.js 4.2.2 (MIT), pinned to the official npm release and served from embedded assets. See [third-party notices](THIRD_PARTY.md).
 
 ## M3 · Evidence and history
 
@@ -45,6 +45,10 @@ A project may supply a full 40-character lowercase `head_sha`; a CI or test reco
 Task records may include up to 25 owner-supplied history events in strictly increasing timestamp order. Each records a status, RFC3339 timestamp, provenance and optional note. The latest event must match the current status, update timestamp and provenance. No private chat or task-system data is discovered. The dashboard shows all task statuses and the summary counts only stalled and awaiting-owner tasks. History is supplied by the owner rather than synthesized or automatically persisted.
 
 `GET /api/view` is the versioned JSON representation used by the human view, including the input snapshot, revision interpretation, refresh state, last attempt and last good timestamps, and stale flag. `GET /api/view?refresh=1` requests one bounded reload. `GET /api/snapshot` returns the last validated input alone for compatibility. An unchanged or old snapshot remains stale according to its own generated timestamp.
+
+## M4 · Operations cockpit
+
+The overview shows an exact-head health matrix, attention queue of explicitly failed checks, requested changes and blocked/awaiting-owner tasks, recent timestamped observations, project cards and a source/freshness drilldown. The synthetic demo is marked explicitly. Source links are limited to GitHub workflow run and pull request references; all other provenance remains text. Animations run on snapshot load or refresh only and respect reduced-motion preferences. The dashboard uses local static assets and does not contact a CDN.
 
 ## Checks
 
