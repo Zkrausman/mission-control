@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"io/fs"
+	"mission-control/internal/localmetrics"
 	"net/http"
 	"time"
 )
@@ -16,6 +17,10 @@ func NewHandler(snapshot Snapshot) http.Handler {
 }
 
 func NewStoreHandler(store *Store) http.Handler {
+	return NewStoreHandlerWithMetrics(store, localmetrics.Disabled)
+}
+
+func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample) http.Handler {
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServer(http.FS(static)))
@@ -32,6 +37,11 @@ func NewStoreHandler(store *Store) http.Handler {
 			store.Refresh()
 		}
 		_ = json.NewEncoder(w).Encode(store.View())
+	})
+	mux.HandleFunc("GET /api/system-metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(metrics())
 	})
 	return securityHeaders(mux)
 }

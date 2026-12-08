@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"mission-control/internal/localmetrics"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,5 +54,20 @@ func TestHandlerDoesNotExposeArbitraryPaths(t *testing.T) {
 	NewHandler(snapshot).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/not-a-real-file", nil))
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("unexpected status for unknown path: %d", response.Code)
+	}
+}
+
+func TestSystemMetricsDefaultDisabled(t *testing.T) {
+	handler := NewHandler(Snapshot{Version: "1"})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/system-metrics", nil))
+	var sample localmetrics.Sample
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &sample) != nil || sample.Enabled || sample.CPU.Percent != nil || sample.GPU.Percent != nil {
+		t.Fatalf("default metrics: %s", response.Body.String())
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/system-metrics", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("metrics POST status %d", rec.Code)
 	}
 }

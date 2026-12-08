@@ -23,6 +23,7 @@
         <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#evidence"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews"><span class="nav-icon">▤</span>Reviews</a>
+        <a class="nav-link" href="#system-pressure"><span class="nav-icon">◈</span>System pressure</a>
         <a class="nav-link" href="#milestones"><span class="nav-icon">◇</span>Milestones</a>
         <a class="nav-link" href="#tasks"><span class="nav-icon">◷</span>Task history</a>
       </nav>
@@ -71,6 +72,11 @@
           <div id="attention-list" class="attention-list"></div>
         </section>
       </div>
+      <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
+        <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
+        <p id="metrics-state" role="status" class="section-note">Reading local metric availability…</p>
+        <div id="pressure-cards" class="pressure-grid"></div>
+      </section>
       <section class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
         <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>

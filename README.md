@@ -76,6 +76,16 @@ The operator maintains the persistent input file; Mission Control neither create
 
 The inbox distinguishes current-head failures, owner decisions, stalled work, requested review changes and timestamped observations older than 24 hours. Unknown timestamps are not called stale. Filter by reason or project. Acknowledgements are retained in this browser only (up to 500 issue identities), and can be restored with **Show acknowledged**. A changed observation timestamp or revision is a new issue; an issue removed by a successfully loaded snapshot loses its acknowledgement if it later returns. No upstream status is changed, and acknowledgements are never sent to the server or GitHub.
 
+## M8 · Opt-in local system pressure
+
+The dashboard can sample aggregate local OS resource pressure without process inspection, command execution or system changes:
+
+```sh
+go run ./cmd/mission-control serve --snapshot fixtures/demo.json --system-metrics
+```
+
+Metrics are disabled by default and served only through the local `/api/system-metrics` endpoint. On Linux, CPU busy uses deltas of aggregate counters, RAM used uses total minus available memory, root-disk pressure uses total minus available filesystem capacity, and GPU busy is the mean of readable supported DRM device busy counters (at most eight indices). Unsupported or unavailable values remain unknown. A second sample is needed for CPU; samples are cached for two seconds. The reported GPU value covers readable supported devices only. Other operating systems report unavailable values. The panel explicitly labels real local OS samples even when the project snapshot is synthetic; metrics are never written to the project snapshot or transmitted by Mission Control.
+
 ## Checks
 
 ```sh

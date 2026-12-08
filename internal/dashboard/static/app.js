@@ -444,6 +444,40 @@ function animateSnapshot() {
   ];
 }
 
+let metricsLoading=false;
+async function loadMetrics(initial=false) {
+  if(metricsLoading)return;
+  metricsLoading=true;
+  const button=$("metrics-refresh");button.disabled=true;
+  try{
+    const result=await fetch("/api/system-metrics",{cache:"no-store"});
+    if(!result.ok)throw Error("metrics unavailable");
+    const sample=await result.json();
+    const root=$("pressure-cards");root.replaceChildren();
+    $("metrics-state").textContent=sample.enabled
+      ? "Live local OS sample · "+dateLabel(sample.observed_at)+" · no process data"
+      : "Disabled by default. Start with --system-metrics to opt in.";
+    for(const [key,title] of [["cpu","CPU busy"],["ram","RAM used"],["gpu","GPU busy"],["disk","Root disk pressure"]]){
+      const record=sample[key];
+      const card=el("article","pressure-card");
+      const val=record?.percent;
+      const available=Number.isFinite(val)&&val>=0&&val<=100;
+      card.append(el("div","eyebrow",title));
+      card.append(el("strong","pressure-value",available?val.toFixed(1)+"%":"Unknown"));
+      if(available){const meter=el("meter","pressure-meter");meter.min=0;meter.max=100;meter.value=val;meter.setAttribute("aria-label",title+" percentage");card.append(meter)}
+      else card.append(el("p","secondary-cell",record?.reason||"No supported source"));
+      card.append(el("small","secondary-cell",record?.source||"Unknown source"));
+      root.append(card);
+    }
+    button.disabled=!sample.enabled;
+    if(initial&&sample.enabled&&sample.cpu?.percent===null) setTimeout(()=>loadMetrics(false),2100);
+  }catch{
+    $("metrics-state").textContent="Local metrics request failed. Previous readings, if any, may be stale.";
+    button.disabled=false;
+  }finally{metricsLoading=false}
+}
+$("metrics-refresh").addEventListener("click",()=>loadMetrics(false));
+
 function showError(message) {
   const toast = $("toast");
   toast.textContent = message;
@@ -504,3 +538,4 @@ matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>
 for(const id of ["attention-reason","attention-project","attention-show-ack"]) $(id).addEventListener("change",()=>{if(state.snapshot)renderAttention(projectMap())});
 $("refresh").addEventListener("click", () => init(true));
 init();
+loadMetrics(true);
