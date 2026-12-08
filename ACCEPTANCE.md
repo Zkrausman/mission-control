@@ -38,3 +38,15 @@ Single-machine headless Chrome timings: 52.7 ms initial JavaScript render,
 median 1.65 ms and max 16.2 ms over twelve project filter interactions. These
 measure DOM construction and JavaScript only, excluding network, layout,
 paint and animation playback.
+
+## M10 private reverse proxy
+
+Race tests, build, vet and Node tests passed. Authority validation covers
+exact opt-in hostname/port matching, malformed configuration and request
+authorities, default loopback behavior, local TCP peer checks, and ignored
+forwarded headers. A temporary loopback HTTP reverse proxy preserved a
+generic configured authority and served the actual synthetic dashboard/API.
+Headless Chrome rendered the dashboard through that proxy at desktop and
+mobile widths. Tailscale Serve command syntax was checked against installed
+CLI help and its official documentation. No Tailscale configuration, access
+policy, certificate or phone connection was changed or exercised.

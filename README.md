@@ -92,6 +92,31 @@ The **Saved views & layout** panel provides comfortable or compact density, opti
 
 Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+8` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
 
+## M10 · Private phone access via Tailscale Serve
+
+The default listener and HTTP authority checks remain loopback-only. To use a trusted **local reverse proxy**, explicitly allow its exact lowercase DNS hostname and port. Up to five distinct authorities may be specified. Wildcards, URL schemes, paths, credentials, IP address authorities, shorthand names and missing/invalid ports are rejected. Requests still need an exact matching Host authority and local TCP peer; forwarded headers are ignored. This is an authority check, not application authentication. The reverse proxy and your existing tailnet access policy must restrict access to the intended devices.
+
+For a phone already on the same authorized tailnet, use a separate HTTPS port and substitute your actual device DNS name locally. The following names and ports are generic examples.
+
+1. Inspect existing Serve mappings with `tailscale serve status`. Choose an unused HTTPS port, for example 8443. Do not replace an existing mapping.
+2. Start Mission Control on its loopback HTTP port, allowlisting the exact HTTPS authority:
+
+   ```sh
+   go run ./cmd/mission-control serve --snapshot fixtures/demo.json --addr 127.0.0.1:8080 --proxy-authority mission-control.example.ts.net:8443
+   ```
+
+3. As the owner, if HTTPS Serve is already available under your tailnet policy, start just the selected private Serve mapping:
+
+   ```sh
+   tailscale serve --bg --https=8443 http://127.0.0.1:8080
+   tailscale serve status
+   ```
+
+4. On the authorized phone, open `https://mission-control.example.ts.net:8443/` using your actual hostname. The HTTPS connection terminates at Tailscale Serve and the dashboard stays on loopback HTTP. Use the separate port even if another service uses 443.
+5. To remove only this example mapping when finished, use `tailscale serve --https=8443 off` after checking that the mapping is yours.
+
+Do not use Funnel, a public listener, or a wildcard authority. If Serve requests a permissions or tailnet HTTPS policy change, stop and let the tailnet owner decide. Mission Control does not configure Tailscale, change access policy, or add authentication. The setup commands follow the [official Tailscale Serve CLI reference](https://tailscale.com/docs/reference/tailscale-cli/serve).
+
 ## Checks
 
 ```sh

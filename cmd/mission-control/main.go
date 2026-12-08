@@ -56,11 +56,13 @@ func run(args []string) error {
 		flags.Var(&paths, "snapshot", "explicit snapshot path (repeat up to five times)")
 		addr := flags.String("addr", "127.0.0.1:8080", "loopback listen address")
 		enableMetrics := flags.Bool("system-metrics", false, "opt in to aggregate local OS pressure readings")
+		var proxyAuthorities proxyAuthorityFlags
+		flags.Var(&proxyAuthorities, "proxy-authority", "exact DNS hostname:port of a trusted local reverse proxy (repeat up to five times)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
 		if flags.NArg() != 0 || len(paths) == 0 {
-			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080]")
+			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080] [--proxy-authority HOST:PORT]")
 		}
 		if err := requireLoopback(*addr); err != nil {
 			return err
@@ -80,7 +82,7 @@ func run(args []string) error {
 			metrics = localmetrics.New().Read
 		}
 		server := &http.Server{
-			Handler:           loopbackHostOnly(dashboard.NewStoreHandlerWithMetrics(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now), metrics)),
+			Handler:           allowedHTTPAuthority(dashboard.NewStoreHandlerWithMetrics(dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now), metrics), proxyAuthorities),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -157,22 +159,4 @@ func (s *snapshotFlags) Set(value string) error {
 	}
 	*s = append(*s, value)
 	return nil
-}
-
-// Restrict incoming HTTP authorities to loopback, including when the caller
-// provides a custom address. The server never accepts network hostnames.
-func loopbackHostOnly(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := r.Host
-		if h, _, err := net.SplitHostPort(host); err == nil {
-			host = h
-		}
-		host = strings.Trim(host, "[]")
-		ip := net.ParseIP(host)
-		if ip == nil || !ip.IsLoopback() {
-			http.Error(w, "loopback host required", http.StatusForbidden)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
 }
