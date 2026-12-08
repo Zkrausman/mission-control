@@ -165,6 +165,12 @@ Replacement validates before writing, preserves the previous validated bytes, th
 
 For an intentional binary version upgrade, build the desired clean revision, initialize a new explicit state directory using the last validated snapshot and desired loopback settings, stop the old worker, verify the new worker, and retain old state until accepted. The kit never performs an automatic binary or configuration upgrade.
 
+## M14 · Live mission map
+
+The map shows the loaded snapshot as interactive project lanes, supplied milestone nodes, and the latest supplied CI/test observation for each project. Select a node by mouse or keyboard (Enter/Space) to inspect its source, observation age, exact-head interpretation and explicitly named prerequisites. Dotted edges show project membership; solid arrows represent only declared milestone prerequisite relationships. No project dependency is inferred from names or activity. The map displays up to five projects per page and three milestone nodes per project, reporting omitted nodes and prerequisite edges. Full records remain available in the existing tables.
+
+The map updates when the snapshot is refreshed; its short Anime.js reveal reflects the view update and is disabled under reduced motion. Missing observations remain unknown. It is a read-only map with no automatic dispatch or command actions.
+
 ## Checks
 
 ```sh

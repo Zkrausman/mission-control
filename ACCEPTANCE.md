@@ -88,3 +88,12 @@ Initial PR CI exposed a shutdown-time EOF while polling the control socket.
 Stop now waits for release of the worker lifetime lock after acknowledging
 the fixed stop request. A focused regression reproduces the closing-socket
 transition, and the isolated restart smoke was rerun after the correction.
+
+## M14 live mission map
+
+A separate synthetic local browser session rendered nine explicitly supplied
+nodes and three declared prerequisite edges. The browser exercised milestone
+and CI detail selection, source and freshness labels, reduced motion and
+mobile map containment. Missing exact-head CI remains unknown, and hidden
+edges are counted rather than inferred. Node tests cover bounded pagination,
+declared-only edges and historical CI status.

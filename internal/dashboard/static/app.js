@@ -423,11 +423,141 @@ function provenance(value) {
   result.append(document.createTextNode(reference));return result;
 }
 
+let missionMapPage=0,missionMapSelection=null,missionMapAnimation=[];
+const mapShort=(value,n=24)=>{const chars=[...String(value||"")];return chars.length>n?chars.slice(0,n-1).join("")+"…":chars.join("")};
+function mapSelectionDetail(){
+ const selected=missionMapSelection,root=$("map-detail");root.replaceChildren();
+ if(!selected){root.append(emptyState("No observation selected","Supply a project snapshot to begin."));return}
+ const snapshot=state.snapshot,project=(snapshot.projects||[]).find(p=>p.id===selected.project);
+ if(!project)return;
+ const heading=el("div","map-detail-heading");
+ heading.append(el("div","eyebrow",selected.type==="project"?"Project observation":selected.type==="milestone"?"Milestone observation":"CI / test observation"),el("h3","",selected.title));
+ const details=el("div","map-detail-body");
+ if(selected.type==="project"){
+  details.append(el("p","secondary-cell",project.head_sha?"Head · "+project.head_sha:"Head unknown"),provenance(project.provenance));
+  const age=freshness(project.observed_at);
+  details.append(el("p","freshness "+age.className,age.label+" · "+dateLabel(project.observed_at)));
+  const items=MissionMap.latestEvidence((snapshot.evidence||[]).filter(e=>e.project_id===project.id));
+  const list=el("ul","map-event-list");
+  for(const e of items.slice(0,6)){
+   const row=el("li");const relation=state.view.revision_evidence[e.id];
+   row.append(statusPill(relation?.current_status||"unknown"),el("span","",e.name),el("small","secondary-cell",(relation?.relation||"unknown")+" · "+dateLabel(e.observed_at)),provenance(e.provenance));list.append(row);
+  }
+  details.append(el("h4","","Recent supplied CI/test observations"),items.length?list:el("p","secondary-cell","No CI/test evidence supplied"));
+  if(items.length>6)details.append(el("p","secondary-cell","Showing 6 of "+items.length+" events; see project records."));
+ }else if(selected.type==="milestone"){
+  const item=(snapshot.milestones||[]).find(m=>m.id===selected.id);
+  if(!item)return;
+  const names=new Map((snapshot.milestones||[]).map(m=>[m.id,m.title]));
+  details.append(statusPill(item.status),el("p","secondary-cell","Due · "+dateLabel(item.due_at)));
+  const age=freshness(item.observed_at);
+  details.append(el("p","freshness "+age.className,age.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
+  details.append(el("h4","","Declared prerequisites"));
+  const deps=el("ul","map-event-list");
+  for(const id of item.depends_on||[])deps.append(el("li","",names.get(id)||id));
+  details.append(deps.childElementCount?deps:el("p","secondary-cell","No prerequisites supplied"));
+ }else{
+  const item=(snapshot.evidence||[]).find(e=>e.id===selected.id);
+  if(!item)return;
+  const rev=state.view.revision_evidence[item.id];
+  const age=freshness(item.observed_at);
+  details.append(statusPill(rev?.current_status||"unknown"),el("p","secondary-cell","Reported "+titleCase(item.status)+" · "+(rev?.relation||"unknown")+" revision"),el("p","secondary-cell",item.head_sha||"Head unknown"),el("p","freshness "+age.className,age.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
+ }
+ const button=el("button","clear-button","Inspect project records →");button.type="button";button.addEventListener("click",()=>selectProject(project.id));heading.append(button);
+ root.append(heading,details);
+}
+function chooseMapNode(node,group){
+ missionMapSelection=node;
+ for(const g of $("map-canvas").querySelectorAll(".map-node")){
+  const selected=g===group;g.classList.toggle("map-selected",selected);g.setAttribute("aria-pressed",String(selected));
+ }
+ mapSelectionDetail();
+}
+function renderMissionMap(){
+ const model=MissionMap.build(state.snapshot,state.view.revision_evidence,missionMapPage);
+ missionMapPage=model.page;
+ $("map-page").textContent=`Page ${model.page+1} of ${model.pages} · ${model.lanes.length} / ${model.projectTotal} projects`;
+ $("map-previous").disabled=model.page===0;$("map-next").disabled=model.page+1>=model.pages;
+ const age=freshness(state.snapshot.generated_at);
+ $("map-freshness").textContent=(age.className==="unknown"?(state.view.refresh_state!=="ready"?"Last-good snapshot · age unknown":"Snapshot age unknown"):state.view.stale?"Stale snapshot":age.label+" snapshot")+" · "+dateLabel(state.snapshot.generated_at);
+ const canvas=$("map-canvas");canvas.replaceChildren();
+ for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
+ if(!model.lanes.length){missionMapSelection=null;canvas.append(emptyState("No mapped projects","Supply explicitly observed projects."));$("map-coverage").textContent="No declared dependencies";mapSelectionDetail();return}
+ const height=model.lanes.length*150+24;
+ const svg=svgEl("svg",{viewBox:`0 0 1200 ${height}`,class:"mission-svg",role:"group","aria-label":"Mission map, project nodes and declared dependencies"});
+ const defs=svgEl("defs");const marker=svgEl("marker",{id:"map-arrow",markerWidth:8,markerHeight:8,refX:7,refY:4,orient:"auto",markerUnits:"strokeWidth"});
+ marker.append(svgEl("path",{d:"M0 0 L8 4 L0 8 Z",class:"map-arrow"}));defs.append(marker);svg.append(defs);
+ const background=svgEl("g"),lines=svgEl("g"),nodes=svgEl("g");
+ svg.append(background,lines,nodes);
+ const positions=new Map(),nodeItems=[];
+ const columns=Math.max(1,...model.lanes.map(l=>l.milestones.length)),slot=620/columns,milestoneWidth=Math.min(260,slot-18);
+ for(const [i,lane] of model.lanes.entries()){
+  const y=12+i*150;
+  background.append(svgEl("rect",{x:8,y,width:1184,height:136,rx:12,class:"map-lane"}));
+  const project=lane.project;
+  const projectNode={type:"project",id:project.id,project:project.id,title:project.name,x:22,y:y+24,w:222,h:88,status:"unknown",subtitle:lane.evidenceTotal+" evidence · "+lane.milestoneTotal+" milestones",label:"PROJECT"};
+  nodeItems.push(projectNode);
+  for(const [j,m] of lane.milestones.entries()){
+   const item={type:"milestone",id:m.id,project:project.id,title:m.title,x:286+j*slot+(slot-milestoneWidth)/2,y:y+24,w:milestoneWidth,h:88,status:m.status,subtitle:dateLabel(m.due_at),label:"MILESTONE"};
+   positions.set(m.id,item);nodeItems.push(item);
+   lines.append(svgEl("path",{d:`M ${projectNode.x+projectNode.w} ${projectNode.y+44} C 258 ${projectNode.y+44}, ${item.x-15} ${item.y+44}, ${item.x} ${item.y+44}`,class:"map-membership"}));
+  }
+  if(lane.evidence){
+   const e=lane.evidence,relation=state.view.revision_evidence[e.id];
+   const item={type:"evidence",id:e.id,project:project.id,title:e.name,x:928,y:y+24,w:244,h:88,status:lane.currentStatus,subtitle:(relation?.relation||"unknown")+" · "+dateLabel(e.observed_at),label:"LATEST CI / TEST"};
+   nodeItems.push(item);
+   lines.append(svgEl("path",{d:`M ${projectNode.x+projectNode.w} ${projectNode.y+83} L ${item.x} ${item.y+83}`,class:"map-membership"}));
+  }else{
+   const t=svgEl("text",{x:938,y:y+68,class:"map-empty-label"});t.textContent="CI/test evidence unknown";background.append(t);
+  }
+ }
+ for(const [edgeIndex,edge] of model.edges.entries()){
+  const a=positions.get(edge.from),b=positions.get(edge.to);
+  if(!a||!b)continue;
+  const ax=a.x+a.w/2,ay=a.y+a.h,bx=b.x+b.w/2,by=b.y;
+  // Keep prerequisite paths in the gutters and out of other node frames.
+  const rail=251+(edgeIndex%7)*4,sourceY=ay+9,targetY=by-9;
+  const path=svgEl("path",{d:`M ${ax} ${ay} L ${ax} ${sourceY} L ${rail} ${sourceY} L ${rail} ${targetY} L ${bx} ${targetY} L ${bx} ${by}`,class:"map-dependency","marker-end":"url(#map-arrow)"});
+  path.dataset.from=edge.from;path.dataset.to=edge.to;
+  const title=svgEl("title");title.textContent=a.title+" prerequisite for "+b.title;path.append(title);lines.append(path);
+ }
+ const key=n=>n.type+":"+n.id;
+ missionMapSelection=nodeItems.find(n=>missionMapSelection&&key(n)===key(missionMapSelection))||nodeItems[0];
+ for(const item of nodeItems){
+  const group=svgEl("g",{class:`map-node map-${item.type} map-tone-${statusClass(item.status)}`+(key(item)===key(missionMapSelection)?" map-selected":""),role:"button",tabindex:0,"aria-label":item.label+": "+item.title+", "+(item.type==="project"?item.subtitle:titleCase(item.status)),"aria-pressed":String(key(item)===key(missionMapSelection))});
+  group.dataset.mapKey=key(item);
+  const title=svgEl("title");title.textContent=item.title;group.append(title,svgEl("rect",{x:item.x,y:item.y,width:item.w,height:item.h,rx:9,class:"map-node-frame"}));
+  const makeText=(cls,text,y)=>{const t=svgEl("text",{x:item.x+13,y:item.y+y,class:cls});t.textContent=text;group.append(t)};
+  makeText("map-node-label",item.label,20);makeText("map-node-title",mapShort(item.title,item.type==="milestone"?(item.w>220?27:20):26),43);
+  makeText("map-node-sub",mapShort(item.type==="project"?item.subtitle:titleCase(item.status)+" · "+item.subtitle,item.type==="milestone"?(item.w>220?31:23):30),65);
+  if(item.type!=="project")group.append(svgEl("circle",{cx:item.x+item.w-15,cy:item.y+16,r:4,class:"map-status-dot"}));
+  group.addEventListener("click",()=>chooseMapNode(item,group));
+  group.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();chooseMapNode(item,group)}});
+  nodes.append(group);
+ }
+ canvas.append(svg);
+ const visibleMilestones=model.lanes.reduce((total,l)=>total+l.milestones.length,0);
+ const allMilestones=(state.snapshot.milestones||[]).length;
+ $("map-coverage").textContent=`${visibleMilestones} / ${allMilestones} milestone nodes · ${model.edges.length} / ${model.declaredEdges} declared prerequisite edges (only edges with both nodes visible). Each project shows its latest supplied evidence; full records remain available below.`;
+ mapSelectionDetail();
+ if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof window.anime?.animate==="function"){
+  const {animate,stagger}=window.anime;
+  const nodeTargets=nodes.querySelectorAll(".map-node"),edgeTargets=lines.querySelectorAll(".map-dependency");
+  if(nodeTargets.length)missionMapAnimation.push(animate(nodeTargets,{opacity:[0.55,1],duration:260,delay:stagger(12),ease:"outQuad"}));
+  if(edgeTargets.length)missionMapAnimation.push(animate(edgeTargets,{opacity:[0.15,1],duration:300,ease:"outQuad"}));
+ }
+}
+$("map-previous").addEventListener("click",()=>{if(state.snapshot){missionMapPage--;renderMissionMap()}});
+$("map-next").addEventListener("click",()=>{if(state.snapshot){missionMapPage++;renderMissionMap()}});
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>{
+ if(event.matches){for(const a of missionMapAnimation)a.cancel();missionMapAnimation=[];for(const n of $("map-canvas").querySelectorAll(".map-node,.map-dependency"))n.style.removeProperty("opacity")}
+});
+
 function render() {
   const snapshot = state.snapshot;
   const projects = projectMap();
   $("data-mode").textContent=snapshot.synthetic ? "SYNTHETIC DEMO" : "SUPPLIED SNAPSHOT";
-  renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
+  renderMissionMap();renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
   const timestamp = snapshot.generated_at;
   $("generated-at").textContent = dateLabel(timestamp);
   const snapshotAge = freshness(timestamp);
