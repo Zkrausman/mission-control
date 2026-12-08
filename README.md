@@ -1,6 +1,12 @@
 # Mission Control
 
-Mission Control is a local-first, read-only dashboard for engineering delivery evidence. M1 accepts one explicitly supplied JSON snapshot containing generic project records, CI and test evidence, review status, and stalled or awaiting-owner tasks. The dashboard does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere.
+Mission Control is a local-first, read-only engineering operations cockpit. It brings project delivery signals, exact-head CI and test evidence, reviews, owner-supplied task history, and the work that needs attention into one responsive view.
+
+![Mission Control cockpit showing explicitly labeled synthetic projects, an exact-head evidence matrix, an attention queue, and recent observations](docs/cockpit-demo.png)
+
+*Screenshot of the bundled synthetic demonstration. No real project or account data is shown.*
+
+The dashboard accepts one explicitly supplied JSON snapshot. It does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere. An optional CLI command imports bounded metadata from explicitly named public GitHub repositories. The dashboard itself remains local.
 
 ## Run the synthetic demo
 
@@ -25,12 +31,12 @@ The input is a regular file capped at 1 MiB. The server loads it at startup. Ref
 The optional `github-snapshot` command fetches public repository metadata, the default-branch head SHA, up to 10 recent workflow runs, up to 10 open pull requests, and up to 100 reviews for each returned pull request. It accepts only explicitly supplied `OWNER/NAME` values, up to five repositories per call. It makes bounded `GET` requests to `api.github.com`, sends no authorization header, refuses private or unavailable repositories, does not follow redirects, and never reads repository files or writes to GitHub. Responses are capped at 256 KiB each. Snapshot JSON is written to standard output for you to save or pipe explicitly:
 
 ```sh
-go run ./cmd/mission-control github-snapshot --repository example/atlas-service > github-snapshot.json
+go run ./cmd/mission-control github-snapshot --repository Zkrausman/mission-control > github-snapshot.json
 go run ./cmd/mission-control validate --snapshot github-snapshot.json
 go run ./cmd/mission-control serve --snapshot github-snapshot.json
 ```
 
-This adapter is read-only and unauthenticated. Its tests use only synthetic JSON fixtures and an in-memory HTTP transport; no live GitHub endpoint was contacted during development.
+This adapter is read-only and unauthenticated. Its automated tests use synthetic JSON fixtures and an in-memory HTTP transport. A separate live smoke check successfully imported an actual public snapshot from this repository and validated it. GitHub public rate limits apply; the adapter does not retry or request account access.
 
 ## Snapshot format
 
@@ -58,4 +64,4 @@ go build ./...
 go vet ./...
 ```
 
-The same standard-library-only checks run in GitHub Actions.
+The same Go checks run in GitHub Actions. See [local acceptance evidence](ACCEPTANCE.md) for browser and bounded-fixture results.
