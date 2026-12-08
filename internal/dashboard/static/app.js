@@ -567,7 +567,7 @@ function renderDeliveryAnalytics(){
  $("analytics-freshness").textContent=freshness(snapshot.generated_at).className==="unknown"?"Snapshot age unknown · supplied history":state.view.stale?"Stale snapshot · supplied history":"Fresh snapshot · supplied history";
  const cards=$("analytics-cards");cards.replaceChildren();
  function card(label,value,desc){const c=el("article","analytics-card");c.append(el("h3","",label),el("strong","analytics-value",value),el("p","secondary-cell",desc));cards.append(c)}
- card("Dated PR merges",a.mergedCount?String(a.mergedCount):"Unknown",a.prCount+" supplied PR records · "+a.undatedMerged+" merged without date");
+ card("Dated PR merges",a.prCount?String(a.mergedCount):"Unknown",a.prCount+" supplied PR records · "+a.undatedMerged+" merged without date");
  card("Median review wait",analyticsNumber(a.review.value),a.review.count+" / "+a.prCount+" PRs with both timestamps");
  card("Median CI queue wait",analyticsNumber(a.ci.value),a.ci.count+" / "+a.ciCount+" CI records with both timestamps");
  card("Recurring blockers",a.historyCount?String(a.blockers.length):"Unknown",a.historyCount+" / "+a.workCount+" work records with history");
