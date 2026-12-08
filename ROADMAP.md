@@ -40,3 +40,8 @@ Implemented: opt-in loopback CPU, RAM, supported DRM GPU busy and root filesyste
 ## M9 · Personalized workspace
 
 Implemented: compact/comfortable layout, optional panel visibility, bounded named views stored locally, accessible navigation and keyboard shortcuts, and lazy history rendering.
+
+
+## M10 · Private reverse proxy authority
+
+Implemented: opt-in exact DNS hostname/port allowlist for trusted local reverse proxies, strict default loopback authority, no forwarded-header trust, and documented private Tailscale Serve deployment.
