@@ -2,6 +2,8 @@ package dashboard
 
 import (
 	"encoding/json"
+	"fmt"
+	"image/png"
 	"mission-control/internal/localmetrics"
 	"net/http"
 	"net/http/httptest"
@@ -69,5 +71,69 @@ func TestSystemMetricsDefaultDisabled(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/system-metrics", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("metrics POST status %d", rec.Code)
+	}
+}
+
+func TestPWAResourcesAndNoStore(t *testing.T) {
+	handler := NewHandler(Snapshot{Version: "1"})
+	for _, path := range []string{"/", "/api/view", "/api/snapshot", "/api/system-metrics"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s status=%d cache=%q", path, rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/manifest+json" {
+		t.Fatalf("manifest response %d %v", rec.Code, rec.Header())
+	}
+	var manifest struct {
+		Display    string `json:"display"`
+		StartURL   string `json:"start_url"`
+		Scope      string `json:"scope"`
+		ThemeColor string `json:"theme_color"`
+		Icons      []struct {
+			Src     string `json:"src"`
+			Sizes   string `json:"sizes"`
+			Purpose string `json:"purpose"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Display != "standalone" || manifest.StartURL != "/" || manifest.Scope != "/" || manifest.ThemeColor == "" || len(manifest.Icons) != 4 {
+		t.Fatalf("bad manifest %+v", manifest)
+	}
+	purposes := map[string]bool{}
+	for _, icon := range manifest.Icons {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, icon.Src, nil))
+		cfg, err := png.DecodeConfig(rec.Body)
+		if rec.Code != http.StatusOK || err != nil || cfg.Width != cfg.Height || fmt.Sprintf("%dx%d", cfg.Width, cfg.Height) != icon.Sizes {
+			t.Fatalf("bad icon %s: %v %v", icon.Src, cfg, err)
+		}
+		purposes[icon.Purpose+":"+icon.Sizes] = true
+	}
+	for _, p := range []string{"any:192x192", "any:512x512", "maskable:192x192", "maskable:512x512"} {
+		if !purposes[p] {
+			t.Fatal("missing " + p)
+		}
+	}
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/icons/apple-touch-icon.png", nil))
+	cfg, err := png.DecodeConfig(rec.Body)
+	if rec.Code != 200 || err != nil || cfg.Width != 180 || cfg.Height != 180 {
+		t.Fatal("invalid apple touch icon")
+	}
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-cache" || !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
+		t.Fatal("invalid service worker headers")
+	}
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/offline.html", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "No private snapshot, metrics or decisions are available offline") || strings.Contains(rec.Body.String(), "/api/") {
+		t.Fatal("offline document not data-free")
 	}
 }

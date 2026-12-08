@@ -2,6 +2,7 @@
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const state = { animation: null, view: null, snapshot: null, query: "", project: "", status: "" };
+let dashboardEpoch=0,dashboardLocked=false;
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle:"medium",timeStyle:"short"});
 const $ = (id) => document.getElementById(id);
@@ -126,14 +127,38 @@ function renderMatrix(projects) {
   }
 }
 
-const ACK_KEY="mission-control.attention.v1";
-let acknowledgementStorage=true;
-let acknowledged=[];
-try { acknowledged=MissionAttention.normalise(JSON.parse(localStorage.getItem(ACK_KEY)||"[]")); }
-catch { acknowledgementStorage=false; }
-function persistAcknowledgements() {
-  try { localStorage.setItem(ACK_KEY,JSON.stringify(acknowledged)); }
-  catch { acknowledgementStorage=false; }
+const ACK_KEY="mission-control.attention.v2",LEGACY_ACK_KEY="mission-control.attention.v1";
+let acknowledgementStorage=true,ackWriteToken=0,ackHydrated=false;
+let acknowledged=[],storedFingerprints=[];
+try {
+  acknowledged=MissionAttention.normalise(JSON.parse(localStorage.getItem(LEGACY_ACK_KEY)||"[]"));
+  storedFingerprints=MissionAttention.normaliseFingerprints(JSON.parse(localStorage.getItem(ACK_KEY)||"[]"));
+} catch { acknowledgementStorage=false; }
+async function hydrateAcknowledgements(view,epoch){
+  if(ackHydrated)return true;
+  try{
+    const queue=MissionAttention.derive(view.snapshot,view.revision_evidence,Date.now());
+    const stored=new Set(storedFingerprints),legacy=new Set(acknowledged);
+    const [hashes,legacyHashes]=await Promise.all([Promise.all(queue.map(item=>MissionAttention.fingerprint(item.key))),Promise.all([...legacy].map(MissionAttention.fingerprint))]);
+    if(epoch!==dashboardEpoch)return false;
+    if(legacyHashes.length){
+      storedFingerprints=MissionAttention.normaliseFingerprints([...storedFingerprints,...legacyHashes]);
+      localStorage.setItem(ACK_KEY,JSON.stringify(storedFingerprints));localStorage.removeItem(LEGACY_ACK_KEY);
+    }
+    acknowledged=MissionAttention.normalise(queue.filter((item,i)=>legacy.has(item.key)||stored.has(hashes[i])).map(item=>item.key));
+  }catch{acknowledgementStorage=false}
+  if(epoch!==dashboardEpoch)return false;
+  ackHydrated=true;return true;
+}
+async function persistAcknowledgements() {
+  const token=++ackWriteToken,keys=[...acknowledged];
+  try {
+    const hashes=MissionAttention.normaliseFingerprints(await Promise.all(keys.map(MissionAttention.fingerprint)));
+    if(token!==ackWriteToken)return;
+    localStorage.setItem(ACK_KEY,JSON.stringify(hashes));
+    localStorage.removeItem(LEGACY_ACK_KEY);
+    storedFingerprints=hashes;
+  } catch { acknowledgementStorage=false; }
 }
 function updateAcknowledgement(key,wasAcknowledged) {
   acknowledged=wasAcknowledged?MissionAttention.restore(acknowledged,key):MissionAttention.acknowledge(acknowledged,key);
@@ -551,7 +576,7 @@ function renderMissionMap(){
 $("map-previous").addEventListener("click",()=>{if(state.snapshot){missionMapPage--;renderMissionMap()}});
 $("map-next").addEventListener("click",()=>{if(state.snapshot){missionMapPage++;renderMissionMap()}});
 matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>{
- if(event.matches){for(const a of missionMapAnimation)a.cancel();missionMapAnimation=[];for(const n of $("map-canvas").querySelectorAll(".map-node,.map-dependency"))n.style.removeProperty("opacity")}
+ if(event.matches&&!dashboardLocked){for(const a of missionMapAnimation)a.cancel();missionMapAnimation=[];for(const n of $("map-canvas").querySelectorAll(".map-node,.map-dependency"))n.style.removeProperty("opacity")}
 });
 
 let analyticsScope="",analyticsPage=0;
@@ -714,6 +739,7 @@ function pressureAge(sample){
   return age>15000?"stale":"fresh";
 }
 function updatePressureAge(){
+  if(!state.snapshot)return;
   const sample=lastPressureSample,p=sample?.pressure;
   const age=pressureAge(sample);
   $("pressure-freshness").textContent=age==="disabled"?"Local metrics disabled":age==="unknown"?"Sample freshness unknown":`${titleCase(age)} local sample · ${metricDate(sample.observed_at)}`;
@@ -790,13 +816,15 @@ setInterval(updatePressureAge,5000);
 
 let metricsLoading=false;
 async function loadMetrics(initial=false) {
-  if(metricsLoading)return;
+  if(metricsLoading||!state.snapshot||dashboardLocked)return;
+  const epoch=dashboardEpoch;
   metricsLoading=true;
   const button=$("metrics-refresh");button.disabled=true; $("pressure-refresh").disabled=true;
   try{
     const result=await fetch("/api/system-metrics",{cache:"no-store"});
     if(!result.ok)throw Error("metrics unavailable");
     const sample=await result.json();
+    if(epoch!==dashboardEpoch)return;
     const root=$("pressure-cards");root.replaceChildren();
     $("metrics-state").textContent=sample.enabled
       ? "Local OS sample · "+metricDate(sample.observed_at)+" · no process data"
@@ -816,29 +844,58 @@ async function loadMetrics(initial=false) {
     renderPressure(sample);
     button.disabled=!sample.enabled; $("pressure-refresh").disabled=!sample.enabled;
     if(initial&&sample.enabled&&sample.cpu?.percent===null) setTimeout(()=>loadMetrics(false),2100);
-  }catch{
-    $("metrics-state").textContent="Local metrics request failed. Previous readings, if any, may be stale.";
-    pressureRequestFailed=true;updatePressureAge();
+  }catch(error){
+    if(epoch!==dashboardEpoch)return;
+    if(error instanceof TypeError||navigator.onLine===false){lockDashboard();return}
+    $("metrics-state").textContent="Local metrics unavailable; no previous readings are displayed.";
+    $("pressure-cards").replaceChildren();$("stall-trends").replaceChildren();$("paging-deltas").replaceChildren();$("paging-source").textContent="Unknown source";
+    lastPressureSample=null;pressureRequestFailed=true;updatePressureAge();
     button.disabled=false; $("pressure-refresh").disabled=false;
   }finally{metricsLoading=false}
 }
 $("metrics-refresh").addEventListener("click",()=>loadMetrics(false));
 
-function showError(message) {
-  const toast = $("toast");
-  toast.textContent = message;
-  toast.classList.add("visible");
+// A disconnected document is not an offline data store. Drop the live DOM and
+// model, invalidate in-flight reads, and require a new online navigation.
+function lockDashboard(message="Check your connection and Tailscale, then try again."){
+  if(dashboardLocked)return;
+  dashboardLocked=true;dashboardEpoch++;
+  state.view=null;state.snapshot=null;lastPressureSample=null;missionMapSelection=null;acknowledged=[];
+  for(const animation of state.animation||[])animation.cancel();state.animation=null;
+  for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
+  if(fleetAnimation){fleetAnimation.cancel();fleetAnimation=null}
+  const shell=$("dashboard-shell");shell.hidden=true;shell.replaceChildren();
+  $("toast").textContent="";$("toast").classList.remove("visible");
+  $("availability-title").textContent="Dashboard unavailable";
+  $("availability-message").textContent=message+" No private snapshot, metrics or decisions are available offline.";
+  $("availability-screen").hidden=false;
+  if(document.visibilityState==="visible")$("availability-title").focus({preventScroll:true});
 }
+function reconnectDashboard(){if(dashboardLocked&&navigator.onLine!==false&&document.visibilityState==="visible")location.reload()}
+window.addEventListener("offline",()=>lockDashboard());
+window.addEventListener("online",reconnectDashboard);
+window.addEventListener("pagehide",()=>lockDashboard());
+window.addEventListener("pageshow",event=>{if(event.persisted)reconnectDashboard()});
+// Revalidate before exposing a resumed or restored private document.
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden")lockDashboard();
+  else reconnectDashboard();
+});
 
 async function init(refresh = false) {
+  if(dashboardLocked)return;
+  const epoch=dashboardEpoch;
   const button = $("refresh");
   if (button.disabled) return;
   button.disabled = true;
   try {
     const response = await fetch("/api/view"+(refresh ? "?refresh=1" : ""), { headers: { Accept: "application/json" }, cache: "no-store" });
     if (!response.ok) throw new Error(`Snapshot request returned ${response.status}`);
-    state.view = await response.json();
-    state.snapshot = state.view.snapshot;
+    const view=await response.json();
+    if(epoch!==dashboardEpoch)return;
+    if(navigator.onLine===false){lockDashboard();return}
+    if(!await hydrateAcknowledgements(view,epoch)||epoch!==dashboardEpoch)return;
+    state.view=view;state.snapshot=view.snapshot;
     refreshSavedViews();
     if(state.view.refresh_state==="ready"){
       acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));
@@ -857,11 +914,12 @@ async function init(refresh = false) {
     performance.mark("mc-render-end");
     performance.measure("mc-render","mc-render-start","mc-render-end");
     performance.clearMarks("mc-render-start");performance.clearMarks("mc-render-end");
+    $("availability-screen").hidden=true;$("dashboard-shell").hidden=false;
     animateSnapshot();
+    if(!refresh)loadMetrics(true);
   } catch (error) {
-    showError("Could not load the supplied snapshot. Check the local server output.");
-    $("refresh-state").textContent = "Refresh unavailable · " + (state.snapshot ? "showing last-good data" : "no snapshot loaded");
-    if (state.view) { state.view.stale=true;render(); }
+    if(epoch!==dashboardEpoch)return;
+    lockDashboard("Could not load the supplied snapshot. Check the private server and try again.");
     console.error("Mission Control snapshot load failed", error);
   } finally {
     button.disabled = false;
@@ -982,6 +1040,7 @@ for(const link of document.querySelectorAll('.nav-link,a[href="#pressure-trends"
   });
 }
 document.addEventListener("keydown",event=>{
+  if(dashboardLocked)return;
   if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey)return;
   const target=event.target;
   if(target instanceof Element&&target.matches("input,select,textarea,button,[contenteditable]"))return;
@@ -993,5 +1052,4 @@ document.addEventListener("keydown",event=>{
 });
 applyLayout();refreshSavedViews();saveViewPreferences();
 
-init();
-loadMetrics(true);
+if(navigator.onLine===false||document.visibilityState==="hidden")lockDashboard();else init();

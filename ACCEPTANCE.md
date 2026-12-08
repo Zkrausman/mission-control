@@ -126,3 +126,19 @@ A count-limit synthetic model with 9,350 events yielded 25 visible entries
 in a local Node run (approximately 28 ms for collection, sorting and
 pagination; not a mobile benchmark). The deterministic test asserts the
 page bound rather than machine-dependent latency.
+
+## M17 private PWA
+
+Chromium over a separate synthetic loopback server reported no manifest or
+installability errors, an active service worker, and a three-resource cache:
+the generic offline HTML, its stylesheet and icon. The mobile viewport
+contained both views. The active document dropped its private DOM and model
+under simulated offline and failed snapshot refresh; a direct API read failed
+rather than returning a cached response. Stopping the isolated server verified
+generic fallback navigation with no snapshot, metrics or decisions; its Retry
+link restored the online dashboard after restart. Browser migration of a
+synthetic legacy acknowledgement preserved the preference as an opaque
+SHA-256 fingerprint and removed the old raw key. No real records were stored
+or displayed by the offline fallback. Go tests verify manifest fields, PNG
+dimensions, cache headers, iOS icon and offline document; Node tests verify
+the worker's allowlist, navigation and API exclusion, and fingerprints.
