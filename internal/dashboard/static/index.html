@@ -19,6 +19,7 @@
   <script src="/mission-map.js" defer></script>
   <script src="/analytics.js" defer></script>
   <script src="/fleet-timeline.js" defer></script>
+  <script src="/connectivity.js" defer></script>
   <script src="/pwa.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -191,7 +192,7 @@
             <button id="reset-layout" class="clear-button" type="button">Reset layout</button>
           </div>
           <div>
-            <h3>Named filter views</h3>
+            <h3>Named filter views · this session</h3>
             <label>View name <input id="view-name" type="text" maxlength="40" placeholder="e.g. Release focus"></label>
             <button id="save-view" class="clear-button" type="button">Save current view</button>
             <label>Saved views <select id="saved-view-select"><option value="">Choose a saved view</option></select></label>
@@ -203,6 +204,7 @@
             <p>Shortcuts work outside form controls; standard Tab navigation is always available.</p>
           </div>
         </div>
+        <button id="clear-local-data" class="clear-button" type="button">Clear local preferences</button>
         <p id="views-storage" class="section-note"></p><p id="view-message" role="status" class="section-note"></p>
       </section>
       <section id="decisions" class="panel decision-panel" aria-labelledby="decision-heading">

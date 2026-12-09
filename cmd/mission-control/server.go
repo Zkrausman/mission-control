@@ -13,10 +13,15 @@ import (
 )
 
 func newDashboardServer(paths []string, addr string, metricsEnabled bool, authorities []string) (net.Listener, *http.Server, error) {
+	return newDashboardServerWithLoader(func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, addr, metricsEnabled, authorities)
+}
+
+// Use the identical validated source at startup and each refresh.
+func newDashboardServerWithLoader(load func() (dashboard.Snapshot, error), addr string, metricsEnabled bool, authorities []string) (net.Listener, *http.Server, error) {
 	if err := requireLoopback(addr); err != nil {
 		return nil, nil, err
 	}
-	snapshot, err := dashboard.ReadSnapshots(paths, maxSnapshotBytes)
+	snapshot, err := load()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,7 +33,7 @@ func newDashboardServer(paths []string, addr string, metricsEnabled bool, author
 	if metricsEnabled {
 		metrics = localmetrics.New().Read
 	}
-	store := dashboard.NewStore(snapshot, func() (dashboard.Snapshot, error) { return dashboard.ReadSnapshots(paths, maxSnapshotBytes) }, time.Now)
+	store := dashboard.NewStore(snapshot, load, time.Now)
 	server := &http.Server{Handler: allowedHTTPAuthority(dashboard.NewStoreHandlerWithMetrics(store, metrics), authorities), ReadHeaderTimeout: 5 * time.Second}
 	return listener, server, nil
 }

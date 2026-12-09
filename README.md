@@ -88,7 +88,7 @@ Metrics are disabled by default and served only through the local `/api/system-m
 
 ## M9 · Saved views and keyboard navigation
 
-The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations, stall trends and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Preferences and named views are stored only in the current browser; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
+The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations, stall trends and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Display layout preferences are stored on the current browser. Named views, including names, search terms and project filters, now remain only in the currently connected document; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
 
 Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+9` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
 
@@ -161,7 +161,9 @@ To change observations safely:
 ~/.local/state/mission-control/mission-control local rollback
 ```
 
-Replacement validates before writing, preserves the previous validated bytes, then atomically renames a synced private snapshot. A rejected candidate does not change either snapshot. Rollback restores the previous valid snapshot (including when the active file is corrupt); the dashboard reads the new state on its next **Refresh snapshot** or restart. The server's in-memory last-good behavior is unchanged.
+Replacement validates before writing, preserves the previous validated bytes, then atomically renames a synced private snapshot. A rejected candidate does not change either snapshot. Rollback restores the previous valid snapshot (including when the active file is corrupt); the dashboard reads the new state on its next **Refresh snapshot** or restart. Every managed startup/refresh rechecks the private directory and the opened
+file’s regular-file type, private mode and owner on Linux; only the same
+validated loader is used. The server's in-memory last-good behavior is unchanged.
 
 For an intentional binary version upgrade, build the desired clean revision, initialize a new explicit state directory using the last validated snapshot and desired loopback settings, stop the old worker, verify the new worker, and retain old state until accepted. The kit never performs an automatic binary or configuration upgrade.
 
@@ -209,7 +211,7 @@ to 25 events with the matching total. Source references and validated
 existing official GitHub page links accompany observations. These are
 supplied evidence, not independent factual verification or a complete
 activity feed. No approval actions, private chat ingestion, external
-ledger, background polling or work dispatch are introduced.
+ledger, project-data background polling or work dispatch are introduced.
 
 ## M17 · Installable private web app
 
@@ -226,13 +228,22 @@ The app requires a working private connection. The service worker caches
 only a generic unavailable document, its stylesheet and an icon. It never
 caches the dashboard document, API responses, snapshots, metrics or decision
 records; API responses remain `no-store`. Detected disconnection or a failed
-snapshot request removes the live dashboard DOM and in-memory model. Resuming
+snapshot request removes the live dashboard DOM and in-memory model. A visible
+document also checks a data-free, no-store health response every 15 seconds,
+with a five-second deadline; snapshot and metric reads have the same deadline.
+No private observations are polled. Under normal foreground scheduling, an
+unreachable server is detected within 20 seconds of the last successful
+connection check. Browser suspension can delay timers; resumption requires
+a new online load. Resuming
 or restoring a private document requires a new online load. Retry after
 reconnecting to Tailscale; a browser without service-worker support may
 instead show its own connection error. Server-side last-good snapshot
 semantics still apply when the server is online and explicitly reports a
-failed input refresh. Browser-local user view preferences remain local;
-acknowledgement storage uses opaque SHA-256 fingerprints, not observation
-IDs, timestamps or source references. Existing acknowledgement preferences
-are migrated on the next successful load. This is not a native app, store
+failed input refresh. Browser-local display layout preferences remain local; named filter views are
+session-only, and acknowledgement storage uses SHA-256 fingerprints rather
+than raw observation IDs, timestamps or source references. Legacy raw view
+and acknowledgement keys are removed on the next app document load even if
+the snapshot cannot be loaded; prior named views are available for that
+connected session only. Use **Clear local preferences** to remove this app’s
+local preferences, or browser site-data settings if storage is unavailable. This is not a native app, store
 publication, offline data product, or new authorization surface.

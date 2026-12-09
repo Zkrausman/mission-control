@@ -2,9 +2,11 @@ package main
 
 import (
 	"bytes"
+	"mission-control/internal/dashboard"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 const snapshotA = `{"version":"1","synthetic":true,"projects":[{"id":"a","name":"Synthetic A"}],"evidence":[],"reviews":[],"tasks":[]}`
@@ -97,5 +99,54 @@ func TestLocalInitRefusesExistingStateOrInvalidInput(t *testing.T) {
 	}
 	if err := initializeLocal(root, input, exe, cfg); err == nil {
 		t.Fatal("overwrote existing state")
+	}
+}
+
+func TestManagedSnapshotPrivacyOnEachRefresh(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "state")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, localSnapshotFile)
+	if err := os.WriteFile(path, []byte(snapshotA), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	load := managedSnapshotLoader(root)
+	initial, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	store := dashboard.NewStore(initial, load, func() time.Time { return now })
+	if err := os.WriteFile(path, []byte(snapshotB), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Second)
+	store.Refresh()
+	v := store.View()
+	if v.RefreshState != "failed" || v.Snapshot.Projects[0].ID != "a" {
+		t.Fatalf("nonprivate input replaced last validated snapshot: %+v", v)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Second)
+	store.Refresh()
+	if v := store.View(); v.RefreshState != "failed" || v.Snapshot.Projects[0].ID != "a" {
+		t.Fatal("nonprivate directory accepted")
+	}
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Second)
+	store.Refresh()
+	if v := store.View(); v.RefreshState != "ready" || v.Snapshot.Projects[0].ID != "b" {
+		t.Fatal("valid private replacement not loaded")
 	}
 }

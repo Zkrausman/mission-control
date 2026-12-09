@@ -51,7 +51,13 @@
     const bytes=await globalThis.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
     return [...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
   }
-  const api={derive,normalise,acknowledge,restore,reconcile,normaliseFingerprints,fingerprint,LIMIT};
+  function storeFingerprints(storage,key,values){
+    const hashes=normaliseFingerprints(values);
+    if(hashes.length)storage.setItem(key,JSON.stringify(hashes));
+    else storage.removeItem(key);
+    return hashes;
+  }
+  const api={derive,normalise,acknowledge,restore,reconcile,normaliseFingerprints,fingerprint,storeFingerprints,LIMIT};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.MissionAttention=api;
 })(globalThis);

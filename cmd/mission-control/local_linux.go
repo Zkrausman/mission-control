@@ -335,10 +335,7 @@ func runLocalWorker(root string, cfg localConfig) error {
 		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
 	}
 	defer lock.Close()
-	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
-		return err
-	}
-	listener, server, err := newDashboardServer([]string{filepath.Join(root, localSnapshotFile)}, cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
+	listener, server, err := newDashboardServerWithLoader(managedSnapshotLoader(root), cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
 	if err != nil {
 		return err
 	}
