@@ -142,3 +142,25 @@ SHA-256 fingerprint and removed the old raw key. No real records were stored
 or displayed by the offline fallback. Go tests verify manifest fields, PNG
 dimensions, cache headers, iOS icon and offline document; Node tests verify
 the worker's allowlist, navigation and API exclusion, and fingerprints.
+
+## Defensive privacy follow-up (source audit)
+
+Focused, sequential single-package Go tests cover the same managed loader
+on every refresh, rejecting nonprivate file/directory permissions without
+replacing the last validated observation, recovery after a valid private
+replacement, and a data-free no-store health handler with no snapshot or
+metrics access. Added deterministic JS coverage for health scheduling,
+request deadlines, stop/cancellation, legacy raw preference consumption
+and exclusion of health responses from the PWA cache, to be exercised by
+hosted CI. Local race/build/browser/JS-unit suites are intentionally deferred
+to the assigned heavy slot; no live deployment or tailnet policy changes.
+
+## Workstation resource visibility
+
+Focused local Go and JS tests cover aggregate memory byte conversion,
+invalid/missing/zero counters, swap absence, Linux tmpfs versus ramfs and
+non-RAM-backed filesystems, capacity bounds, measured warning precedence,
+missing PSI and stale-advice suppression. Tests use disk-backed
+project-local temporary storage. No browser automation, local race suite,
+full build or live deployment was performed in this resource slot. Live
+host capacity values are not included in fixtures or tracked files.

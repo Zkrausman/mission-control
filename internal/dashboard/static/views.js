@@ -32,6 +32,22 @@
   if(index<0)views.push(value);else views[index]=value;
   return{ok:true,views};
  }
- const api={MAX,panels,settings,filters,normalise,save};
+ // Consume previous raw preferences once; never leave their deletion
+ // dependent on a successful snapshot or valid JSON parse.
+ function consumeLegacy(storage,key,normalizer){
+  let value=[],available=true,cleared=false;
+  try{
+   const raw=storage.getItem(key);
+   try{value=normalizer(JSON.parse(raw||"[]"))}catch{} // malformed legacy data is discarded
+  }catch{available=false}
+  try{storage.removeItem(key);cleared=true}catch{available=false}
+  return {value,available,cleared};
+ }
+ function clearKnown(storage,keys){
+  let cleared=true;
+  for(const key of keys){try{storage.removeItem(key)}catch{cleared=false}}
+  return cleared;
+ }
+ const api={MAX,panels,settings,filters,normalise,save,consumeLegacy,clearKnown};
  if(typeof module==="object"&&module.exports)module.exports=api;else root.MissionViews=api;
 })(globalThis);

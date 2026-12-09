@@ -37,6 +37,12 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 		}
 		files.ServeHTTP(w, r)
 	}))
+	// Passive reachability signal: no observations, sampling, or file reads.
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("{\"status\":\"available\"}\n"))
+	})
 	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -56,7 +62,7 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(metrics())
 	})
-	return securityHeaders(mux)
+	return WithCoordinationReadOnly(securityHeaders(mux), nil)
 }
 
 func securityHeaders(next http.Handler) http.Handler {

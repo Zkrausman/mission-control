@@ -87,3 +87,9 @@ pagination, responsive keyboard-accessible controls and reduced motion.
 Implemented: standalone manifest, full-bleed regular and maskable PNG icons,
 iOS home-screen metadata, browser install guidance, generic offline fallback
 only, no observation cache, and connected-document invalidation and reload.
+
+## Workstation resource visibility
+
+Implemented: measured Linux available RAM, swap occupancy and RAM-backed
+temporary-filesystem capacity with explicit unavailable/non-applicable
+states, memory PSI and fresh-only conservative headroom warnings.

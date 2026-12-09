@@ -47,6 +47,7 @@ func runLocal(args []string) error {
 	input := ""
 	addr := "127.0.0.1:8080"
 	metrics := false
+	knowledgeInput := ""
 	deliveryInput := ""
 	var authorities proxyAuthorityFlags
 	switch action {
@@ -54,6 +55,7 @@ func runLocal(args []string) error {
 		flags.StringVar(&input, "snapshot", "", "explicit validated snapshot input")
 		flags.StringVar(&addr, "addr", addr, "fixed loopback listen address")
 		flags.BoolVar(&metrics, "system-metrics", false, "opt in to local aggregate metrics")
+		flags.StringVar(&knowledgeInput, "knowledge-usage", "", "explicit aggregate knowledge-usage/v1 file (disabled by default)")
 		flags.StringVar(&deliveryInput, "delivery-evidence", "", "explicit delivery evidence aggregates file")
 		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
 	case "replace":
@@ -83,12 +85,16 @@ func runLocal(args []string) error {
 		if err != nil {
 			return err
 		}
+		knowledge, err := knowledgePath(knowledgeInput)
+		if err != nil {
+			return err
+		}
 		deliveryPath, err := deliveryEvidencePath(deliveryInput)
 		if err != nil {
 			return err
 		}
 		rev, mod := localRevision()
-		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics, DeliveryEvidencePath: deliveryPath}
+		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics, KnowledgeUsagePath: knowledge, DeliveryEvidencePath: deliveryPath}
 		if err := initializeLocal(root, input, exe, cfg); err != nil {
 			return err
 		}
@@ -341,15 +347,13 @@ func runLocalWorker(root string, cfg localConfig) error {
 		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
 	}
 	defer lock.Close()
-	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
-		return err
-	}
-	listener, server, err := newDashboardServer([]string{filepath.Join(root, localSnapshotFile)}, cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
+	listener, server, err := newDashboardServerWithLoader(managedSnapshotLoader(root), cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
-	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
+	// Keep the existing authority guard outside the optional read-only ledger.
+	server.Handler = managedCoordinationHandler(server.Handler, root, cfg.ProxyAuthorities)
 	socket := filepath.Join(root, localSocketFile)
 	if info, err := os.Lstat(socket); err == nil {
 		if info.Mode()&os.ModeSocket == 0 {
@@ -369,6 +373,8 @@ func runLocalWorker(root string, cfg localConfig) error {
 	if err := os.Chmod(socket, 0o600); err != nil {
 		return err
 	}
+	server.Handler = knowledgeUsageHandler(server.Handler, cfg.KnowledgeUsagePath, cfg.ProxyAuthorities)
+	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}

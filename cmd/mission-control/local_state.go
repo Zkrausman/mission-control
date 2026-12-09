@@ -29,6 +29,7 @@ type localConfig struct {
 	Addr                 string   `json:"addr"`
 	ProxyAuthorities     []string `json:"proxy_authorities"`
 	SystemMetrics        bool     `json:"system_metrics"`
+	KnowledgeUsagePath   string   `json:"knowledge_usage_path,omitempty"`
 	DeliveryEvidencePath string   `json:"delivery_evidence_path,omitempty"`
 }
 
@@ -70,6 +71,9 @@ func validateLocalConfig(c localConfig) error {
 	if err != nil || !validPort(port) {
 		return fmt.Errorf("local deployment requires a fixed loopback port")
 	}
+	if !configuredKnowledgePathValid(c.KnowledgeUsagePath) {
+		return fmt.Errorf("invalid configured knowledge usage input path")
+	}
 	var flags proxyAuthorityFlags
 	for _, authority := range c.ProxyAuthorities {
 		if err := flags.Set(authority); err != nil {
@@ -84,21 +88,40 @@ func requirePrivateDir(root string) error {
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() || info.Mode().Perm() != 0o700 {
-		return fmt.Errorf("state directory must be a real private directory (0700)")
+	if !info.IsDir() || info.Mode().Perm() != 0o700 || !privateOwner(info) {
+		return fmt.Errorf("state directory must be an owner-held real private directory (0700)")
 	}
 	return nil
 }
 
 func readPrivate(path string, limit int64) ([]byte, error) {
-	info, err := os.Lstat(path)
+	before, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("state file must be a private regular file")
+	if !before.Mode().IsRegular() || before.Mode().Perm()&0o077 != 0 || !privateOwner(before) {
+		return nil, fmt.Errorf("state file must be an owner-held private regular file")
 	}
-	return readRegular(path, limit)
+	f, err := openPrivateFile(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 || !privateOwner(info) {
+		return nil, fmt.Errorf("state file must be an owner-held private regular file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("file exceeds size limit")
+	}
+	return data, nil
 }
 
 func readRegular(path string, limit int64) ([]byte, error) {
@@ -175,6 +198,9 @@ func snapshotBytes(path string) ([]byte, error) {
 }
 
 func readManagedSnapshot(root, name string) ([]byte, error) {
+	if err := requirePrivateDir(root); err != nil {
+		return nil, err
+	}
 	data, err := readPrivate(filepath.Join(root, name), maxSnapshotBytes)
 	if err != nil {
 		return nil, err
@@ -183,6 +209,16 @@ func readManagedSnapshot(root, name string) ([]byte, error) {
 		return nil, fmt.Errorf("managed snapshot is invalid")
 	}
 	return data, nil
+}
+
+func managedSnapshotLoader(root string) func() (dashboard.Snapshot, error) {
+	return func() (dashboard.Snapshot, error) {
+		data, err := readManagedSnapshot(root, localSnapshotFile)
+		if err != nil {
+			return dashboard.Snapshot{}, err
+		}
+		return dashboard.DecodeSnapshot(data)
+	}
 }
 
 func loadLocalConfig(root string) (localConfig, error) {

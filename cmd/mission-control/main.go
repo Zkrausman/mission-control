@@ -33,6 +33,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "local":
 		return runLocal(args[1:])
+	case "coordination":
+		return runCoordination(args[1:])
 	case "validate":
 		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
 		var paths snapshotFlags
@@ -55,6 +57,7 @@ func run(args []string) error {
 		flags.Var(&paths, "snapshot", "explicit snapshot path (repeat up to five times)")
 		addr := flags.String("addr", "127.0.0.1:8080", "loopback listen address")
 		enableMetrics := flags.Bool("system-metrics", false, "opt in to aggregate local OS pressure readings")
+		knowledgeInput := flags.String("knowledge-usage", "", "explicit aggregate knowledge-usage/v1 file (disabled by default)")
 		deliveryEvidenceInput := flags.String("delivery-evidence", "", "explicit delivery-evidence/v1 aggregates file (disabled by default)")
 		var proxyAuthorities proxyAuthorityFlags
 		flags.Var(&proxyAuthorities, "proxy-authority", "exact DNS hostname:port of a trusted local reverse proxy (repeat up to five times)")
@@ -63,6 +66,10 @@ func run(args []string) error {
 		}
 		if flags.NArg() != 0 || len(paths) == 0 {
 			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080] [--proxy-authority HOST:PORT]")
+		}
+		knowledge, err := knowledgePath(*knowledgeInput)
+		if err != nil {
+			return err
 		}
 		deliveryPath, err := deliveryEvidencePath(*deliveryEvidenceInput)
 		if err != nil {
@@ -73,6 +80,7 @@ func run(args []string) error {
 			return err
 		}
 		defer listener.Close()
+		server.Handler = knowledgeUsageHandler(server.Handler, knowledge, proxyAuthorities)
 		server.Handler = deliveryEvidenceHandler(server.Handler, deliveryPath, proxyAuthorities)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -119,7 +127,7 @@ func requireLoopback(addr string) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local> [options]")
+	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local|coordination> [options]")
 }
 
 type repositoryFlags []string

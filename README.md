@@ -2,11 +2,17 @@
 
 Mission Control is a local-first, read-only engineering operations cockpit. It brings project delivery signals, exact-head CI and test evidence, reviews, owner-supplied task history, and the work that needs attention into one responsive view.
 
+Optional data source: [generic knowledge usage aggregates](docs/knowledge-usage.md).
+
 ![Mission Control cockpit showing explicitly labeled synthetic projects, an exact-head evidence matrix, an attention inbox, disabled system pressure panel, and project provenance](docs/cockpit-demo.png)
 
 *Screenshot of the bundled synthetic demonstration with local metrics disabled. No real project or account data is shown.*
 
+[React/Material migration preview and parity gates](frontend/README.md) (isolated; the installed dashboard is unchanged).
+
 The dashboard accepts one explicitly supplied JSON snapshot. It does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere. An optional CLI command imports bounded metadata from explicitly named public GitHub repositories. The dashboard itself remains local.
+
+Optional managed Linux feature: [cooperative resource coordination and private job history](docs/resource-coordination.md).
 
 ## Run the synthetic demo
 
@@ -88,7 +94,7 @@ Metrics are disabled by default and served only through the local `/api/system-m
 
 ## M9 · Saved views and keyboard navigation
 
-The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations, stall trends and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Preferences and named views are stored only in the current browser; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
+The **Saved views & layout** panel provides comfortable or compact density, optional visibility controls for the system pressure, project cards, recent observations, stall trends and milestones panels, and up to ten named views containing the selected layout, record filters and inbox filters. Display layout preferences are stored on the current browser. Named views, including names, search terms and project filters, now remain only in the currently connected document; deleting a view or resetting the layout does not change any project data. Loading a saved filter that is absent from the current input falls back to all.
 
 Use `/` to focus record search, or `Alt+Shift+1` through `Alt+Shift+9` to navigate the sidebar sections. Shortcuts avoid form controls and ordinary Tab navigation remains available. Navigating to a hidden section reveals it. Closed task and milestone histories create their event elements only when expanded to bound initial DOM work.
 
@@ -161,7 +167,9 @@ To change observations safely:
 ~/.local/state/mission-control/mission-control local rollback
 ```
 
-Replacement validates before writing, preserves the previous validated bytes, then atomically renames a synced private snapshot. A rejected candidate does not change either snapshot. Rollback restores the previous valid snapshot (including when the active file is corrupt); the dashboard reads the new state on its next **Refresh snapshot** or restart. The server's in-memory last-good behavior is unchanged.
+Replacement validates before writing, preserves the previous validated bytes, then atomically renames a synced private snapshot. A rejected candidate does not change either snapshot. Rollback restores the previous valid snapshot (including when the active file is corrupt); the dashboard reads the new state on its next **Refresh snapshot** or restart. Every managed startup/refresh rechecks the private directory and the opened
+file’s regular-file type, private mode and owner on Linux; only the same
+validated loader is used. The server's in-memory last-good behavior is unchanged.
 
 For an intentional binary version upgrade, build the desired clean revision, initialize a new explicit state directory using the last validated snapshot and desired loopback settings, stop the old worker, verify the new worker, and retain old state until accepted. The kit never performs an automatic binary or configuration upgrade.
 
@@ -209,7 +217,7 @@ to 25 events with the matching total. Source references and validated
 existing official GitHub page links accompany observations. These are
 supplied evidence, not independent factual verification or a complete
 activity feed. No approval actions, private chat ingestion, external
-ledger, background polling or work dispatch are introduced.
+ledger, project-data background polling or work dispatch are introduced.
 
 ## M17 · Installable private web app
 
@@ -226,13 +234,47 @@ The app requires a working private connection. The service worker caches
 only a generic unavailable document, its stylesheet and an icon. It never
 caches the dashboard document, API responses, snapshots, metrics or decision
 records; API responses remain `no-store`. Detected disconnection or a failed
-snapshot request removes the live dashboard DOM and in-memory model. Resuming
+snapshot request removes the live dashboard DOM and in-memory model. A visible
+document also checks a data-free, no-store health response every 15 seconds,
+with a five-second deadline; snapshot and metric reads have the same deadline.
+No private observations are polled. Under normal foreground scheduling, an
+unreachable server is detected within 20 seconds of the last successful
+connection check. Browser suspension can delay timers; resumption requires
+a new online load. Resuming
 or restoring a private document requires a new online load. Retry after
 reconnecting to Tailscale; a browser without service-worker support may
 instead show its own connection error. Server-side last-good snapshot
 semantics still apply when the server is online and explicitly reports a
-failed input refresh. Browser-local user view preferences remain local;
-acknowledgement storage uses opaque SHA-256 fingerprints, not observation
-IDs, timestamps or source references. Existing acknowledgement preferences
-are migrated on the next successful load. This is not a native app, store
+failed input refresh. Browser-local display layout preferences remain local; named filter views are
+session-only, and acknowledgement storage uses SHA-256 fingerprints rather
+than raw observation IDs, timestamps or source references. Legacy raw view
+and acknowledgement keys are removed on the next app document load even if
+the snapshot cannot be loaded; prior named views are available for that
+connected session only. Use **Clear local preferences** to remove this app’s
+local preferences, or browser site-data settings if storage is unavailable. This is not a native app, store
 publication, offline data product, or new authorization surface.
+
+## Workstation resource visibility
+
+When local metrics are explicitly enabled, the system-pressure section shows
+Linux kernel-reported **MemAvailable** (bytes and fraction of MemTotal),
+configured swap occupancy (SwapTotal minus SwapFree), and statfs capacity
+for the filesystem containing `/tmp` when it is tmpfs. These are aggregate
+observations, not process usage or an estimate of directory contents. Tmpfs
+can use swap; its occupancy is not an independent physical-RAM budget. A
+non-RAM-backed filesystem is non-applicable; ramfs has no bounded capacity
+measurement. Unavailable or inconsistent readings are unknown; zero
+available RAM or zero occupied configured swap is a real measured zero.
+Memory PSI separately displays the measured 10-second some/full stall
+percentages.
+
+A conservative **measured headroom** advisory is distinct from authorization
+or job scheduling. Available RAM at most 4 GiB or 15% and at most 1 GiB or
+5% trigger caution and critical respectively. Swap occupancy at least 80%
+triggers caution (not evidence of active swap paging). Tmpfs occupancy at
+least 80% or 95% triggers caution or critical. Memory PSI some (full) avg10
+at least 5% (1%) or 20% (5%) triggers caution or critical. Missing applicable
+readings yield unknown unless another measured warning applies; known
+unconfigured swap and non-RAM-backed temporary storage are non-applicable.
+Stale samples suppress current headroom advice. These thresholds are
+advisory only and do not authorize, schedule or run jobs.

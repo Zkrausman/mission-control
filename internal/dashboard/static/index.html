@@ -12,15 +12,23 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/knowledge.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/coordination.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
+  <script src="/knowledge-usage.js" defer></script>
+  <script src="/knowledge-panel.js" defer></script>
   <script src="/attention.js" defer></script>
   <script src="/views.js" defer></script>
   <script src="/mission-map.js" defer></script>
   <script src="/analytics.js" defer></script>
   <script src="/fleet-timeline.js" defer></script>
+  <script src="/connectivity.js" defer></script>
   <script src="/pwa.js" defer></script>
+  <script src="/resource-visibility.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/coordination.js" defer></script>
+  <script src="/coordination-panel.js" defer></script>
 </head>
 <body>
   <main id="availability-screen" class="availability-screen" aria-live="polite">
@@ -44,6 +52,7 @@
         <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#mission-map"><span class="nav-icon">◎</span>Mission map</a>
         <a class="nav-link" href="#delivery-analytics"><span class="nav-icon">▥</span>Delivery analytics</a>
+        <a class="nav-link" href="#knowledge-usage"><span class="nav-icon">▤</span>Knowledge usage</a>
         <a class="nav-link" href="#fleet-timeline"><span class="nav-icon">◴</span>Fleet timeline</a>
         <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
         <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
@@ -51,6 +60,7 @@
         <a class="nav-link" href="#tasks" aria-keyshortcuts="Alt+Shift+5"><span class="nav-icon">◷</span>Task history</a>
         <a class="nav-link" href="#milestones" aria-keyshortcuts="Alt+Shift+6"><span class="nav-icon">◇</span>Milestones</a>
         <a class="nav-link" href="#system-pressure" aria-keyshortcuts="Alt+Shift+7"><span class="nav-icon">◈</span>System pressure</a>
+        <a class="nav-link" href="#resource-coordination"><span class="nav-icon">◷</span>Resource coordination</a>
         <a class="nav-link" href="#view-settings" aria-keyshortcuts="Alt+Shift+8"><span class="nav-icon">⊞</span>Saved views</a>
         <a class="nav-link" href="#decisions" aria-keyshortcuts="Alt+Shift+9"><span class="nav-icon">◇</span>Decision inbox</a>
       </nav>
@@ -116,7 +126,14 @@
       <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
         <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
         <p id="metrics-state" role="status" class="section-note">Reading local metric availability…</p>
-        <div id="pressure-cards" class="pressure-grid"></div><a href="#pressure-trends" class="source-link section-note">View stall trends &amp; paging →</a>
+        <div class="resource-headroom">
+          <div class="panel-heading resource-heading"><div><div class="eyebrow">MEMORY &amp; TEMPORARY STORAGE</div><h3>Measured headroom</h3></div><span id="resource-freshness" class="freshness unknown">Sample unavailable</span></div>
+          <strong id="resource-advice" class="job-advice job-unknown">Unknown · no fresh capacity evidence</strong>
+          <ul id="resource-reasons" class="resource-reasons"></ul>
+          <div id="capacity-cards" class="pressure-grid"></div>
+          <p class="section-note">Conservative advisory thresholds only. No workload is authorized or dispatched.</p>
+        </div>
+        <div id="pressure-cards" class="pressure-grid resource-other"></div><a href="#pressure-trends" class="source-link section-note">View stall trends &amp; paging →</a>
       </section>
       </div>
       <section id="pressure-trends" class="panel pressure-trends" aria-labelledby="pressure-trends-heading">
@@ -126,6 +143,17 @@
         <div class="paging-advice-grid">
           <section class="psi-card"><h3>Paging deltas</h3><p id="paging-source" class="secondary-cell">No comparable interval</p><div id="paging-deltas" class="psi-windows"></div></section>
           <section class="psi-card"><h3>Heavy-job readiness · advisory only</h3><strong id="heavy-job-advice" class="job-advice job-unknown">Unknown</strong><ul id="heavy-job-reasons"></ul><p class="section-note">Observation-based guidance only. No work is dispatched or authorized.</p></section>
+        </div>
+      </section>
+      <section id="resource-coordination" class="panel coordination-panel" aria-labelledby="coordination-heading">
+        <div class="panel-heading"><div><div class="eyebrow">MANUAL LOCAL RESERVATIONS</div><h2 id="coordination-heading">Resource coordination</h2></div><button id="coordination-refresh" type="button" class="clear-button" disabled>Refresh coordination</button></div>
+        <p class="section-note">Cooperative queue only. All lifecycle observations are supplied locally by an operator. No job is started, terminated, authorized or automatically reassigned.</p>
+        <p id="coordination-status" class="section-note" role="status">Coordination availability unknown</p>
+        <div class="coordination-grid">
+          <section class="coordination-card"><h3>Single reservation slot</h3><strong id="coordination-lease" class="job-advice job-unknown">Unknown</strong><div id="coordination-active"></div><p class="section-note">Expired leases require manual owner confirmation; the slot stays held.</p></section>
+          <section class="coordination-card"><h3>Measured memory context</h3><strong id="coordination-memory" class="job-advice job-unknown">Unknown</strong><p id="coordination-memory-values" class="secondary-cell"></p><ul id="coordination-memory-reasons"></ul><a href="#system-pressure" class="source-link">View local pressure observations →</a></section>
+          <section class="coordination-card"><h3>FIFO pending requests</h3><p id="coordination-queue-count" class="secondary-cell">Unknown</p><ol id="coordination-queue" class="coordination-record-list"></ol></section>
+          <section class="coordination-card"><h3>Persistent job history</h3><p id="coordination-history-count" class="secondary-cell">Unknown</p><div class="map-controls"><button id="coordination-newer" type="button" class="clear-button" disabled>Newer</button><button id="coordination-older" type="button" class="clear-button" disabled>Older</button></div><ol id="coordination-history" class="coordination-record-list"></ol></section>
         </div>
       </section>
       <section id="delivery-analytics" class="panel analytics-panel" aria-labelledby="analytics-heading">
@@ -147,6 +175,17 @@
         <div class="fleet-filters"><label>Project <select id="fleet-project"><option value="">All projects</option></select></label><label>Event <select id="fleet-type"><option value="">All observations</option><option value="milestone">Milestones</option><option value="failure">CI / test failures</option><option value="decision">Owner decisions</option><option value="merge">PR merges</option><option value="task">Task history</option></select></label><label>Search <input id="fleet-search" type="search" maxlength="120" placeholder="Find event or source"></label></div>
         <div class="map-controls"><button id="fleet-previous" type="button" class="clear-button">Newer events</button><span id="fleet-count" role="status" class="soft-count">—</span><button id="fleet-next" type="button" class="clear-button">Older events</button></div>
         <div id="fleet-events" class="fleet-events"></div>
+      </section>
+      <section id="knowledge-usage" class="panel knowledge-panel" aria-labelledby="knowledge-heading">
+        <div class="panel-heading"><div><div class="eyebrow">OPTIONAL LOCAL AGGREGATES</div><h2 id="knowledge-heading">Knowledge usage</h2></div><button id="knowledge-refresh" type="button" class="clear-button" disabled>Refresh knowledge usage</button></div>
+        <p class="section-note">Read-only provider-reported aggregate observations. Unknown is not zero. No query, document or event data is loaded.</p>
+        <p id="knowledge-status" class="section-note freshness unknown" role="status">Knowledge usage availability unknown</p><p id="knowledge-window" class="secondary-cell"></p>
+        <div class="knowledge-overview">
+          <section class="knowledge-card"><h3>Provider search observations</h3><p class="section-note">Sum only when each provider supplies a mode; not distinct user searches.</p><div id="knowledge-search-summary"></div></section>
+          <section class="knowledge-card"><h3>Deduplicated review groups across providers</h3><p class="section-note">Only explicitly supplied cross-provider aggregates; no inferred deduplication.</p><div id="knowledge-cross-reviewed"></div></section>
+        </div>
+        <div class="map-controls"><button id="knowledge-previous" class="clear-button" type="button" disabled>Previous providers</button><span id="knowledge-coverage" class="soft-count">Unknown</span><button id="knowledge-next" class="clear-button" type="button" disabled>Next providers</button></div>
+        <div id="knowledge-providers" class="knowledge-providers"></div>
       </section>
       <section id="portfolio" class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
@@ -191,7 +230,7 @@
             <button id="reset-layout" class="clear-button" type="button">Reset layout</button>
           </div>
           <div>
-            <h3>Named filter views</h3>
+            <h3>Named filter views · this session</h3>
             <label>View name <input id="view-name" type="text" maxlength="40" placeholder="e.g. Release focus"></label>
             <button id="save-view" class="clear-button" type="button">Save current view</button>
             <label>Saved views <select id="saved-view-select"><option value="">Choose a saved view</option></select></label>
@@ -203,6 +242,7 @@
             <p>Shortcuts work outside form controls; standard Tab navigation is always available.</p>
           </div>
         </div>
+        <button id="clear-local-data" class="clear-button" type="button">Clear local preferences</button>
         <p id="views-storage" class="section-note"></p><p id="view-message" role="status" class="section-note"></p>
       </section>
       <section id="decisions" class="panel decision-panel" aria-labelledby="decision-heading">
