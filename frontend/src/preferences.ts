@@ -1,7 +1,7 @@
 import {normalizeFingerprints} from "./domain.ts";
 export const ACK_KEY="mission-control.react-preview.ack.v1";
 export const LAYOUT_KEY="mission-control.react-preview.layout.v1";
-export const PANELS=["map","analytics","timeline","operations","knowledge","recent","milestones"] as const;
+export const PANELS=["map","analytics","timeline","operations","knowledge","recent","milestones","projects"] as const;
 export type Panel=typeof PANELS[number];
 export type Layout={dense:boolean;hidden:Panel[]};
 export function normalizeLayout(value:unknown):Layout{

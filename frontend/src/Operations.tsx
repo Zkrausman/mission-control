@@ -16,11 +16,11 @@ function Values({rows}:{rows:[string,ReactNode][]}){
  return <dl className="ops-values">{rows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 }
 function JobRow({job,position}:{job:Job;position?:number}){
- const t=jobTiming(job),minutes=(n:number|null)=>n===null?"Unknown":(n/60000).toLocaleString(undefined,{maximumFractionDigits:2})+" min";
+ const [open,setOpen]=useState(false),t=jobTiming(job),minutes=(n:number|null)=>n===null?"Unknown":(n/60000).toLocaleString(undefined,{maximumFractionDigits:2})+" min";
  return <li className="ops-job"><Box className="ops-heading"><Typography variant="body2" sx={{fontWeight:700}}>{position?position+". ":""}{job.label}</Typography><Chip size="small" variant="outlined" label={title(job.state)}/></Box>
   <Typography variant="caption" color="text.secondary">{job.id} · {job.requestedMiB===null?"Requested RAM unknown":job.requestedMiB.toLocaleString()+" MiB requested estimate"}</Typography>
   <Typography variant="caption" component="p" color="text.secondary">Queued {time(t.queued)} · reservation wait {minutes(t.queueWait)} · observed completed run {minutes(t.observedRun)} · terminal {time(t.terminal)}</Typography>
-  <details className="ops-details"><summary>{job.events.length} recorded lifecycle observations</summary><ol>{job.events.map((e,i)=><li key={i}>{title(e.state)} · {time(e.at)}{e.leaseUntil?" · lease until "+time(e.leaseUntil):""}</li>)}</ol></details>
+  <details className="ops-details" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{job.events.length} recorded lifecycle observations</summary>{open&&<ol>{job.events.map((e,i)=><li key={i}>{title(e.state)} · {time(e.at)}{e.leaseUntil?" · lease until "+time(e.leaseUntil):""}</li>)}</ol>}</details>
  </li>;
 }
 function Bytes(n:number|null){if(n===null)return "Unknown";if(n===0)return "0 B";return n>=2**30?(n/2**30).toFixed(2)+" GiB":n>=2**20?(n/2**20).toFixed(2)+" MiB":n.toLocaleString()+" B"}

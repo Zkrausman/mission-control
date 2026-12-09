@@ -113,7 +113,10 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   const reveal=()=>{const id=location.hash.slice(1);if(!PANELS.some(p=>p===id))return;setLayout(l=>l.hidden.includes(id as Layout["hidden"][number])?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}))};
   window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal);
  },[]);
- const navigate=(id:string)=>{document.getElementById(id)?.scrollIntoView({block:"start"});document.getElementById(id+"-heading")?.focus({preventScroll:true})};
+ const navigate=(id:string)=>{
+  if(PANELS.some(p=>p===id))setLayout(l=>l.hidden.some(p=>p===id)?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);
+  requestAnimationFrame(()=>{document.getElementById(id)?.scrollIntoView({block:"start"});document.getElementById(id+"-heading")?.focus({preventScroll:true})});
+ };
  const select=(id:string)=>{setProject(id);navigate("projects")},showEvidence=(id:string)=>{setFilters({...EMPTY_FILTERS,project:id});navigate("evidence")};
  const c=useMemo(()=>counts(view.evidence),[view.evidence]);
  const age=freshness(view,now);
@@ -174,7 +177,7 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   <FleetRecords view={view} now={now} select={select} filters={filters} kind="reviews"/>
   <FleetRecords view={view} now={now} select={select} filters={filters} kind="tasks"/>
   <div id="panel-milestones" hidden={layout.hidden.includes("milestones")}><FleetRecords view={view} now={now} select={select} filters={filters} kind="milestones"/></div>
-  <ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/>
+  <div id="panel-projects" hidden={layout.hidden.includes("projects")}><ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/></div>
   <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
   <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
   <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>

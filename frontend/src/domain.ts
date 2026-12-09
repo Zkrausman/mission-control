@@ -79,3 +79,12 @@ export function timeline(view:View):TimelineEvent[]{
  for(const p of view.pullRequests)if(p.status==="merged")add(p,"merge",p.mergedAt);
  return rows.sort((a,b)=>(epoch(b.at)??-Infinity)-(epoch(a.at)??-Infinity)||nanos(b.at)-nanos(a.at)||a.key.localeCompare(b.key));
 }
+
+
+// Group an already sorted visible page by UTC day; undated evidence is never
+// silently assigned to the present day.
+export function groupTimeline(events:TimelineEvent[]){
+ const groups:{day:string;events:TimelineEvent[]}[]=[];
+ for(const e of events){const t=epoch(e.at),day=t===null?"unknown":new Date(t).toISOString().slice(0,10);let g=groups.at(-1);if(!g||g.day!==day){g={day,events:[]};groups.push(g)}g.events.push(e)}
+ return groups;
+}

@@ -99,3 +99,8 @@ test("delivery evidence rejects inconsistent and unsupported aggregates without 
  const v=parseDelivery(mutate(r=>{r.window.start="2026-12-08T08:00:00.000000001Z";r.window.end="2026-12-08T08:00:00.000000002Z";r.work=null;r.verification=null;}));
  assert.equal(v.work.elapsed.total,null);
 });
+test("timeline groups actual instants by UTC date and preserves unknown",async()=>{
+ const {groupTimeline}=await import("../src/domain.ts"),rows=timeline(parseView(fixture)),undated={...rows[0],key:"undated",at:undefined},offset={...rows[0],key:"offset",at:"2026-12-09T00:15:00+02:00"};
+ const groups=groupTimeline([offset,...rows,undated]);
+ assert.equal(groups[0].day,"2026-12-08");assert.equal(groups.at(-1).day,"unknown");assert.equal(groups.at(-1).events[0].key,"undated");
+});
