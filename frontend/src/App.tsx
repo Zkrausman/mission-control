@@ -7,7 +7,7 @@ import {
 import {ThemeProvider} from "@mui/material/styles";
 import {animate} from "animejs";
 import {missionTheme,type Mode} from "./theme.ts";
-import {readAppearance,persistAppearance,normalizeAppearance,type Appearance} from "./relay.ts";
+import {readAppearance,persistAppearance,normalizeAppearance,appearanceMode,type Appearance} from "./relay.ts";
 import {HeaderAppearance,AppearanceSettings} from "./RelayAppearance.tsx";
 import {attention} from "./domain.ts";
 import {usePrivateView} from "./usePrivateView.ts";
@@ -107,7 +107,7 @@ function EvidenceTable({view,now,filters,setFilters,inspect}:{view:View;now:numb
   {items.length>0&&<div className="ops-heading"><Button size="small" disabled={p===0} onClick={()=>setPage(p-1)}>Previous evidence</Button><Typography variant="caption">Page {p+1}/{pages}</Typography><Button size="small" disabled={p===pages-1} onClick={()=>setPage(p+1)}>Next evidence</Button></div>}
  </Paper>;
 }
-type AppearanceProps={prefs:Appearance;save:(v:Appearance,makeDark?:boolean)=>void;mode:Mode;toggleMode:()=>void;persistent:boolean};
+type AppearanceProps={prefs:Appearance;save:(v:Appearance)=>void;mode:Mode;persistent:boolean};
 type LayoutProps={layout:Layout;setLayout:Dispatch<SetStateAction<Layout>>};
 function ReadyDashboard({view,refresh,layout,setLayout,appearance}:{view:View;refresh:()=>void;appearance:AppearanceProps}&LayoutProps){
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
@@ -222,17 +222,17 @@ function PreviewContent({appearance,layout,setLayout}:{appearance:AppearanceProp
  </>;
 }
 export default function App(){
- const [workspace,setWorkspace]=useState(()=>({appearance:readAppearance(),hidden:readPreference(LAYOUT_KEY,normalizeLayout).hidden})),[mode,setMode]=useState<Mode>("dark"),[persistent,setPersistent]=useState(true);
- const prefs=workspace.appearance,theme=useMemo(()=>missionTheme(mode,prefs),[mode,prefs]);
+ const [workspace,setWorkspace]=useState(()=>({appearance:readAppearance(),hidden:readPreference(LAYOUT_KEY,normalizeLayout).hidden})),[persistent,setPersistent]=useState(true);
+ const prefs=workspace.appearance,mode=appearanceMode(prefs),theme=useMemo(()=>missionTheme(mode,prefs),[mode,prefs]);
  const layout:Layout={dense:prefs.compact,hidden:workspace.hidden};
  const setLayout=useCallback<Dispatch<SetStateAction<Layout>>>(update=>setWorkspace(w=>{
   const current:Layout={dense:w.appearance.compact,hidden:w.hidden},next=normalizeLayout(typeof update==="function"?update(current):update);
   return {appearance:{...w.appearance,compact:next.dense},hidden:next.hidden};
  }),[]);
- const save=useCallback((value:Appearance,makeDark=false)=>{setWorkspace(w=>({...w,appearance:normalizeAppearance(value)}));if(makeDark)setMode("dark")},[]);
+ const save=useCallback((value:Appearance)=>setWorkspace(w=>({...w,appearance:normalizeAppearance(value)})),[]);
  useEffect(()=>{setPersistent(persistAppearance(prefs))},[prefs]);
  useEffect(()=>{const meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');if(meta)meta.content=theme.palette.background.paper},[theme.palette.background.paper]);
  useEffect(()=>{writeLayout({dense:false,hidden:workspace.hidden})},[workspace.hidden]);
- const appearance:AppearanceProps={prefs,save,mode,toggleMode:()=>setMode(m=>m==="dark"?"light":"dark"),persistent};
+ const appearance:AppearanceProps={prefs,save,mode,persistent};
  return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><Box className="relay-root" sx={{"--surface":theme.palette.background.paper,"--canvas":mode==="dark"?"#0e1110":theme.palette.background.default,"--accent":theme.palette.primary.main,"--text":theme.palette.text.primary,"--muted":theme.palette.text.secondary,"--rule":theme.palette.divider,bgcolor:mode==="dark"?"#0e1110":"background.default",color:"text.primary",minHeight:"100vh"}}><PreviewContent appearance={appearance} layout={layout} setLayout={setLayout}/></Box></ThemeProvider>;
 }

@@ -3,8 +3,7 @@
 Owner-approved visual adoption, independent of the accepted pre-adoption
 candidate. Carbon/standard is the first-use default. Phosphor, Ember,
 Ultraviolet and Glacier share the same shell, theme picker and settings.
-A validated custom dark pair is optional. The existing light contrast option
-remains session-only; it is not a sixth Relay preset.
+Parchment and Porcelain are the two optional approved light presets. A validated custom dark or light pair is optional. Mode is derived from the selected surface; only the display preferences persist.
 
 - Signal Press overview: the first actual supplied attention observation,
   a clear inbox action, bounded summaries and static accent motif. The
@@ -14,8 +13,7 @@ remains session-only; it is not a sixth Relay preset.
 - Carbon Copy evidence: semantic paginated table, distinct reported and
   exact-head status, and record buttons opening the workspace inspector.
 - Appearance settings persist only a versioned preset, surface, accent
-  and compact boolean. Custom colors require dark luminance <0.075 and
-  linearized sRGB accent contrast at least 4.5:1. Reset confirms Carbon and
+  and compact boolean. Custom colors require dark luminance <0.075 or light luminance ≥0.65, and linearized sRGB accent contrast at least 4.5:1. Reset confirms Carbon and
   standard rows without changing session filters. Existing layout visibility
   stores only known panel IDs. Names, searches and selections remain
   transient; the privacy invalidation behavior is unchanged.

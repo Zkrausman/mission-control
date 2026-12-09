@@ -4,7 +4,9 @@ export const PRESETS={
  Phosphor:{surface:"#151a17",accent:"#c0f583"},
  Ember:{surface:"#211918",accent:"#ff997c"},
  Ultraviolet:{surface:"#201c2a",accent:"#cbb2ff"},
- Glacier:{surface:"#152027",accent:"#85d9f7"}
+ Glacier:{surface:"#152027",accent:"#85d9f7"},
+ Parchment:{surface:"#fffbef",accent:"#794600"},
+ Porcelain:{surface:"#f5faff",accent:"#195794"}
 } as const;
 export type Preset=keyof typeof PRESETS;
 export type Appearance={preset:Preset|"Custom";surface:string;accent:string;compact:boolean};
@@ -18,8 +20,9 @@ export function luminance(value:string){
 }
 export function contrast(a:string,b:string){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
 export function validColors(surface:unknown,accent:unknown):surface is string{
- return hex(surface)&&hex(accent)&&luminance(surface)<.075&&contrast(surface,accent)>=4.5&&luminance(accent)>luminance(surface);
+ return hex(surface)&&hex(accent)&&(luminance(surface)<.075||luminance(surface)>=.65)&&contrast(surface,accent)>=4.5;
 }
+export function appearanceMode(p:Appearance):"dark"|"light"{return luminance(p.surface)>=.65?"light":"dark"}
 export function normalizeAppearance(raw:unknown):Appearance{
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return {...DEFAULT_APPEARANCE};
  const v=raw as Record<string,unknown>;
