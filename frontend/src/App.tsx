@@ -1,0 +1,189 @@
+import {useEffect,useMemo,useRef,useState} from "react";
+import {
+ Alert, Box, Button, Chip, CircularProgress, Container, CssBaseline, Link,
+ Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+ TextField, Typography
+} from "@mui/material";
+import {ThemeProvider} from "@mui/material/styles";
+import {animate} from "animejs";
+import {missionTheme,type Mode} from "./theme.ts";
+import {usePrivateView} from "./usePrivateView.ts";
+import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
+import "./preview.css";
+
+const title=(value:string)=>value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
+const number=(value:number)=>value.toLocaleString();
+const formatDate=(value:string|undefined)=>value?new Date(value).toLocaleString():"Unknown";
+const dateCaption=(value:string|undefined,now:number)=>title(observationFreshness(value,now))+" · "+formatDate(value);
+const statusColor=(value:Status):"success"|"error"|"warning"|"info"|"default"=>
+ value==="passed"?"success":value==="failed"?"error":value==="pending"?"warning":value==="running"?"info":"default";
+const refreshLabel={ready:"Last successful load",refreshing:"Refresh in progress · last-good input",failed:"Refresh failed · last-good input",unknown:"Refresh state unknown"};
+
+function StatusChip({status}:{status:Status}){
+ return <Chip size="small" variant={status==="unknown"?"outlined":"filled"} color={statusColor(status)} label={title(status)}/>;
+}
+function useReducedMotion(){
+ const [reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+ useEffect(()=>{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  const changed=(event:MediaQueryListEvent)=>setReduced(event.matches);
+  media.addEventListener("change",changed);return()=>media.removeEventListener("change",changed);
+ },[]);
+ return reduced;
+}
+function SummaryCard({label,value,note,tone="primary"}:{label:string;value:number;note:string;tone?:"primary"|"error"|"warning"|"success"}){
+ return <Paper className="preview-stat" variant="outlined" sx={{p:2.25,borderTop:3,borderTopColor:tone+".main",minWidth:0}}>
+  <Typography variant="overline" color="text.secondary" sx={{fontSize:".7rem",letterSpacing:".1em",lineHeight:1.2}}>{label}</Typography>
+  <Typography component="p" sx={{fontSize:{xs:"1.8rem",sm:"2.4rem"},fontWeight:760,letterSpacing:"-.045em",my:.5}}>{number(value)}</Typography>
+  <Typography variant="body2" color="text.secondary">{note}</Typography>
+ </Paper>;
+}
+function Source({e}:{e:Evidence}){
+ const href=sourceLink(e.provenance.reference);
+ return <Box sx={{minWidth:0}}>
+  <Typography variant="body2">{e.provenance.source}</Typography>
+  {href?<Link href={href} target="_blank" rel="noopener noreferrer" variant="caption" sx={{overflowWrap:"anywhere"}}>{e.provenance.reference}</Link>:
+   <Typography variant="caption" color="text.secondary" sx={{overflowWrap:"anywhere"}}>{e.provenance.reference||"No reference supplied"}</Typography>}
+ </Box>;
+}
+function HealthMatrix({view,age}:{view:View;age:"fresh"|"stale"|"unknown"}){
+ return <Paper component="section" variant="outlined" aria-labelledby="matrix-heading" sx={{p:{xs:2,sm:3},minWidth:0}}>
+  <Typography id="matrix-heading" component="h2" variant="h2">Project health matrix</Typography>
+  <Typography color="text.secondary" variant="body2" sx={{mt:.5,mb:2}}>Counts describe supplied observations for the exact head. No evidence means unknown readiness, not a passing project.</Typography>
+  {view.projects.length===0?<Alert severity="info">No projects supplied.</Alert>:
+   <TableContainer role="region" aria-label="Scrollable project health matrix" tabIndex={0}>
+    <Table size="small" sx={{minWidth:880}} aria-label="Project health matrix">
+     <TableHead><TableRow>
+      <TableCell>Project / head</TableCell>
+      {STATUS.map(s=><TableCell key={s} align="right">{title(s)}</TableCell>)}
+     </TableRow></TableHead>
+     <TableBody>{view.projects.map(p=>{
+      const items=view.evidence.filter(e=>e.projectID===p.id),c=counts(items);
+      return <TableRow key={p.id}>
+       <TableCell component="th" scope="row"><Typography variant="body2" sx={{fontWeight:650}}>{p.name}</Typography><Typography variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
+       {STATUS.map(s=><TableCell key={s} align="right" sx={{color:age==="fresh"&&items.length&&c[s]>0&&["passed","failed","pending"].includes(s)?statusColor(s)+".main":"text.secondary",fontWeight:items.length&&c[s]>0?700:400}}>{items.length?number(c[s]):"—"}</TableCell>)}
+      </TableRow>
+     })}</TableBody>
+    </Table>
+   </TableContainer>}
+ </Paper>;
+}
+function EvidenceTable({view,now}:{view:View;now:number}){
+ const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS);
+ const items=useMemo(()=>filterEvidence(view,filters),[view,filters]);
+ const projectNames=useMemo(()=>new Map(view.projects.map(p=>[p.id,p.name])),[view.projects]);
+ return <Paper component="section" id="evidence" aria-labelledby="evidence-heading" variant="outlined" sx={{p:{xs:2,sm:3},minWidth:0,scrollMarginTop:"120px"}}>
+  <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",alignItems:{xs:"flex-start",sm:"center"},gap:1}}>
+   <Box><Typography id="evidence-heading" component="h2" tabIndex={-1} variant="h2">CI &amp; test evidence</Typography><Typography color="text.secondary" variant="body2">Reported results and supplied exact-head interpretation remain separate.</Typography></Box>
+   <Chip label={items.length+" / "+view.evidence.length+" supplied records"} variant="outlined" />
+  </Stack>
+  <Box className="preview-filter-grid" sx={{my:2}}>
+   <TextField id="preview-search" size="small" type="search" label="Search evidence" value={filters.query} onChange={e=>setFilters(f=>({...f,query:e.target.value.slice(0,120)}))} slotProps={{htmlInput:{maxLength:120}}}/>
+   <label className="preview-select-label">Project<select aria-label="Filter by project" className="preview-select" value={filters.project} onChange={e=>setFilters(f=>({...f,project:e.target.value}))}>
+    <option value="">All projects</option>{view.projects.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
+   <label className="preview-select-label">Exact-head status<select aria-label="Filter by exact-head status" className="preview-select" value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value as Filters["status"]}))}>
+    <option value="">All statuses</option>{STATUS.map(s=><option key={s} value={s}>{title(s)}</option>)}</select></label>
+   <Button variant="outlined" onClick={()=>setFilters(EMPTY_FILTERS)}>Clear filters</Button>
+  </Box>
+  {items.length===0?<Alert severity="info">No matching supplied observations.</Alert>:
+   <TableContainer role="region" aria-label="Scrollable CI and test evidence" tabIndex={0}>
+    <Table size="small" sx={{minWidth:980}} aria-label="CI and test evidence"><TableHead><TableRow>
+     {["Project / check","Kind","Reported","Exact-head status","Revision","Observed","Source"].map(label=><TableCell key={label}>{label}</TableCell>)}
+    </TableRow></TableHead><TableBody>{items.map(e=><TableRow key={e.id}>
+     <TableCell component="th" scope="row"><Typography variant="caption" color="text.secondary">{projectNames.get(e.projectID)||"Unknown project"}</Typography><Typography variant="body2" sx={{fontWeight:650}}>{e.name}</Typography></TableCell>
+     <TableCell>{title(e.kind)}</TableCell><TableCell><StatusChip status={e.reported}/></TableCell><TableCell><StatusChip status={e.current}/></TableCell>
+     <TableCell><Typography variant="body2">{e.relation==="current"?"Exact head":e.relation==="historical"?"Historical":"Unverified"}</Typography><Typography variant="caption" color="text.secondary">{e.headSHA?.slice(0,12)||"Unknown"}</Typography></TableCell>
+     <TableCell><Typography variant="caption" color="text.secondary">{dateCaption(e.observedAt,now)}</Typography></TableCell>
+     <TableCell><Source e={e}/></TableCell>
+    </TableRow>)}</TableBody></Table>
+   </TableContainer>}
+ </Paper>;
+}
+function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
+ const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
+ const c=useMemo(()=>counts(view.evidence),[view.evidence]);
+ const age=freshness(view,now);
+ useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),5000);return()=>window.clearInterval(timer)},[]);
+ useEffect(()=>{
+  if(reduced||!statsRoot.current)return;
+  const cards=Array.from(statsRoot.current.querySelectorAll<HTMLElement>(".preview-stat"));
+  if(!cards.length)return;
+  const animation=animate(cards,{opacity:[.72,1],translateY:[4,0],duration:220,ease:"outQuad"});
+  return()=>{animation.cancel();for(const card of cards){card.style.removeProperty("opacity");card.style.removeProperty("transform")}};
+ },[view,reduced]);
+ useEffect(()=>{
+  const onKey=(event:KeyboardEvent)=>{
+   if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.target instanceof Element&&event.target.matches("input,textarea,select,button,[contenteditable]"))return;
+   if(event.key==="/"&&!event.altKey){event.preventDefault();document.getElementById("preview-search")?.focus()}
+   if(event.altKey&&event.shiftKey&&(event.code==="Digit1"||event.code==="Digit3")){
+    event.preventDefault();document.getElementById(event.code==="Digit1"?"overview-heading":"evidence-heading")?.focus();
+   }
+  };
+  document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);
+ },[]);
+ return <Stack spacing={2.5}>
+  <Box id="overview" component="section" aria-labelledby="overview-heading" sx={{scrollMarginTop:"120px"}}>
+   <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",gap:2,alignItems:{xs:"flex-start",sm:"center"}}}>
+    <Box>
+     <Typography variant="overline" color="primary.main" sx={{letterSpacing:".15em",fontWeight:800}}>OPERATIONS / DELIVERY INTELLIGENCE</Typography>
+     <Typography id="overview-heading" tabIndex={-1} component="h1" variant="h1">Mission Control<Box component="span" color="primary.main">.</Box></Typography>
+     <Typography color="text.secondary" sx={{mt:1}}>A private, read-only overview of explicitly supplied engineering observations.</Typography>
+    </Box>
+    <Stack sx={{gap:1,alignItems:{xs:"flex-start",sm:"flex-end"}}}>
+     <Stack direction="row" sx={{gap:1,flexWrap:"wrap"}}>
+      <Chip label={view.synthetic?"SYNTHETIC DEMO":"SUPPLIED SNAPSHOT"} color={view.synthetic?"warning":"default"} variant="outlined"/>
+      <Chip label={age==="unknown"?"Age unknown":title(age)+" snapshot"} color={age==="stale"?"warning":age==="fresh"?"success":"default"} variant="outlined"/>
+     </Stack>
+     <Typography variant="caption" color="text.secondary">Generated · {formatDate(view.generatedAt)}</Typography>
+     <Button variant="contained" onClick={refresh}>Refresh snapshot</Button>
+    </Stack>
+   </Stack>
+   <Paper variant="outlined" sx={{p:1.5,mt:2}}>
+    <Typography variant="body2" color="text.secondary">{refreshLabel[view.refreshState]} · {formatDate(view.lastGoodAt)}</Typography>
+   </Paper>
+  </Box>
+  <Box className="preview-stats" ref={statsRoot}>
+   <SummaryCard label="Supplied projects" value={view.projects.length} note="Explicit project records"/>
+   <SummaryCard label="Evidence records" value={view.evidence.length} note="Current and historical observations"/>
+   <SummaryCard label="Exact-head passes" value={c.passed} note="Current evidence only; not readiness" tone={age==="fresh"&&c.passed>0?"success":"primary"}/>
+   <SummaryCard label="Exact-head failures" value={c.failed} note="Current reported failures" tone={age==="fresh"&&c.failed>0?"error":"primary"}/>
+  </Box>
+  {age!=="fresh"&&<Alert severity="warning" variant="outlined">Last supplied observations only. Snapshot age or refresh state does not establish current readiness.</Alert>}
+  <HealthMatrix view={view} age={age}/>
+  <Paper variant="outlined" sx={{p:2}}>
+   <Typography variant="h3" component="h2">Other supplied records</Typography>
+   <Box className="preview-record-counts" sx={{mt:1}}>{[["Reviews",view.reviewCount],["Tasks",view.taskCount],["Milestones",view.milestoneCount],["Decisions",view.decisionCount]].map(([label,n])=><Box key={label} sx={{p:1,border:1,borderColor:"divider",borderRadius:1}}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{number(Number(n))}</Typography></Box>)}</Box>
+   <Typography color="text.secondary" variant="caption">Counts only in this migration slice; detailed legacy views are unchanged.</Typography>
+  </Paper>
+  <EvidenceTable view={view} now={now}/>
+  <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1 overview · Alt+Shift+3 evidence · / search</Typography>
+ </Stack>;
+}
+
+function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
+ const {state,refresh}=usePrivateView();
+ return <>
+  <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
+  <Paper component="header" square elevation={0} sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
+   <Container maxWidth="xl"><Box className="preview-toolbar">
+    <Stack direction="row" sx={{gap:1.25,alignItems:"center"}}><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography sx={{fontWeight:750}}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
+    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" sx={{display:"flex",gap:1,flexWrap:"wrap"}}><Button href="#overview" aria-keyshortcuts="Alt+Shift+1">Overview</Button><Button href="#evidence" aria-keyshortcuts="Alt+Shift+3">Evidence</Button></Box>}
+    <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
+   </Box></Container>
+  </Paper>
+  <Container id="preview-main" component="main" tabIndex={-1} maxWidth="xl" sx={{py:{xs:2,sm:4}}}>
+   <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · overview and evidence only. The installed dashboard, PWA and remaining features are not replaced.</Alert>
+   {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}}/>:
+    <Paper variant="outlined" sx={{mx:"auto",my:6,p:3,maxWidth:510}} role="status">
+     <Typography component="h1" variant="h2">{state.kind==="connecting"?"Connecting to private dashboard":"Dashboard unavailable"}</Typography>
+     <Typography color="text.secondary" sx={{my:2}}>No private observations are stored for offline use. A live same-origin server is required for the supplied-data preview.</Typography>
+     {state.kind==="connecting"?<CircularProgress size={26} aria-label="Connecting"/>:<Button variant="contained" onClick={()=>{void refresh()}}>Try again</Button>}
+    </Paper>}
+  </Container>
+ </>;
+}
+export default function App(){
+ const [mode,setMode]=useState<Mode>("dark");
+ const theme=useMemo(()=>missionTheme(mode),[mode]);
+ return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><PreviewContent mode={mode} toggle={()=>setMode(m=>m==="dark"?"light":"dark")}/></ThemeProvider>;
+}

@@ -8,6 +8,8 @@ Optional data source: [generic knowledge usage aggregates](docs/knowledge-usage.
 
 *Screenshot of the bundled synthetic demonstration with local metrics disabled. No real project or account data is shown.*
 
+[React/Material migration preview and parity gates](frontend/README.md) (isolated; the installed dashboard is unchanged).
+
 The dashboard accepts one explicitly supplied JSON snapshot. It does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere. An optional CLI command imports bounded metadata from explicitly named public GitHub repositories. The dashboard itself remains local.
 
 Optional managed Linux feature: [cooperative resource coordination and private job history](docs/resource-coordination.md).
