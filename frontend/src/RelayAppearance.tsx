@@ -24,7 +24,7 @@ export function ThemePicker({prefs,save,mode,toggleMode,persistent}:Props){
 }
 export function HeaderAppearance(props:Props){
  const [open,setOpen]=useState(false);
- return <><Button className="relay-appearance-button" variant="outlined" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)} sx={{borderRadius:"20px",color:"text.primary",borderColor:"divider",gap:1}}>
+ return <><Button className="relay-appearance-button" variant="outlined" aria-label={"Change appearance · "+(props.mode==="light"?"Light contrast":props.prefs.preset)} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)} sx={{borderRadius:"20px",color:"text.primary",borderColor:"divider",gap:1}}>
   <Box component="span" aria-hidden="true" sx={{width:9,height:9,borderRadius:"50%",bgcolor:"primary.main"}}/>{props.mode==="light"?"Light contrast":props.prefs.preset}
  </Button><Dialog open={open} onClose={()=>setOpen(false)} fullWidth maxWidth="sm" aria-labelledby="relay-picker-heading">
   <DialogTitle id="relay-picker-heading">Appearance</DialogTitle><DialogContent><ThemePicker {...props} save={(v,dark)=>{props.save(v,dark);setOpen(false)}} toggleMode={()=>{props.toggleMode();setOpen(false)}}/></DialogContent><DialogActions><Button onClick={()=>setOpen(false)}>Close</Button></DialogActions>

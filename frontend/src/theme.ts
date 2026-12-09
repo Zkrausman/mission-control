@@ -23,7 +23,7 @@ export function missionTheme(mode:Mode,p:Appearance=DEFAULT_APPEARANCE){
    h2:{fontFamily:'"Space Grotesk", sans-serif',fontSize:"26px",fontWeight:700,letterSpacing:"-.045em",lineHeight:1.06},
    h3:{fontFamily:'"Space Grotesk", sans-serif',fontSize:"19px",fontWeight:700,letterSpacing:"-.035em",lineHeight:1.15},
    button:{fontWeight:650,textTransform:"none"},
-   caption:{fontWeight:500,fontSize:"12px"}
+   caption:{fontFamily:'"JetBrains Mono", ui-monospace, monospace',fontWeight:500,fontSize:"12px",lineHeight:1.5}
   },
   components:{
    MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{borderRadius:6,minHeight:40,"&:focus-visible":{outline:"3px solid "+accent,outlineOffset:"2px"}}}},
