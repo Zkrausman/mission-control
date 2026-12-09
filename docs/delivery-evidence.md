@@ -1,9 +1,6 @@
 # Proposed next milestone · Delivery evidence and harness friction
 
-**Status:** contract-first candidate, after React feature parity and integration
-acceptance. This design does not enable a new endpoint, change the installed
-PWA, or modify coordination or deployment. The Go decoder is a standalone
-consumer baseline for future opt-in integration.
+**Status:** opt-in Linux file-reader and fixed no-store read-only API candidate. No installed PWA, coordination, or deployment change. The loader is disabled unless explicitly configured.
 
 Mission Control may eventually display **only explicitly supplied aggregate
 observations** about delivery progress and harness friction, alongside the
@@ -17,7 +14,7 @@ not to score people, infer productivity, or mandate a workflow.
 - [Synthetic fixture](../fixtures/delivery-evidence-demo.json)
 - Standard-library typed Go decoder: `internal/deliveryevidence`
 
-One operator-selected regular local file will be supported, disabled by default.
+One operator-selected regular local file is supported on Linux, disabled by default.
 The exporter (outside Mission Control) owns deduplication, classification,
 comparison, and aggregation from authorized local observations. Mission Control
 will not discover files, read conversations, invoke a harness or tool, receive
@@ -127,6 +124,21 @@ control desk panel**, not a new coordination engine.
   observation remain distinct. Keep the reporting window and export timestamp
   visible; no raw input or filename in responses or browser storage.
 
+## Explicit local use
+
+```sh
+mission-control serve --snapshot fixtures/demo.json --delivery-evidence fixtures/delivery-evidence-demo.json
+```
+
+For a new intentional managed Linux install, use `local init --snapshot FILE
+--delivery-evidence FILE` with the appropriate private state directory and
+existing authority configuration. No runtime HTTP path selector exists.
+Other operating systems report a configured file unavailable rather than use
+a less strict reader. The exporter should atomically replace the same
+regular file. `GET /api/delivery-evidence` returns only `state`, `read_at`,
+`freshness`, validated `snapshot` if ready, and a generic reason otherwise.
+Invalid replacements never overwrite the fleet snapshot.
+
 ## Integration / acceptance sequence
 
 1. Finish React parity, independent reviews and private browser/PWA acceptance.
@@ -134,7 +146,7 @@ control desk panel**, not a new coordination engine.
    reads and a typed no-store GET view, behind the existing exact authority
    guard. No raw bytes/path in API output. Require atomic producer replacement;
    invalid replacements return generic unavailable, not an invented zero or
-   silently mislabeled last-good. No endpoint yet in this contract candidate.
+   silently mislabeled last-good. The endpoint and explicit opt-in file loader are now implemented in the runtime candidate; installation remains gated.
 3. Render the aggregate panel in the existing React resource desk; preserve
    foreground privacy checks, reduced motion, mobile layout and read-only
    boundaries. Explicit refresh only; no telemetry polling.
