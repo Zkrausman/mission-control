@@ -2,7 +2,7 @@
 
 // Only this generic fallback document and its presentation assets are cached.
 // Never intercept API requests, arbitrary navigation or dashboard resources.
-const CACHE = "mission-control-offline-v1";
+const CACHE = "mission-control-offline-v2";
 const OFFLINE = "/offline.html";
 const ASSETS = [OFFLINE, "/offline.css", "/icons/icon-192.png"];
 const NAVIGATION = new Set(["/", "/index.html", OFFLINE]);

@@ -16,7 +16,7 @@ function harness(){
 test("worker installs only data-free fallback assets and removes own obsolete cache",async()=>{
  const h=harness();await h.dispatch("install");await h.dispatch("activate");
  assert.deepEqual(h.stored.sort(),["/icons/icon-192.png","/offline.css","/offline.html"]);
- assert.deepEqual(h.deleted,["mission-control-offline-old"]);
+ assert.deepEqual(h.deleted,["mission-control-offline-old","mission-control-offline-v1"]);
 });
 test("only known dashboard navigations get offline fallback; APIs are never intercepted",async()=>{
  const h=harness(),req=(p,mode="navigate",method="GET")=>({url:new URL(p,origin).href,method,mode});
