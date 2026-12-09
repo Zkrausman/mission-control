@@ -33,6 +33,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "local":
 		return runLocal(args[1:])
+	case "coordination":
+		return runCoordination(args[1:])
 	case "validate":
 		flags := flag.NewFlagSet("validate", flag.ContinueOnError)
 		var paths snapshotFlags
@@ -113,7 +115,7 @@ func requireLoopback(addr string) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local> [options]")
+	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local|coordination> [options]")
 }
 
 type repositoryFlags []string

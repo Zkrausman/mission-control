@@ -142,3 +142,15 @@ SHA-256 fingerprint and removed the old raw key. No real records were stored
 or displayed by the offline fallback. Go tests verify manifest fields, PNG
 dimensions, cache headers, iOS icon and offline document; Node tests verify
 the worker's allowlist, navigation and API exclusion, and fingerprints.
+
+## Cooperative local resource coordination
+
+Focused single-package tests cover persistent private ledger reads and
+atomic mutations, no writes on status, bounded job/event counts and final
+outcome capacity, FIFO reservation and explicit handling of expired leases,
+invalid/private-permission rejection, cooperative lock contention, and the
+read-only no-store endpoint with the existing HTTP authority boundary.
+Focused JS tests cover stale/unknown lease projections and measured PSI
+warning states, missing readings, and paging. Local temporary files are
+disk-backed and project-local. No live service, process, browser, race or
+full build was run in this resource slot.

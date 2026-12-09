@@ -85,3 +85,10 @@ pagination, responsive keyboard-accessible controls and reduced motion.
 Implemented: standalone manifest, full-bleed regular and maskable PNG icons,
 iOS home-screen metadata, browser install guidance, generic offline fallback
 only, no observation cache, and connected-document invalidation and reload.
+
+## Cooperative local resource coordination
+
+Implemented: owner-private bounded persistent job observations, a single
+manual FIFO reservation slot with explicit expired-lease handling,
+terminal history, read-only dashboard/API and fresh-only measured memory
+pressure context. No command runner, process control or automatic dispatch.
