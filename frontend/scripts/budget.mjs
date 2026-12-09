@@ -4,8 +4,8 @@ import {gzipSync} from "node:zlib";
 
 // Aggregate emitted asset budgets, not just the entry chunk. Includes
 // deferred chunks so splitting does not conceal size growth.
-const limits={".js":{raw:800*1024,gzip:240*1024},".css":{raw:120*1024,gzip:30*1024}};
-const totals={".js":{raw:0,gzip:0,files:0},".css":{raw:0,gzip:0,files:0}};
+const limits={".js":{raw:800*1024,gzip:240*1024},".css":{raw:120*1024,gzip:30*1024},".woff2":{raw:160*1024,gzip:160*1024}};
+const totals={".js":{raw:0,gzip:0,files:0},".css":{raw:0,gzip:0,files:0},".woff2":{raw:0,gzip:0,files:0}};
 function walk(dir){
  for(const item of readdirSync(dir,{withFileTypes:true})){
   const path=join(dir,item.name);
@@ -19,6 +19,7 @@ function walk(dir){
 }
 walk("dist");
 if(!totals[".js"].files)throw Error("No emitted JavaScript");
+if(totals[".woff2"].files!==3)throw Error("Missing or unexpected emitted licensed font");
 for(const ext of Object.keys(limits)){
  console.log(ext,JSON.stringify(totals[ext]),"limits",JSON.stringify(limits[ext]));
  if(totals[ext].raw>limits[ext].raw||totals[ext].gzip>limits[ext].gzip)process.exitCode=1;

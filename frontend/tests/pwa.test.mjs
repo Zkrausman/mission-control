@@ -22,7 +22,7 @@ test("preview worker caches only generic assets and never intercepts private API
  const w=run("/react-preview/");await w.dispatch("install");await w.dispatch("activate");
  assert.deepEqual(w.cached,["/react-preview/preview-offline.html","/react-preview/preview-offline.css","/react-preview/preview-icons/icon-192.png"]);
  assert.deepEqual(w.deleted,["mission-control-react-preview-offline-old"]);
- for(const path of ["/api/view","/api/coordination","/api/knowledge-usage","/api/system-metrics","/api/delivery-evidence","/api/health","/","/react-preview/assets/app.js"])assert.equal(await w.dispatch("fetch",w.request(path)),undefined);
+ for(const path of ["/api/view","/api/coordination","/api/knowledge-usage","/api/system-metrics","/api/delivery-evidence","/api/health","/","/react-preview/assets/app.js","/react-preview/assets/inter-hash.woff2","/react-preview/preview-font-licenses/inter.txt"])assert.equal(await w.dispatch("fetch",w.request(path)),undefined);
  assert.equal(await w.dispatch("fetch",w.request("/","navigate")),undefined);
  assert.equal((await w.dispatch("fetch",w.request("/react-preview/","navigate"))).path,"/react-preview/preview-offline.html");
  const wrong=run("/");await wrong.dispatch("install");await wrong.dispatch("activate");assert.deepEqual(wrong.cached,[]);assert.deepEqual(wrong.deleted,[]);

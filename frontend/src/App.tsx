@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} from "react";
+import {useEffect,useMemo,useRef,useState,useCallback,type Dispatch,type SetStateAction} from "react";
 import {
  Alert, Box, Button, Chip, CircularProgress, Container, CssBaseline, Link,
  Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -7,6 +7,9 @@ import {
 import {ThemeProvider} from "@mui/material/styles";
 import {animate} from "animejs";
 import {missionTheme,type Mode} from "./theme.ts";
+import {readAppearance,persistAppearance,normalizeAppearance,type Appearance} from "./relay.ts";
+import {HeaderAppearance,AppearanceSettings} from "./RelayAppearance.tsx";
+import {attention} from "./domain.ts";
 import {usePrivateView} from "./usePrivateView.ts";
 import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
 import {Operations,Knowledge} from "./Operations.tsx";
@@ -24,7 +27,7 @@ const statusColor=(value:Status):"success"|"error"|"warning"|"info"|"default"=>
 const refreshLabel={ready:"Last successful load",refreshing:"Refresh in progress · last-good input",failed:"Refresh failed · last-good input",unknown:"Refresh state unknown"};
 
 function StatusChip({status}:{status:Status}){
- return <Chip size="small" variant={status==="unknown"?"outlined":"filled"} color={statusColor(status)} label={title(status)}/>;
+ const glyph:Partial<Record<Status,string>>={passed:"✓",pending:"◷",failed:"!",running:"↻",unknown:"?"};return <Chip className={"relay-status relay-status-"+status} size="small" variant={status==="unknown"?"outlined":"filled"} color={statusColor(status)} label={(glyph[status]?glyph[status]+" ":"")+title(status)}/>;
 }
 function useReducedMotion(){
  const [reduced,setReduced]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -38,7 +41,7 @@ function useReducedMotion(){
 function SummaryCard({label,value,note,tone="primary"}:{label:string;value:number;note:string;tone?:"primary"|"error"|"warning"|"success"}){
  return <Paper className="preview-stat" variant="outlined" sx={{p:2.25,borderTop:3,borderTopColor:tone+".main",minWidth:0}}>
   <Typography variant="overline" color="text.secondary" sx={{fontSize:".7rem",letterSpacing:".1em",lineHeight:1.2}}>{label}</Typography>
-  <Typography component="p" sx={{fontSize:{xs:"1.8rem",sm:"2.4rem"},fontWeight:760,letterSpacing:"-.045em",my:.5}}>{number(value)}</Typography>
+  <Typography component="p" sx={{fontFamily:'"Space Grotesk", sans-serif',fontSize:{xs:"31px",sm:"38px"},fontWeight:650,letterSpacing:"-.045em",my:.5}}>{number(value)}</Typography>
   <Typography variant="body2" color="text.secondary">{note}</Typography>
  </Paper>;
 }
@@ -72,7 +75,7 @@ function HealthMatrix({view,age,select}:{view:View;age:"fresh"|"stale"|"unknown"
    </TableContainer>}
  </Paper>;
 }
-function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filters:Filters;setFilters:Dispatch<SetStateAction<Filters>>}){
+function EvidenceTable({view,now,filters,setFilters,inspect}:{view:View;now:number;filters:Filters;setFilters:Dispatch<SetStateAction<Filters>>;inspect:(id:string,projectID:string)=>void}){
  const items=useMemo(()=>filterEvidence(view,filters),[view,filters]),[page,setPage]=useState(0),pages=Math.max(1,Math.ceil(items.length/25)),p=Math.min(page,pages-1);
  useEffect(()=>setPage(0),[filters.project,filters.status,filters.query]);
  const projectNames=useMemo(()=>new Map(view.projects.map(p=>[p.id,p.name])),[view.projects]);
@@ -94,9 +97,9 @@ function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filte
     <Table size="small" sx={{minWidth:980}} aria-label="CI and test evidence"><TableHead><TableRow>
      {["Project / check","Kind","Reported","Exact-head status","Revision","Observed","Source"].map(label=><TableCell key={label}>{label}</TableCell>)}
     </TableRow></TableHead><TableBody>{items.slice(p*25,(p+1)*25).map(e=><TableRow key={e.id}>
-     <TableCell component="th" scope="row"><Typography variant="caption" color="text.secondary">{projectNames.get(e.projectID)||"Unknown project"}</Typography><Typography variant="body2" sx={{fontWeight:650}}>{e.name}</Typography></TableCell>
+     <TableCell component="th" scope="row"><Typography variant="caption" color="text.secondary">{projectNames.get(e.projectID)||"Unknown project"}</Typography><Button size="small" onClick={()=>inspect(e.id,e.projectID)} sx={{display:"block",p:0,textAlign:"left",justifyContent:"flex-start"}}>{e.name}</Button></TableCell>
      <TableCell>{title(e.kind)}</TableCell><TableCell><StatusChip status={e.reported}/></TableCell><TableCell><StatusChip status={e.current}/></TableCell>
-     <TableCell><Typography variant="body2">{e.relation==="current"?"Exact head":e.relation==="historical"?"Historical":"Unverified"}</Typography><Typography variant="caption" color="text.secondary">{e.headSHA?.slice(0,12)||"Unknown"}</Typography></TableCell>
+     <TableCell>{e.relation==="historical"?<Chip size="small" className="relay-status relay-status-historical" label="↺ Historical"/>:<Typography variant="body2">{e.relation==="current"?"Exact head":"Unverified"}</Typography>}<Typography variant="caption" color="text.secondary">{e.headSHA?.slice(0,12)||"Unknown"}</Typography></TableCell>
      <TableCell><Typography variant="caption" color="text.secondary">{dateCaption(e.observedAt,now)}</Typography></TableCell>
      <TableCell><Source e={e}/></TableCell>
     </TableRow>)}</TableBody></Table>
@@ -104,21 +107,23 @@ function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filte
   {items.length>0&&<div className="ops-heading"><Button size="small" disabled={p===0} onClick={()=>setPage(p-1)}>Previous evidence</Button><Typography variant="caption">Page {p+1}/{pages}</Typography><Button size="small" disabled={p===pages-1} onClick={()=>setPage(p+1)}>Next evidence</Button></div>}
  </Paper>;
 }
-function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
+type AppearanceProps={prefs:Appearance;save:(v:Appearance,makeDark?:boolean)=>void;mode:Mode;toggleMode:()=>void;persistent:boolean};
+type LayoutProps={layout:Layout;setLayout:Dispatch<SetStateAction<Layout>>};
+function ReadyDashboard({view,refresh,layout,setLayout,appearance}:{view:View;refresh:()=>void;appearance:AppearanceProps}&LayoutProps){
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
- const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[layout,setLayout]=useState<Layout>(()=>readPreference(LAYOUT_KEY,normalizeLayout)),[saved,setSaved]=useState<SessionView[]>([]),[name,setName]=useState(""),[attentionFilters,setAttentionFilters]=useState<AttentionFilters>(EMPTY_ATTENTION);
+ const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[selectedEvidence,setSelectedEvidence]=useState(""),[saved,setSaved]=useState<SessionView[]>([]),[name,setName]=useState(""),[attentionFilters,setAttentionFilters]=useState<AttentionFilters>(EMPTY_ATTENTION);
  useEffect(()=>{setFilters(f=>reconcileFilters(f,view));setAttentionFilters(f=>reconcileAttention(f,view))},[view]);
- useEffect(()=>{writeLayout(layout)},[layout]);
  useEffect(()=>{
   const reveal=()=>{const id=location.hash.slice(1);if(!PANELS.some(p=>p===id))return;setLayout(l=>l.hidden.includes(id as Layout["hidden"][number])?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}))};
   window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal);
- },[]);
+ },[setLayout]);
  const navigate=(id:string)=>{
+  if(location.hash!=="#"+id){history.replaceState(null,"","#"+id);window.dispatchEvent(new HashChangeEvent("hashchange"))}
   if(PANELS.some(p=>p===id))setLayout(l=>l.hidden.some(p=>p===id)?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);
   requestAnimationFrame(()=>{document.getElementById(id)?.scrollIntoView({block:"start"});document.getElementById(id+"-heading")?.focus({preventScroll:true})});
  };
- const select=(id:string)=>{setProject(id);navigate("projects")},showEvidence=(id:string)=>{setFilters({...EMPTY_FILTERS,project:id});navigate("evidence")};
- const c=useMemo(()=>counts(view.evidence),[view.evidence]);
+ const choose=(id:string)=>{setProject(id);setSelectedEvidence("")},select=(id:string)=>{choose(id);navigate("projects")},inspect=(id:string,projectID:string)=>{setProject(projectID);setSelectedEvidence(id);navigate("projects")},showEvidence=(id:string)=>{setFilters({...EMPTY_FILTERS,project:id});navigate("evidence")};
+ const c=useMemo(()=>counts(view.evidence),[view.evidence]),firstAttention=attention(view,now)[0];
  const age=freshness(view,now);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),5000);return()=>window.clearInterval(timer)},[]);
  useEffect(()=>{
@@ -140,7 +145,7 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);
  },[]);
  return <Stack spacing={layout.dense?1:2.5} className={layout.dense?"compact-preview":""}>
-  <Box id="overview" component="section" aria-labelledby="overview-heading" sx={{scrollMarginTop:"120px"}}>
+  <Box id="overview" component="section" aria-labelledby="overview-heading" className="relay-overview ops-section">
    <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",gap:2,alignItems:{xs:"flex-start",sm:"center"}}}>
     <Box>
      <Typography variant="overline" color="primary.main" sx={{letterSpacing:".15em",fontWeight:800}}>OPERATIONS / DELIVERY INTELLIGENCE</Typography>
@@ -160,6 +165,12 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
     <Typography variant="body2" color="text.secondary">{refreshLabel[view.refreshState]} · {formatDate(view.lastGoodAt)}</Typography>
    </Paper>
   </Box>
+  <Paper variant="outlined" className="relay-signal-hero">
+   <div className="relay-signal-text"><Typography variant="overline" className="relay-meta" color="primary.main">SIGNAL PRESS / ATTENTION</Typography>
+   <Typography component="h2" sx={{fontFamily:'"Space Grotesk", sans-serif',fontSize:{xs:"clamp(28px,8vw,42px)",sm:"clamp(36px,4.3vw,64px)"},fontWeight:700,letterSpacing:"-.045em",lineHeight:1.06,my:1}}>{firstAttention?firstAttention.title:"No supplied attention items"}</Typography>
+   <Typography variant="body2" color="text.secondary">{firstAttention?title(firstAttention.reason)+" · "+title(firstAttention.status)+" · "+(view.projects.find(p=>p.id===firstAttention.projectID)?.name||"Unknown project")+" · "+formatDate(firstAttention.at):"This is not a readiness guarantee; no current attention observations were supplied."}</Typography>
+   <Button variant="contained" onClick={()=>navigate("attention")} sx={{mt:2}}>Inspect attention inbox</Button></div><div className="relay-signal-motif" aria-hidden="true"/>
+  </Paper>
   <Box className="preview-stats" ref={statsRoot}>
    <SummaryCard label="Supplied projects" value={view.projects.length} note="Explicit project records"/>
    <SummaryCard label="Evidence records" value={view.evidence.length} note="Current and historical observations"/>
@@ -177,40 +188,51 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   <FleetRecords view={view} now={now} select={select} filters={filters} kind="reviews"/>
   <FleetRecords view={view} now={now} select={select} filters={filters} kind="tasks"/>
   <div id="panel-milestones" hidden={layout.hidden.includes("milestones")}><FleetRecords view={view} now={now} select={select} filters={filters} kind="milestones"/></div>
-  <div id="panel-projects" hidden={layout.hidden.includes("projects")}><ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/></div>
+  <div id="panel-projects" hidden={layout.hidden.includes("projects")}><ProjectDetail view={view} now={now} id={project} evidenceID={selectedEvidence} select={select} choose={choose} showEvidence={showEvidence}/></div>
   <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
   <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
-  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
-  <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters}/>
+  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h2" sx={{mb:2}}>Settings</Typography><AppearanceSettings {...appearance}/><Typography component="h3" variant="h3" sx={{mt:3}}>Session workspace views</Typography><Typography color="text.secondary" variant="caption">Only appearance and display settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
+  <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters} inspect={inspect}/>
   <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1–9 navigate · / search</Typography>
  </Stack>;
 }
 
-function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
- const {state,refresh}=usePrivateView();
+const DESTINATIONS=[["overview","Overview","◫"],["attention","Attention","!"],["decisions","Decisions","◇"],["operations","Resources","▤"],["knowledge","Knowledge","◎"],["map","Map","⌘"],["projects","Workspace","⊞"],["reviews","Reviews","✓"],["tasks","Tasks","▦"],["milestones","Milestones","➝"],["analytics","Analytics","▥"],["timeline","Timeline","↺"],["recent","Recent","◷"],["evidence","Evidence","≡"],["workspace","Settings","⚙"]] as const;
+function PreviewContent({appearance,layout,setLayout}:{appearance:AppearanceProps}&LayoutProps){
+ const {state,refresh}=usePrivateView(),[active,setActive]=useState(()=>location.hash.slice(1)||"overview");
+ useEffect(()=>{const onHash=()=>{const id=location.hash.slice(1);setActive(DESTINATIONS.some(v=>v[0]===id)?id:"overview")};window.addEventListener("hashchange",onHash);return()=>window.removeEventListener("hashchange",onHash)},[]);
  return <>
   <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
-  <Paper component="header" square elevation={0} sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
-   <Container maxWidth="xl"><Box className="preview-toolbar">
-    <Stack direction="row" sx={{gap:1.25,alignItems:"center"}}><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography sx={{fontWeight:750}}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
-    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" className="preview-nav">{[["overview","Overview"],["attention","Attention"],["decisions","Decisions"],["operations","Resources"],["knowledge","Knowledge"],["map","Map"],["projects","Projects"],["reviews","Reviews"],["tasks","Tasks"],["milestones","Milestones"],["analytics","Analytics"],["timeline","Timeline"],["recent","Recent"],["evidence","Evidence"]].map(([id,label])=><Button key={id} href={"#"+id} onClick={()=>{if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}} size="small">{label}</Button>)}</Box>}
-    <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
-   </Box></Container>
+  <Paper component="header" square elevation={0} className="relay-header" sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
+   <div className="relay-header-inner"><div className="relay-wordmark"><Box className="relay-mark" aria-hidden="true">▰</Box><div><Typography component="span" className="relay-brand-name">Mission Control</Typography><Typography component="span" variant="caption" className="relay-meta relay-brand-tag" color="text.secondary">RELAY · PRIVATE OPERATIONS</Typography></div></div><HeaderAppearance {...appearance}/></div>
   </Paper>
-  <Container id="preview-main" component="main" tabIndex={-1} maxWidth="xl" sx={{py:{xs:2,sm:4},color:"text.primary"}}>
-   <PreviewInstall/>
-   <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · supplied-data portfolio and operations panels. The installed dashboard and root PWA remain unchanged; cutover requires parity and acceptance.</Alert>
-   {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}}/>:
-    <Paper variant="outlined" sx={{mx:"auto",my:6,p:3,maxWidth:510}} role="status">
-     <Typography component="h1" variant="h2">{state.kind==="connecting"?"Connecting to private dashboard":"Dashboard unavailable"}</Typography>
-     <Typography color="text.secondary" sx={{my:2}}>No private observations are stored for offline use. A live same-origin server is required for the supplied-data preview.</Typography>
-     {state.kind==="connecting"?<CircularProgress size={26} aria-label="Connecting"/>:<Button variant="contained" onClick={()=>{void refresh()}}>Try again</Button>}
-    </Paper>}
-  </Container>
+  <div className="relay-shell">
+   {state.kind==="ready"&&<nav aria-label="Mission Control navigation" className="relay-nav">{DESTINATIONS.map(([id,label,icon])=><a key={id} href={"#"+id} aria-current={active===id?"location":undefined} onClick={()=>{setActive(id);if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}}><span aria-hidden="true">{icon}</span><span>{label}</span></a>)}</nav>}
+   <Container id="preview-main" component="main" tabIndex={-1} maxWidth={false} className="relay-main" sx={{color:"text.primary",minWidth:0,py:{xs:2,sm:4}}}>
+    <PreviewInstall/>
+    <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · supplied-data portfolio and operations panels. The installed dashboard and root PWA remain unchanged; cutover requires parity and acceptance.</Alert>
+    {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}} layout={layout} setLayout={setLayout} appearance={appearance}/>:
+     <Paper variant="outlined" sx={{mx:"auto",my:6,p:3,maxWidth:510}} role="status">
+      <Typography component="h1" variant="h2">{state.kind==="connecting"?"Connecting to private dashboard":"Dashboard unavailable"}</Typography>
+      <Typography color="text.secondary" sx={{my:2}}>No private observations are stored for offline use. A live same-origin server is required for the supplied-data preview.</Typography>
+      {state.kind==="connecting"?<CircularProgress size={26} aria-label="Connecting"/>:<Button variant="contained" onClick={()=>{void refresh()}}>Try again</Button>}
+     </Paper>}
+   </Container>
+  </div>
  </>;
 }
 export default function App(){
- const [mode,setMode]=useState<Mode>("dark");
- const theme=useMemo(()=>missionTheme(mode),[mode]);
- return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><PreviewContent mode={mode} toggle={()=>setMode(m=>m==="dark"?"light":"dark")}/></ThemeProvider>;
+ const [workspace,setWorkspace]=useState(()=>({appearance:readAppearance(),hidden:readPreference(LAYOUT_KEY,normalizeLayout).hidden})),[mode,setMode]=useState<Mode>("dark"),[persistent,setPersistent]=useState(true);
+ const prefs=workspace.appearance,theme=useMemo(()=>missionTheme(mode,prefs),[mode,prefs]);
+ const layout:Layout={dense:prefs.compact,hidden:workspace.hidden};
+ const setLayout=useCallback<Dispatch<SetStateAction<Layout>>>(update=>setWorkspace(w=>{
+  const current:Layout={dense:w.appearance.compact,hidden:w.hidden},next=normalizeLayout(typeof update==="function"?update(current):update);
+  return {appearance:{...w.appearance,compact:next.dense},hidden:next.hidden};
+ }),[]);
+ const save=useCallback((value:Appearance,makeDark=false)=>{setWorkspace(w=>({...w,appearance:normalizeAppearance(value)}));if(makeDark)setMode("dark")},[]);
+ useEffect(()=>{setPersistent(persistAppearance(prefs))},[prefs]);
+ useEffect(()=>{const meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');if(meta)meta.content=theme.palette.background.paper},[theme.palette.background.paper]);
+ useEffect(()=>{writeLayout({dense:false,hidden:workspace.hidden})},[workspace.hidden]);
+ const appearance:AppearanceProps={prefs,save,mode,toggleMode:()=>setMode(m=>m==="dark"?"light":"dark"),persistent};
+ return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><Box className="relay-root" sx={{"--surface":theme.palette.background.paper,"--canvas":theme.palette.background.default,"--accent":theme.palette.primary.main,"--text":theme.palette.text.primary,"--muted":theme.palette.text.secondary,"--rule":theme.palette.divider,bgcolor:"background.default",color:"text.primary",minHeight:"100vh"}}><PreviewContent appearance={appearance} layout={layout} setLayout={setLayout}/></Box></ThemeProvider>;
 }

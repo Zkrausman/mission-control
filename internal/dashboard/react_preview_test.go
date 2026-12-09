@@ -26,7 +26,7 @@ func cspNonce(w *httptest.ResponseRecorder) string {
 	return match[1]
 }
 func TestReactPreviewRoute(t *testing.T) {
-	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte(previewIndexTest)}, "assets/index-example.js": &fstest.MapFile{Data: []byte("export {};")}, "preview-manifest.webmanifest": &fstest.MapFile{Data: []byte("{}")}, "preview-sw.js": &fstest.MapFile{Data: []byte("// generic worker")}, "preview-offline.html": &fstest.MapFile{Data: []byte("<p>Unavailable</p>")}}
+	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte(previewIndexTest)}, "assets/index-example.js": &fstest.MapFile{Data: []byte("export {};")}, "preview-manifest.webmanifest": &fstest.MapFile{Data: []byte("{}")}, "preview-sw.js": &fstest.MapFile{Data: []byte("// generic worker")}, "preview-offline.html": &fstest.MapFile{Data: []byte("<p>Unavailable</p>")}, "assets/inter-example.woff2": &fstest.MapFile{Data: []byte("generic font fixture")}, "preview-font-licenses/inter.txt": &fstest.MapFile{Data: []byte("generic license fixture")}}
 	h := securityHeaders(reactPreviewHandler(files))
 	w := requestPreview(h, http.MethodGet, reactPreviewPrefix)
 	nonce := cspNonce(w)
@@ -37,11 +37,15 @@ func TestReactPreviewRoute(t *testing.T) {
 	if cspNonce(w2) == nonce || cspNonce(w2) == "" {
 		t.Fatal("nonce reused")
 	}
-	for _, path := range []string{"assets/index-example.js", "preview-manifest.webmanifest", "preview-sw.js", "preview-offline.html"} {
+	for _, path := range []string{"assets/index-example.js", "preview-manifest.webmanifest", "preview-sw.js", "preview-offline.html", "assets/inter-example.woff2", "preview-font-licenses/inter.txt"} {
 		w := requestPreview(h, http.MethodGet, reactPreviewPrefix+path)
 		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatalf("asset serving failed: %s", path)
 		}
+	}
+	font := requestPreview(h, http.MethodGet, reactPreviewPrefix+"assets/inter-example.woff2")
+	if font.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(w2.Header().Get("Content-Security-Policy"), "font-src 'self'") {
+		t.Fatal("font serving or same-origin font policy mismatch")
 	}
 	w = requestPreview(h, http.MethodHead, reactPreviewPrefix+"preview-sw.js")
 	if w.Code != 200 || w.Body.Len() != 0 {
@@ -81,6 +85,23 @@ func TestEmbeddedReactPreviewWhenStaged(t *testing.T) {
 		if w := requestPreview(h, http.MethodGet, reactPreviewPrefix+m[1]); w.Code != 200 {
 			t.Fatal("staged bundle reference unavailable")
 		}
+	}
+	entries, err := fs.ReadDir(static, "assets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fonts := 0
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".woff2") {
+			fonts++
+			w := requestPreview(h, http.MethodGet, reactPreviewPrefix+"assets/"+entry.Name())
+			if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" {
+				t.Fatal("approved font asset unavailable")
+			}
+		}
+	}
+	if fonts != 3 {
+		t.Fatal("missing staged licensed fonts")
 	}
 	for name := range previewPublicFiles {
 		if w := requestPreview(h, http.MethodGet, reactPreviewPrefix+name); w.Code != 200 {

@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {PRESETS,DEFAULT_APPEARANCE,normalizeAppearance,choosePreset,validColors,contrast,luminance,persistAppearance,readAppearance,APPEARANCE_KEY} from "../src/relay.ts";
+import {FONT_HASHES} from "../scripts/font-assets.mjs";
+test("Carbon standard is the safe default; all five approved dark palettes qualify",()=>{
+ assert.deepEqual(normalizeAppearance(null),DEFAULT_APPEARANCE);
+ assert.deepEqual(normalizeAppearance({preset:"Carbon",surface:"#000000",accent:"#fff000",compact:true}),DEFAULT_APPEARANCE);
+ assert.equal(Object.keys(PRESETS).length,5);
+ for(const p of Object.values(PRESETS)){assert.ok(validColors(p.surface,p.accent));assert.ok(luminance(p.surface)<.075);assert.ok(contrast(p.surface,p.accent)>=4.5)}
+});
+test("custom color preview requires bounded hex, dark surface and accessible accent",()=>{
+ assert.equal(validColors("#ffffff","#000000"),false);assert.equal(validColors("#201f21","#222222"),false);
+ assert.equal(validColors("url(example)","#ffffff"),false);
+ assert.equal(validColors("#151617","#ffffff"),true);
+ assert.deepEqual(normalizeAppearance({preset:"Custom",surface:"#151617",accent:"#FFFFFF",compact:true,query:"synthetic private field"}),{preset:"Custom",surface:"#151617",accent:"#ffffff",compact:true});
+});
+test("preset selection preserves density; only display values enter storage",()=>{
+ const p=choosePreset("Ember",{...DEFAULT_APPEARANCE,compact:true});assert.equal(p.compact,true);
+ const data=new Map();globalThis.localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ try{assert.equal(persistAppearance({...p,query:"synthetic private field"}),true);assert.deepEqual(readAppearance(),p);assert.deepEqual(Object.keys(JSON.parse(data.get(APPEARANCE_KEY))).sort(),["accent","compact","preset","surface"])}
+ finally{delete globalThis.localStorage}
+});
+test("licensed font files match the approved hashes and carry complete OFL notices",()=>{
+ for(const [font,hash] of Object.entries(FONT_HASHES)){
+  const data=readFileSync(new URL("../src/fonts/"+font+".woff2",import.meta.url));
+  assert.equal(data.subarray(0,4).toString(),"wOF2");assert.equal(createHash("sha256").update(data).digest("hex"),hash);
+  const notice=readFileSync(new URL("../public/preview-font-licenses/"+font+".txt",import.meta.url),"utf8");
+  assert.ok(notice.includes("SIL Open Font License, Version 1.1"));assert.ok(notice.includes("TERMINATION"));
+ }
+});

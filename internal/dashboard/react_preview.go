@@ -13,24 +13,31 @@ import (
 
 const reactPreviewPrefix = "/react-preview/"
 const previewNoncePlaceholder = "MISSION_CONTROL_STYLE_NONCE"
-const previewIndexCSP = "default-src 'self'; style-src 'self' 'nonce-%s'; script-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+const previewIndexCSP = "default-src 'self'; style-src 'self' 'nonce-%s'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 var previewBundleName = regexp.MustCompile(`^assets/[A-Za-z0-9_-]{1,96}\.(js|css)$`)
+var previewFontName = regexp.MustCompile(`^assets/(inter|space-grotesk|jetbrains-mono)-[A-Za-z0-9_-]{1,80}\.woff2$`)
 var previewPublicFiles = map[string]string{
-	"preview-manifest.webmanifest":        "application/manifest+json",
-	"preview-sw.js":                       "text/javascript; charset=utf-8",
-	"preview-offline.html":                "text/html; charset=utf-8",
-	"preview-offline.css":                 "text/css; charset=utf-8",
-	"preview-icons/icon-192.png":          "image/png",
-	"preview-icons/icon-512.png":          "image/png",
-	"preview-icons/icon-192-maskable.png": "image/png",
-	"preview-icons/icon-512-maskable.png": "image/png",
-	"preview-icons/apple-touch-icon.png":  "image/png",
+	"preview-font-licenses/inter.txt":          "text/plain; charset=utf-8",
+	"preview-font-licenses/space-grotesk.txt":  "text/plain; charset=utf-8",
+	"preview-font-licenses/jetbrains-mono.txt": "text/plain; charset=utf-8",
+	"preview-manifest.webmanifest":             "application/manifest+json",
+	"preview-sw.js":                            "text/javascript; charset=utf-8",
+	"preview-offline.html":                     "text/html; charset=utf-8",
+	"preview-offline.css":                      "text/css; charset=utf-8",
+	"preview-icons/icon-192.png":               "image/png",
+	"preview-icons/icon-512.png":               "image/png",
+	"preview-icons/icon-192-maskable.png":      "image/png",
+	"preview-icons/icon-512-maskable.png":      "image/png",
+	"preview-icons/apple-touch-icon.png":       "image/png",
 }
 
 func previewType(name string) string {
 	if v, ok := previewPublicFiles[name]; ok {
 		return v
+	}
+	if previewFontName.MatchString(name) {
+		return "font/woff2"
 	}
 	if !previewBundleName.MatchString(name) {
 		return ""

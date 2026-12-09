@@ -1,35 +1,36 @@
 import {createTheme} from "@mui/material/styles";
+import {type Appearance,DEFAULT_APPEARANCE} from "./relay.ts";
 export type Mode="dark"|"light";
-
-export function missionTheme(mode:Mode){
- const dark=mode==="dark";
+export function missionTheme(mode:Mode,p:Appearance=DEFAULT_APPEARANCE){
+ const dark=mode==="dark",accent=dark?p.accent:"#00677e",surface=dark?p.surface:"#ffffff",canvas=dark?"#0d100f":"#edf3f7";
+ const rule=dark?"#"+[1,3,5].map(i=>Math.round(parseInt(surface.slice(i,i+2),16)*.82+255*.18).toString(16).padStart(2,"0")).join(""):"#d3dee7";
  return createTheme({
   palette:{
-   mode,
-   primary:{main:dark?"#6ed5e9":"#00677e",contrastText:dark?"#07151f":"#ffffff"},
-   secondary:{main:dark?"#baa7ff":"#604db1"},
-   success:{main:dark?"#6bd5a8":"#157651"},
-   error:{main:dark?"#ff8b99":"#bc2942"},
-   warning:{main:dark?"#f6c56c":"#9a6100"},
-   info:{main:dark?"#8fc7ff":"#126cb0"},
-   background:{default:dark?"#0a1220":"#edf3f7",paper:dark?"#142133":"#ffffff"},
-   text:{primary:dark?"#edf5ff":"#122333",secondary:dark?"#adc2d1":"#405b6c"},
-   divider:dark?"#304659":"#d3dee7"
+   mode,primary:{main:accent,contrastText:dark?surface:"#ffffff"},
+   secondary:{main:dark?"#d4c9ee":"#604db1"},
+   success:{main:dark?"#a6e8c2":"#157651"},
+   error:{main:dark?"#ff9b9b":"#bc2942"},
+   warning:{main:dark?"#ffdc95":"#9a6100"},
+   info:{main:dark?"#85d9f7":"#126cb0"},
+   background:{default:canvas,paper:surface},
+   text:{primary:dark?"#f3f4ed":"#122333",secondary:dark?"#bcc3bb":"#405b6c"},
+   divider:rule
   },
-  shape:{borderRadius:10},
+  shape:{borderRadius:6},
   typography:{
-   fontFamily:'"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
-   h1:{fontWeight:760,letterSpacing:"-.045em",fontSize:"clamp(2rem,5vw,3.6rem)",lineHeight:1.1},
-   h2:{fontSize:"1.2rem",fontWeight:700,letterSpacing:"-.02em"},
-   h3:{fontSize:"1rem",fontWeight:700},
+   fontFamily:'Inter, ui-sans-serif, system-ui, sans-serif',fontSize:15,body1:{fontSize:15,lineHeight:1.5},
+   h1:{fontFamily:'"Space Grotesk", sans-serif',fontWeight:700,letterSpacing:"-.045em",fontSize:"clamp(38px,4vw,64px)",lineHeight:1.06},
+   h2:{fontFamily:'"Space Grotesk", sans-serif',fontSize:"26px",fontWeight:700,letterSpacing:"-.045em",lineHeight:1.06},
+   h3:{fontFamily:'"Space Grotesk", sans-serif',fontSize:"19px",fontWeight:700,letterSpacing:"-.035em",lineHeight:1.15},
    button:{fontWeight:650,textTransform:"none"},
-   caption:{fontWeight:550}
+   caption:{fontWeight:500,fontSize:"12px"}
   },
   components:{
-   MuiButton:{styleOverrides:{root:{borderRadius:8,minHeight:38}}},
+   MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{borderRadius:6,minHeight:40,"&:focus-visible":{outline:"3px solid "+accent,outlineOffset:"2px"}}}},
    MuiPaper:{styleOverrides:{root:{backgroundImage:"none"}}},
-   MuiChip:{styleOverrides:{root:{fontWeight:650}}},
-   MuiTableCell:{styleOverrides:{root:{fontVariantNumeric:"tabular-nums"},head:{fontWeight:700,fontSize:".72rem",letterSpacing:".04em"}}}
+   MuiDialog:{styleOverrides:{paper:{backgroundImage:"none"}}},
+   MuiChip:{styleOverrides:{root:{fontWeight:600,borderRadius:20}}},
+   MuiTableCell:{styleOverrides:{root:{fontVariantNumeric:"tabular-nums",padding:p.compact?"8px":"16px","@media(max-width:620px)":{padding:p.compact?"6px":"10px"}},head:{fontWeight:600,fontSize:"12px"}}}
   }
  });
 }
