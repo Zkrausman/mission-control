@@ -84,7 +84,7 @@ pagination, responsive keyboard-accessible controls and reduced motion.
 
 ## M17 · Installable private PWA
 
-Implemented: standalone manifest, full-bleed regular and maskable PNG icons,
+Implemented: standalone manifest, normal PNG icons from owner-approved artwork,
 iOS home-screen metadata, browser install guidance, generic offline fallback
 only, no observation cache, and connected-document invalidation and reload.
 

@@ -56,7 +56,7 @@ The preview also includes (see the [product bug-bash matrix](BUG-BASH.md)):
   Up to ten named evidence and attention-filter views stay in the visible session; all private
   selections are discarded on disconnect or hide.
 - Installable preview shell with a separate `/react-preview/` manifest,
-  scoped worker, safe-area layout, any/maskable icons and generic offline
+  scoped worker, safe-area layout, normal 192/512 icons and generic offline
   unavailable page. The worker never persists private observations.
 
 The migration preview announces its limited scope. The supplied-data

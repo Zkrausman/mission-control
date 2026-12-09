@@ -30,6 +30,8 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 		switch r.URL.Path {
 		case "/", "/index.html":
 			w.Header().Set("Cache-Control", "no-store")
+		case "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/favicon.ico":
+			w.Header().Set("Cache-Control", "no-cache")
 		case "/manifest.webmanifest":
 			w.Header().Set("Content-Type", "application/manifest+json")
 			w.Header().Set("Cache-Control", "no-cache")

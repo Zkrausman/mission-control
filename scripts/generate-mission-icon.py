@@ -1,62 +1,49 @@
 #!/usr/bin/env python3
-"""Generate the original Mission Control mission-signal identity.
+"""Convert an explicitly supplied square, owner-approved logo into app icons.
 
-The SVG geometry is the master. Raster variants use the same polygons with
-Pillow supersampling; generation is an optional local design task, not a
-runtime or Go dependency. No external assets or private data.
+No cropping, padding, recoloring, redrawing, masking or network access.
+Pillow is an optional local asset-generation dependency, not a runtime one.
+The original artwork remains with its owner, outside the repository.
 """
+import argparse
+from io import BytesIO
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = (32, 31, 33, 255)     # Relay Carbon surface
-BORDER = (72, 71, 73, 255)
-SIGNAL = (255, 208, 91, 255) # Relay Carbon accent
-RETURN = (242, 243, 237, 255)
-# Two angular mission gates connected by an inward vector, plus a single
-# return/beacon diamond. The heavy silhouette survives tiny favicons.
-GATE = [(116,346),(116,215),(207,124),(256,173),(305,124),(396,215),
-        (396,346),(342,346),(342,237),(305,200),(256,249),
-        (207,200),(170,237),(170,346)]
-BEACON = [(256,280),(289,313),(256,346),(223,313)]
-def points(shape, scale):
-    return [(256+(x-256)*scale, 256+(y-256)*scale) for x,y in shape]
-def data(shape, scale):
-    return " ".join(f"{x:g},{y:g}" for x,y in points(shape,scale))
-def master():
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">Mission Control mission-signal mark</title>
-  <rect x="5" y="5" width="502" height="502" rx="104" fill="#201f21" stroke="#484749" stroke-width="8"/>
-  <polygon points="{data(GATE,1.14)}" fill="#ffd05b"/>
-  <polygon points="{data(BEACON,1.14)}" fill="#f2f3ed"/>
-</svg>
-'''
-def render(size, maskable=False):
-    scale=4
-    factor=size*scale/512
-    im=Image.new("RGBA",(size*scale,size*scale),(0,0,0,0))
-    d=ImageDraw.Draw(im)
-    if maskable:
-        d.rectangle((0,0,size*scale-1,size*scale-1),fill=BASE)
-    else:
-        d.rounded_rectangle((factor*5,factor*5,factor*507,factor*507),
-                            radius=factor*104,fill=BASE,outline=BORDER,width=max(1,round(factor*8)))
-    glyph_scale=1 if maskable else 1.14
-    for shape,color in ((GATE,SIGNAL),(BEACON,RETURN)):
-        d.polygon([(x*factor,y*factor) for x,y in points(shape,glyph_scale)],fill=color)
-    return im.resize((size,size),Image.Resampling.LANCZOS)
-def generate(directory, favicon):
-    directory.mkdir(parents=True,exist_ok=True)
-    (directory/"mission-control.svg").write_text(master(),encoding="utf-8")
-    for size in (192,512):
-        render(size).save(directory/f"icon-{size}.png",optimize=True)
-        render(size,True).convert("RGB").save(directory/f"icon-{size}-maskable.png",optimize=True)
-    render(180,True).convert("RGB").save(directory/"apple-touch-icon.png",optimize=True)
-    render(48).save(favicon,format="ICO",sizes=[(16,16),(32,32),(48,48)])
+
+
+def generate(source: Path):
+    with Image.open(source) as original:
+        if original.mode != "RGB" or original.width != original.height or original.width < 512:
+            raise ValueError("Expected square RGB source at least 512px wide")
+        original.load()
+        images = {size: original.resize((size, size), Image.Resampling.LANCZOS)
+                  for size in (16, 32, 48, 180, 192, 512)}
+    outputs = {}
+    for size, name in ((192, "icon-192.png"), (512, "icon-512.png"), (180, "apple-touch-icon.png")):
+        buf = BytesIO()
+        images[size].save(buf, format="PNG", optimize=True)
+        outputs[name] = buf.getvalue()
+    ico = BytesIO()
+    images[48].save(ico, format="ICO", sizes=[(16, 16), (32, 32), (48, 48)],
+                    append_images=[images[16], images[32]])
+    outputs["favicon.ico"] = ico.getvalue()
+    # Verify each representation is exactly the direct proportional resize.
+    for name, size in (("icon-192.png", 192), ("icon-512.png", 512), ("apple-touch-icon.png", 180)):
+        with Image.open(BytesIO(outputs[name])) as im:
+            assert im.convert("RGB").tobytes() == images[size].tobytes()
+    with Image.open(BytesIO(outputs["favicon.ico"])) as icon:
+        for size in (16, 32, 48):
+            assert icon.ico.getimage((size, size)).convert("RGB").tobytes() == images[size].tobytes()
+    root = ROOT / "internal/dashboard/static"
+    preview = ROOT / "frontend/public/preview-icons"
+    for name, data in outputs.items():
+        (preview / name).write_bytes(data)
+        (root / ("favicon.ico" if name == "favicon.ico" else f"icons/{name}")).write_bytes(data)
+
+
 if __name__ == "__main__":
-    # Maskable foreground stays entirely within the central 80% safe circle.
-    assert all((x-256)**2+(y-256)**2 < (512*.4)**2 for x,y in GATE+BEACON)
-    root=ROOT/"internal/dashboard/static"
-    preview=ROOT/"frontend/public/preview-icons"
-    generate(root/"icons",root/"favicon.ico")
-    generate(preview,preview/"favicon.ico")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    generate(parser.parse_args().source)

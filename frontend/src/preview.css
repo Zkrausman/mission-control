@@ -62,7 +62,7 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}body{min-height
 .relay-root{font-family:Inter,system-ui,sans-serif}
 .relay-header-inner{max-width:1600px;margin:auto;padding:14px clamp(18px,3vw,50px);display:flex;justify-content:space-between;align-items:center;gap:16px}
 .relay-wordmark{display:flex;align-items:center;gap:12px;min-width:0}
-.relay-mark{height:34px;width:34px;flex:none;display:block;object-fit:contain;border-radius:8px}
+.relay-mark{height:34px;width:34px;flex:none;display:block;object-fit:contain}
 .relay-brand-name{display:block;font:700 29px/1.06 "Space Grotesk",sans-serif!important;letter-spacing:-.065em}
 .relay-brand-tag{display:block;margin-top:4px}
 .relay-meta,.relay-brand-tag,.relay-appearance-button,.ops-values dt,.ops-values dd,.mission-project small,.relay-project-list small,.analytics-bar span{font-family:"JetBrains Mono",ui-monospace,monospace!important;font-size:12px}

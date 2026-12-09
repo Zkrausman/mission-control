@@ -18,7 +18,6 @@ const previewIndexCSP = "default-src 'self'; style-src 'self' 'nonce-%s'; script
 var previewBundleName = regexp.MustCompile(`^assets/[A-Za-z0-9_-]{1,96}\.(js|css)$`)
 var previewFontName = regexp.MustCompile(`^assets/(inter|space-grotesk|jetbrains-mono)-[A-Za-z0-9_-]{1,80}\.woff2$`)
 var previewPublicFiles = map[string]string{
-	"preview-icons/mission-control.svg":        "image/svg+xml",
 	"preview-icons/favicon.ico":                "image/vnd.microsoft.icon",
 	"preview-font-licenses/inter.txt":          "text/plain; charset=utf-8",
 	"preview-font-licenses/space-grotesk.txt":  "text/plain; charset=utf-8",
@@ -29,8 +28,6 @@ var previewPublicFiles = map[string]string{
 	"preview-offline.css":                      "text/css; charset=utf-8",
 	"preview-icons/icon-192.png":               "image/png",
 	"preview-icons/icon-512.png":               "image/png",
-	"preview-icons/icon-192-maskable.png":      "image/png",
-	"preview-icons/icon-512-maskable.png":      "image/png",
 	"preview-icons/apple-touch-icon.png":       "image/png",
 }
 

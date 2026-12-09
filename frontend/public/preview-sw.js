@@ -2,7 +2,7 @@
 // This worker is strictly for the separate /react-preview/ acceptance scope.
 // It is not the installed dashboard's root service worker.
 const PREFIX="/react-preview/";
-const CACHE="mission-control-react-preview-offline-v3";
+const CACHE="mission-control-react-preview-offline-v4";
 const OFFLINE=PREFIX+"preview-offline.html";
 const ASSETS=[OFFLINE,PREFIX+"preview-offline.css",PREFIX+"preview-icons/icon-192.png"];
 const NAV=new Set([PREFIX,PREFIX+"index.html",OFFLINE]);

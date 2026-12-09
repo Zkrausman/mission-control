@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {createHash} from "node:crypto";
 import {FONT_HASHES} from "./font-assets.mjs";
 const frontend=fileURLToPath(new URL("../",import.meta.url)),dist=join(frontend,"dist"),target=join(frontend,"../internal/dashboard/static/react-preview");
-const fixed=new Set(["index.html","preview-manifest.webmanifest","preview-sw.js","preview-offline.html","preview-offline.css","preview-icons/icon-192.png","preview-icons/icon-512.png","preview-icons/icon-192-maskable.png","preview-icons/icon-512-maskable.png","preview-icons/apple-touch-icon.png","preview-icons/mission-control.svg","preview-icons/favicon.ico","preview-font-licenses/inter.txt","preview-font-licenses/space-grotesk.txt","preview-font-licenses/jetbrains-mono.txt"]);
+const fixed=new Set(["index.html","preview-manifest.webmanifest","preview-sw.js","preview-offline.html","preview-offline.css","preview-icons/icon-192.png","preview-icons/icon-512.png","preview-icons/apple-touch-icon.png","preview-icons/favicon.ico","preview-font-licenses/inter.txt","preview-font-licenses/space-grotesk.txt","preview-font-licenses/jetbrains-mono.txt"]);
 const files=new Map(),fonts=new Set();
 async function collect(dir,relative=""){
  for(const item of await readdir(dir,{withFileTypes:true})){
