@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,useCallback,type Dispatch,type SetStateAction} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,useCallback,type Dispatch,type SetStateAction} from "react";
 import {
  Alert, Box, Button, Chip, CircularProgress, Container, CssBaseline, Link,
  Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -231,6 +231,7 @@ export default function App(){
  }),[]);
  const save=useCallback((value:Appearance)=>setWorkspace(w=>({...w,appearance:normalizeAppearance(value)})),[]);
  useEffect(()=>{setPersistent(persistAppearance(prefs))},[prefs]);
+ useLayoutEffect(()=>{document.documentElement.dataset.relayMode=mode},[mode]);
  useEffect(()=>{const meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');if(meta)meta.content=theme.palette.background.paper},[theme.palette.background.paper]);
  useEffect(()=>{writeLayout({dense:false,hidden:workspace.hidden})},[workspace.hidden]);
  const appearance:AppearanceProps={prefs,save,mode,persistent};

@@ -38,3 +38,9 @@ test("exact approved light palettes are persistent and mode follows the selected
  assert.equal(appearanceMode(DEFAULT_APPEARANCE),"dark");
  assert.equal(appearanceMode(normalizeAppearance({preset:"Custom",surface:"#fafafa",accent:"#222222",compact:true})),"light");
 });
+
+test("root stylesheet explicitly qualifies both selected native color schemes",()=>{
+ const css=readFileSync(new URL("../src/preview.css",import.meta.url),"utf8");
+ assert.match(css,/:root\[data-relay-mode="light"\]\{color-scheme:light/);
+ assert.match(css,/:root\[data-relay-mode="dark"\]\{color-scheme:dark/);
+});
