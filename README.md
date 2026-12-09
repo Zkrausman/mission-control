@@ -236,3 +236,28 @@ acknowledgement storage uses opaque SHA-256 fingerprints, not observation
 IDs, timestamps or source references. Existing acknowledgement preferences
 are migrated on the next successful load. This is not a native app, store
 publication, offline data product, or new authorization surface.
+
+## Workstation resource visibility
+
+When local metrics are explicitly enabled, the system-pressure section shows
+Linux kernel-reported **MemAvailable** (bytes and fraction of MemTotal),
+configured swap occupancy (SwapTotal minus SwapFree), and statfs capacity
+for the filesystem containing `/tmp` when it is tmpfs. These are aggregate
+observations, not process usage or an estimate of directory contents. Tmpfs
+can use swap; its occupancy is not an independent physical-RAM budget. A
+non-RAM-backed filesystem is non-applicable; ramfs has no bounded capacity
+measurement. Unavailable or inconsistent readings are unknown; zero
+available RAM or zero occupied configured swap is a real measured zero.
+Memory PSI separately displays the measured 10-second some/full stall
+percentages.
+
+A conservative **measured headroom** advisory is distinct from authorization
+or job scheduling. Available RAM at most 4 GiB or 15% and at most 1 GiB or
+5% trigger caution and critical respectively. Swap occupancy at least 80%
+triggers caution (not evidence of active swap paging). Tmpfs occupancy at
+least 80% or 95% triggers caution or critical. Memory PSI some (full) avg10
+at least 5% (1%) or 20% (5%) triggers caution or critical. Missing applicable
+readings yield unknown unless another measured warning applies; known
+unconfigured swap and non-RAM-backed temporary storage are non-applicable.
+Stale samples suppress current headroom advice. These thresholds are
+advisory only and do not authorize, schedule or run jobs.

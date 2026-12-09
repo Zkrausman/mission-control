@@ -12,13 +12,14 @@ type Reading struct {
 }
 
 type Sample struct {
-	Enabled    bool     `json:"enabled"`
-	ObservedAt string   `json:"observed_at,omitempty"`
-	CPU        Reading  `json:"cpu"`
-	RAM        Reading  `json:"ram"`
-	GPU        Reading  `json:"gpu"`
-	Disk       Reading  `json:"disk"`
-	Pressure   Pressure `json:"pressure"`
+	Enabled    bool             `json:"enabled"`
+	ObservedAt string           `json:"observed_at,omitempty"`
+	CPU        Reading          `json:"cpu"`
+	RAM        Reading          `json:"ram"`
+	GPU        Reading          `json:"gpu"`
+	Disk       Reading          `json:"disk"`
+	Pressure   Pressure         `json:"pressure"`
+	Resources  ResourceCapacity `json:"resources"`
 }
 
 type Counters struct{ Total, Idle uint64 }
@@ -28,6 +29,7 @@ type rawSample struct {
 	cpuSource      string
 	ram, gpu, disk Reading
 	pressure       rawPressure
+	resources      ResourceCapacity
 }
 
 type Sampler struct {
@@ -44,7 +46,7 @@ type Sampler struct {
 func New() *Sampler { return &Sampler{read: readPlatform, clock: time.Now} }
 func Disabled() Sample {
 	u := Reading{Source: "Local OS", Reason: "Disabled by operator"}
-	return Sample{CPU: u, RAM: u, GPU: u, Disk: u, Pressure: disabledPressure()}
+	return Sample{CPU: u, RAM: u, GPU: u, Disk: u, Pressure: disabledPressure(), Resources: allUnknownCapacity("Disabled by operator")}
 }
 func value(v float64, source string) Reading {
 	if v < 0 || v > 100 {
@@ -85,6 +87,7 @@ func (s *Sampler) Read() Sample {
 	s.previous = r.cpu
 	s.previousOK = r.cpuOK
 	s.last = now
-	s.cached = Sample{Enabled: true, ObservedAt: now.UTC().Format(time.RFC3339), CPU: cpu, RAM: r.ram, GPU: r.gpu, Disk: r.disk, Pressure: pressure}
+	r.resources.Headroom = memoryHeadroom(r.resources, pressure.Memory)
+	s.cached = Sample{Enabled: true, ObservedAt: now.UTC().Format(time.RFC3339), CPU: cpu, RAM: r.ram, GPU: r.gpu, Disk: r.disk, Pressure: pressure, Resources: r.resources}
 	return s.cached
 }
