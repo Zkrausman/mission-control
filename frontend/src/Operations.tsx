@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Alert,Box,Button,Chip,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,Typography} from "@mui/material";
 import {useObservation} from "./useObservation.ts";
-import {parseCoordination,parseKnowledge,parseMetrics,coordinationFreshness,leaseStatus,knowledgeFreshness,aggregateSearches,metricFreshness,measuredMemoryWarning,MODES,REVIEWS,type Job,type Capacity,type Metrics} from "./extras.ts";
+import {parseCoordination,parseKnowledge,parseMetrics,coordinationFreshness,leaseStatus,knowledgeFreshness,providerFreshness,aggregateSearches,metricFreshness,measuredMemoryWarning,MODES,REVIEWS,type Job,type Capacity,type Metrics} from "./extras.ts";
 
 const title=(s:string)=>s.replaceAll("_"," ").replace(/^./,x=>x.toUpperCase());
 const time=(v:string|undefined)=>v?new Date(v).toLocaleString():"Unknown";
@@ -77,7 +77,7 @@ export function Operations({now}:{now:number}){
    <Box><Typography variant="h3">FIFO pending requests · {view?.state==="ready"?view.queue.length:"Unknown"}</Typography>{view?.state==="ready"?<ul className="ops-jobs">{view.queue.length?view.queue.slice(0,10).map((j,i)=><JobRow key={j.id} job={j} position={i+1}/>):<li>No queued requests in last read.</li>}</ul>:<Typography color="text.secondary">Queue unavailable.</Typography>}{view&&view.queue.length>10&&<Typography variant="caption">First 10 shown; local status lists all.</Typography>}</Box>
    <Box><Typography variant="h3">Persistent job history · {view?.state==="ready"?history.length:"Unknown"}</Typography><Box className="ops-heading"><Button size="small" disabled={safePage===0} onClick={()=>setPage(safePage-1)}>Newer</Button><Typography variant="caption">Page {safePage+1} / {pages}</Typography><Button size="small" disabled={safePage===pages-1} onClick={()=>setPage(safePage+1)}>Older</Button></Box>{view?.state==="ready"?<ul className="ops-jobs">{history.length?history.slice(safePage*10,(safePage+1)*10).map(j=><JobRow key={j.id} job={j}/>):<li>No terminal observations supplied.</li>}</ul>:<Typography color="text.secondary">History unavailable.</Typography>}</Box>
   </Box>
-  <Box sx={{mt:3,borderTop:1,borderColor:"divider",pt:2}}><Typography variant="h2" component="h3">Local system-pressure detail</Typography>{sample?<PressureDetail metrics={sample} now={now}/>:<Alert severity="info">{metrics.state.kind==="loading"?"Reading local metric availability…":"Local metrics unavailable."}</Alert>}</Box>
+  <Box sx={{mt:3,borderTop:1,borderColor:"divider",pt:2}}><Typography variant="h2" component="h3">Local system-pressure detail</Typography>{sample?.enabled?<PressureDetail metrics={sample} now={now}/>:<Alert severity="info">{metrics.state.kind==="loading"?"Reading local metric availability…":sample?.enabled===false?"Local metrics disabled by operator.":"Local metrics unavailable."}</Alert>}</Box>
  </Paper>;
 }
 export function Knowledge(){
@@ -93,7 +93,7 @@ export function Knowledge(){
    <Box><Typography variant="h3">Explicit cross-provider deduplication</Typography>{v.cross?<Values rows={REVIEWS.map(k=>[labels[k],metric(v.cross![k])])}/>:<Typography color="text.secondary">Unknown — not inferred from per-provider unique groups.</Typography>}</Box></Box>
    <Box className="ops-heading"><Typography variant="h3">{providers.length} provider slots · page {safePage+1}/{pages}</Typography><Stack direction="row"><Button size="small" disabled={safePage===0} onClick={()=>setPage(safePage-1)}>Previous</Button><Button size="small" disabled={safePage===pages-1} onClick={()=>setPage(safePage+1)}>Next</Button></Stack></Box>
    <TableContainer role="region" aria-label="Scrollable provider aggregates" tabIndex={0}><Table size="small" sx={{minWidth:500}}><TableHead><TableRow><TableCell>Observation</TableCell>{visible.map(p=><TableCell key={p.slot} align="right">Provider {p.slot}</TableCell>)}</TableRow></TableHead><TableBody>
-    <TableRow><TableCell>Observed / freshness</TableCell>{visible.map(p=><TableCell key={p.slot} align="right">{age==="stale"?"Stale":age==="fresh"&&p.observedAt?"Fresh":"Unknown"} · {time(p.observedAt)}</TableCell>)}</TableRow>
+    <TableRow><TableCell>Observed / freshness</TableCell>{visible.map(p=><TableCell key={p.slot} align="right">{title(providerFreshness(v,p,elapsed))} · {time(p.observedAt)}</TableCell>)}</TableRow>
     {MODES.map(k=><TableRow key={k}><TableCell>{title(k)} searches</TableCell>{visible.map(p=><TableCell align="right" key={p.slot}>{metric(p.searches[k])}</TableCell>)}</TableRow>)}
     {REVIEWS.map(k=><TableRow key={k}><TableCell>{labels[k]}</TableCell>{visible.map(p=><TableCell align="right" key={p.slot}>{metric(p.reviewed[k])}</TableCell>)}</TableRow>)}
     <TableRow><TableCell>Latency p95</TableCell>{visible.map(p=><TableCell key={p.slot} align="right">{metric(p.p95," ms")}</TableCell>)}</TableRow><TableRow><TableCell>Latency samples</TableCell>{visible.map(p=><TableCell key={p.slot} align="right">{metric(p.samples)}</TableCell>)}</TableRow>

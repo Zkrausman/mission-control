@@ -68,6 +68,11 @@ export function knowledgeFreshness(v:KnowledgeView,elapsed:number):"fresh"|"stal
  if(v.state!=="ready"||v.freshness==="unknown"||!Number.isFinite(read)||!Number.isFinite(end)||!Number.isFinite(generated)||generated>read||end>read||!Number.isFinite(elapsed)||elapsed<0)return "unknown";
  return v.freshness==="stale"||read+elapsed-end>86400000?"stale":"fresh";
 }
+export function providerFreshness(v:KnowledgeView,p:Provider,elapsed:number):"fresh"|"stale"|"unknown"{
+ const read=Date.parse(v.readAt||""),at=Date.parse(p.observedAt||""),end=Date.parse(v.end||""),generated=Date.parse(v.generatedAt||"");
+ if(v.state!=="ready"||!Number.isFinite(read)||!Number.isFinite(at)||!Number.isFinite(end)||!Number.isFinite(generated)||at<end||at>generated||at>read||!Number.isFinite(elapsed)||elapsed<0)return "unknown";
+ return read+elapsed-at>86400000?"stale":"fresh";
+}
 export function aggregateSearches(providers:Provider[]){
  return MODES.map(mode=>{const values=providers.map(p=>p.searches[mode]),known=values.filter((v):v is number=>v!==null);return {mode,known:known.length,total:values.length,count:values.length&&known.length===values.length?known.reduce((sum,n)=>sum+n,0):null}});
 }

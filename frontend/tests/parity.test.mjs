@@ -57,3 +57,11 @@ test("layout preferences persist only allowlisted display fields",async()=>{
  assert.deepEqual(normalizeLayout({dense:true,hidden:["map","analytics","map","private project"],query:"private search",name:"private name"}),{dense:true,hidden:["map","analytics"]});
  assert.deepEqual(normalizeLayout(null),{dense:false,hidden:[]});
 });
+test("provider observation age is independent of aggregate window and unknown remains unknown",async()=>{
+ const {providerFreshness}=await import("../src/extras.ts");
+ const v=parseKnowledge(extras["/api/knowledge-usage"]);
+ assert.equal(providerFreshness(v,v.providers[0],0),"fresh");
+ assert.equal(providerFreshness(v,v.providers[0],25*3600000),"stale");
+ assert.equal(providerFreshness(v,v.providers[1],25*3600000),"unknown");
+ assert.equal(providerFreshness(v,{...v.providers[0],observedAt:"2026-12-06T00:00:00Z"},0),"unknown");
+});
