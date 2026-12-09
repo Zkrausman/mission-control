@@ -1,0 +1,31 @@
+{
+  "schema": "delivery-evidence/v1",
+  "synthetic": true,
+  "generated_at": "2026-12-08T09:00:00Z",
+  "window": {"start": "2026-12-07T00:00:00Z", "end": "2026-12-08T08:00:00Z"},
+  "work": {
+    "observed_items": 12,
+    "completed_items": 7,
+    "stalled_items": 2,
+    "elapsed": {"samples": 5, "total_ms": 5400000}
+  },
+  "milestones": {"observed": 4, "completed": 1},
+  "verification": {
+    "observed_checks": 10,
+    "completed_checks": 9,
+    "repeat_eligible_checks": 6,
+    "unchanged_head_repeat_checks": 2,
+    "duration": {"samples": 8, "total_ms": 780000}
+  },
+  "responses": {
+    "observed_responses": 8,
+    "assessed_responses": 6,
+    "receipt_only_responses": 0
+  },
+  "token_usage": {
+    "observed_invocations": 5,
+    "input": {"samples": 3, "total_tokens": 7200},
+    "output": {"samples": 3, "total_tokens": 1800},
+    "total": {"samples": 0, "total_tokens": null}
+  }
+}
