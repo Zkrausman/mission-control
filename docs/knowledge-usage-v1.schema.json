@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Local knowledge usage aggregates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "generated_at", "window", "providers"],
+  "properties": {
+    "schema": {"const": "knowledge-usage/v1"},
+    "synthetic": {"type": ["boolean", "null"]},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "window": {
+      "type": "object", "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": {"type": "string", "format": "date-time"},
+        "end": {"type": "string", "format": "date-time"}
+      }
+    },
+    "providers": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": {"$ref": "#/$defs/provider"}
+    },
+    "reviewed_across_providers": {"$ref": "#/$defs/reviewed"}
+  },
+  "$defs": {
+    "count": {"type": ["integer", "null"], "minimum": 0, "maximum": 1000000000},
+    "searches": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "properties": {
+        "lexical": {"$ref": "#/$defs/count"},
+        "semantic": {"$ref": "#/$defs/count"},
+        "hybrid": {"$ref": "#/$defs/count"},
+        "other": {"$ref": "#/$defs/count"}
+      }
+    },
+    "reviewed": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "properties": {
+        "unique_decision_groups": {"$ref": "#/$defs/count"},
+        "supported": {"$ref": "#/$defs/count"},
+        "partial": {"$ref": "#/$defs/count"},
+        "unsupported": {"$ref": "#/$defs/count"},
+        "reviewed_misses": {"$ref": "#/$defs/count"},
+        "reused_decision_groups": {"$ref": "#/$defs/count"}
+      }
+    },
+    "provider": {
+      "type": "object", "additionalProperties": false,
+      "required": ["slot"],
+      "properties": {
+        "slot": {"type": "integer", "minimum": 1, "maximum": 16},
+        "observed_at": {"type": ["string", "null"], "format": "date-time"},
+        "searches": {"$ref": "#/$defs/searches"},
+        "reviewed": {"$ref": "#/$defs/reviewed"},
+        "latency_p95_ms": {"type": ["number", "null"], "minimum": 0, "maximum": 600000},
+        "latency_samples": {"$ref": "#/$defs/count"}
+      }
+    }
+  }
+}
