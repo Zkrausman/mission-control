@@ -4,9 +4,10 @@ import {CacheProvider} from "@emotion/react";
 import createCache from "@emotion/cache";
 import App from "./App.tsx";
 
-// Future same-origin integration must supply a per-response nonce and keep
-// the existing strict CSP. The standalone preview does not change Go headers.
-const nonce=document.querySelector<HTMLMetaElement>('meta[name="mc-style-nonce"]')?.content||undefined;
+// The staged Go preview route replaces the placeholder with a per-response
+// nonce. Standalone Vite development has no nonce-based CSP.
+const value=document.querySelector<HTMLMetaElement>('meta[name="mc-style-nonce"]')?.content;
+const nonce=value&&value!=="MISSION_CONTROL_STYLE_NONCE"?value:undefined;
 const cache=createCache({key:"mission",nonce});
 const root=document.getElementById("root");
 if(!root)throw Error("Preview root unavailable");

@@ -24,6 +24,8 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	files := http.FileServer(http.FS(static))
+	preview, _ := fs.Sub(static, "react-preview")
+	mux.Handle("GET /react-preview/", reactPreviewHandler(preview))
 	mux.Handle("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/", "/index.html":

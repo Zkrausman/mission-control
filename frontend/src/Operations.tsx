@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Alert,Box,Button,Chip,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,Typography} from "@mui/material";
+import {DeliveryEvidence} from "./DeliveryEvidence.tsx";
 import {useObservation} from "./useObservation.ts";
-import {parseCoordination,parseKnowledge,parseMetrics,coordinationFreshness,leaseStatus,knowledgeFreshness,providerFreshness,aggregateSearches,metricFreshness,measuredMemoryWarning,MODES,REVIEWS,type Job,type Capacity,type Metrics} from "./extras.ts";
+import {parseCoordination,parseKnowledge,parseMetrics,coordinationFreshness,leaseStatus,jobTiming,knowledgeFreshness,providerFreshness,aggregateSearches,metricFreshness,measuredMemoryWarning,MODES,REVIEWS,type Job,type Capacity,type Metrics} from "./extras.ts";
 
 const title=(s:string)=>s.replaceAll("_"," ").replace(/^./,x=>x.toUpperCase());
 const time=(v:string|undefined)=>v?new Date(v).toLocaleString():"Unknown";
@@ -15,9 +16,11 @@ function Values({rows}:{rows:[string,ReactNode][]}){
  return <dl className="ops-values">{rows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 }
 function JobRow({job,position}:{job:Job;position?:number}){
+ const [open,setOpen]=useState(false),t=jobTiming(job),minutes=(n:number|null)=>n===null?"Unknown":(n/60000).toLocaleString(undefined,{maximumFractionDigits:2})+" min";
  return <li className="ops-job"><Box className="ops-heading"><Typography variant="body2" sx={{fontWeight:700}}>{position?position+". ":""}{job.label}</Typography><Chip size="small" variant="outlined" label={title(job.state)}/></Box>
   <Typography variant="caption" color="text.secondary">{job.id} · {job.requestedMiB===null?"Requested RAM unknown":job.requestedMiB.toLocaleString()+" MiB requested estimate"}</Typography>
-  <details className="ops-details"><summary>{job.events.length} recorded lifecycle observations</summary><ol>{job.events.map((e,i)=><li key={i}>{title(e.state)} · {time(e.at)}{e.leaseUntil?" · lease until "+time(e.leaseUntil):""}</li>)}</ol></details>
+  <Typography variant="caption" component="p" color="text.secondary">Queued {time(t.queued)} · reservation wait {minutes(t.queueWait)} · observed completed run {minutes(t.observedRun)} · terminal {time(t.terminal)}</Typography>
+  <details className="ops-details" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{job.events.length} recorded lifecycle observations</summary>{open&&<ol>{job.events.map((e,i)=><li key={i}>{title(e.state)} · {time(e.at)}{e.leaseUntil?" · lease until "+time(e.leaseUntil):""}</li>)}</ol>}</details>
  </li>;
 }
 function Bytes(n:number|null){if(n===null)return "Unknown";if(n===0)return "0 B";return n>=2**30?(n/2**30).toFixed(2)+" GiB":n>=2**20?(n/2**20).toFixed(2)+" MiB":n.toLocaleString()+" B"}
@@ -58,11 +61,11 @@ export function Operations({now}:{now:number}){
  const metrics=useObservation("/api/system-metrics",parseMetrics),coord=useObservation("/api/coordination",parseCoordination);
  const sample=metrics.state.kind==="ready"?metrics.state.value:undefined,view=coord.state.kind==="ready"?coord.state.value:undefined;
  const elapsed=coord.state.kind==="ready"?performance.now()-coord.state.readStart:0;
- const warning=measuredMemoryWarning(sample,now),[page,setPage]=useState(0);const nudged=useRef(false);
+ const warning=measuredMemoryWarning(sample,now),[page,setPage]=useState(0),[queuePage,setQueuePage]=useState(0);const nudged=useRef(false);
  useEffect(()=>{if(!nudged.current&&sample?.enabled&&sample.cpu.percent===null){nudged.current=true;const timer=window.setTimeout(()=>void metrics.read(),2100);return()=>window.clearTimeout(timer)}},[sample,metrics.read]);
- const history=view?.history||[],pages=Math.max(1,Math.ceil(history.length/10)),safePage=Math.min(page,pages-1);
+ const history=view?.history||[],pages=Math.max(1,Math.ceil(history.length/10)),safePage=Math.min(page,pages-1),queue=view?.queue||[],queuePages=Math.max(1,Math.ceil(queue.length/10)),safeQueue=Math.min(queuePage,queuePages-1);
  return <Paper variant="outlined" component="section" id="operations" className="ops-section" sx={{p:{xs:2,sm:3}}}>
-  <Heading id="operations-heading" eyebrow="WORKSTATION / COOPERATIVE COORDINATION" title="Resource control desk"><Stack direction="row" sx={{gap:1,flexWrap:"wrap"}}><Button variant="outlined" onClick={()=>void metrics.read()} disabled={metrics.state.kind==="loading"}>Sample metrics</Button><Button variant="outlined" onClick={()=>{setPage(0);void coord.read()}} disabled={coord.state.kind==="loading"}>Refresh queue</Button></Stack></Heading>
+  <Heading id="operations-heading" eyebrow="WORKSTATION / COOPERATIVE COORDINATION" title="Resource control desk"><Stack direction="row" sx={{gap:1,flexWrap:"wrap"}}><Button variant="outlined" onClick={()=>void metrics.read()} disabled={metrics.state.kind==="loading"}>Sample metrics</Button><Button variant="outlined" onClick={()=>{setPage(0);setQueuePage(0);void coord.read()}} disabled={coord.state.kind==="loading"}>Refresh queue</Button></Stack></Heading>
   <Typography color="text.secondary" variant="body2" sx={{my:1}}>Manual observations only. No process is started, stopped, approved or automatically reassigned.</Typography>
   <Box className="ops-board">
    <Box className="ops-slot" sx={{borderColor:"divider"}}><Typography variant="overline">SINGLE ADVISORY RESERVATION</Typography>
@@ -74,10 +77,11 @@ export function Operations({now}:{now:number}){
    <Box className="ops-slot" sx={{borderColor:"divider"}}><Typography variant="overline">MEASURED MEMORY CONTEXT</Typography><Alert severity={warning.severity} sx={{my:1}}>{warning.label}</Alert><Typography variant="caption" color="text.secondary">10-second PSI · some {sample&&metricFreshness(sample,now)==="fresh"?percent(sample.pressure.memory.some?.avg10):"Unknown"} · full {sample&&metricFreshness(sample,now)==="fresh"?percent(sample.pressure.memory.full?.avg10):"Unknown"}</Typography><ul className="ops-small">{warning.reasons.map(r=><li key={r}>{r}</li>)}</ul></Box>
   </Box>
   <Box className="ops-board" sx={{mt:2}}>
-   <Box><Typography variant="h3">FIFO pending requests · {view?.state==="ready"?view.queue.length:"Unknown"}</Typography>{view?.state==="ready"?<ul className="ops-jobs">{view.queue.length?view.queue.slice(0,10).map((j,i)=><JobRow key={j.id} job={j} position={i+1}/>):<li>No queued requests in last read.</li>}</ul>:<Typography color="text.secondary">Queue unavailable.</Typography>}{view&&view.queue.length>10&&<Typography variant="caption">First 10 shown; local status lists all.</Typography>}</Box>
+   <Box><Typography variant="h3">FIFO pending requests · {view?.state==="ready"?view.queue.length:"Unknown"}</Typography>{view?.state==="ready"?<ul className="ops-jobs">{view.queue.length?queue.slice(safeQueue*10,(safeQueue+1)*10).map((j,i)=><JobRow key={j.id} job={j} position={safeQueue*10+i+1}/>):<li>No queued requests in last read.</li>}</ul>:<Typography color="text.secondary">Queue unavailable.</Typography>}{queuePages>1&&<Box className="ops-heading"><Button size="small" disabled={safeQueue===0} onClick={()=>setQueuePage(safeQueue-1)}>Previous</Button><Typography variant="caption">Page {safeQueue+1}/{queuePages}</Typography><Button size="small" disabled={safeQueue===queuePages-1} onClick={()=>setQueuePage(safeQueue+1)}>Next</Button></Box>}</Box>
    <Box><Typography variant="h3">Persistent job history · {view?.state==="ready"?history.length:"Unknown"}</Typography><Box className="ops-heading"><Button size="small" disabled={safePage===0} onClick={()=>setPage(safePage-1)}>Newer</Button><Typography variant="caption">Page {safePage+1} / {pages}</Typography><Button size="small" disabled={safePage===pages-1} onClick={()=>setPage(safePage+1)}>Older</Button></Box>{view?.state==="ready"?<ul className="ops-jobs">{history.length?history.slice(safePage*10,(safePage+1)*10).map(j=><JobRow key={j.id} job={j}/>):<li>No terminal observations supplied.</li>}</ul>:<Typography color="text.secondary">History unavailable.</Typography>}</Box>
   </Box>
   <Box sx={{mt:3,borderTop:1,borderColor:"divider",pt:2}}><Typography variant="h2" component="h3">Local system-pressure detail</Typography>{sample?.enabled?<PressureDetail metrics={sample} now={now}/>:<Alert severity="info">{metrics.state.kind==="loading"?"Reading local metric availability…":sample?.enabled===false?"Local metrics disabled by operator.":"Local metrics unavailable."}</Alert>}</Box>
+  <DeliveryEvidence/>
  </Paper>;
 }
 export function Knowledge(){

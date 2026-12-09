@@ -1,7 +1,7 @@
 import {parseView,type View} from "./model.ts";
 const MAX_VIEW_BYTES=7*1024*1024;
 
-async function readBounded(response:Response,signal:AbortSignal):Promise<string>{
+async function readBounded(response:Response,signal:AbortSignal,max=MAX_VIEW_BYTES):Promise<string>{
  if(!response.body)throw Error("View unavailable");
  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
  let total=0,text="";
@@ -11,7 +11,7 @@ async function readBounded(response:Response,signal:AbortSignal):Promise<string>
    if(signal.aborted)throw Error("View unavailable");
    if(done)break;
    total+=value.byteLength;
-   if(total>MAX_VIEW_BYTES){await reader.cancel();throw Error("View exceeds bound")}
+   if(total>max){await reader.cancel();throw Error("View exceeds bound")}
    text+=decoder.decode(value,{stream:true});
   }
   return text+decoder.decode();
@@ -35,7 +35,7 @@ export async function readView(refresh:boolean,signal:AbortSignal):Promise<View>
  return parseView(JSON.parse(body));
 }
 
-export type ExtraPath="/api/coordination"|"/api/knowledge-usage"|"/api/system-metrics";
+export type ExtraPath="/api/coordination"|"/api/knowledge-usage"|"/api/system-metrics"|"/api/delivery-evidence";
 export async function readExtra(path:ExtraPath,signal:AbortSignal):Promise<unknown>{
  if(import.meta.env.MODE==="demo"){
   const demo=await import("../fixtures/synthetic-extras.json");
@@ -44,12 +44,12 @@ export async function readExtra(path:ExtraPath,signal:AbortSignal):Promise<unkno
  }
  const response=await fetch(path,{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal});
  if(!response.ok)throw Error("Observation unavailable");
- return JSON.parse(await readBounded(response,signal));
+ return JSON.parse(await readBounded(response,signal,{"/api/coordination":512*1024,"/api/knowledge-usage":128*1024,"/api/system-metrics":64*1024,"/api/delivery-evidence":32*1024}[path]));
 }
 export async function readHealth(signal:AbortSignal):Promise<boolean>{
  if(import.meta.env.MODE==="demo")return true;
  const response=await fetch("/api/health",{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal});
  if(!response.ok)return false;
- const raw=JSON.parse(await readBounded(response,signal));
+ const raw=JSON.parse(await readBounded(response,signal,1024));
  return raw?.status==="available";
 }

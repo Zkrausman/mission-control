@@ -1,5 +1,5 @@
-:root{font-synthesis:none;text-rendering:optimizeLegibility}
-html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}
+:root{font-synthesis:none;text-rendering:optimizeLegibility;color:#edf5ff;background:#0a1220;color-scheme:dark}
+html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}body{min-height:100vh;color:inherit;background:inherit}
 .preview-skip{position:fixed;left:12px;top:8px;z-index:20;padding:12px;transform:translateY(-150%);background:#edf5ff;color:#152333;border-radius:6px}
 .preview-skip:focus{transform:translateY(0)}
 .preview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;min-height:65px}
@@ -47,8 +47,12 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}
 .fleet-timeline li{position:relative;padding:5px 0 18px 10px}
 .fleet-timeline li::before{content:"";position:absolute;left:-22px;top:12px;width:10px;height:10px;border-radius:50%;background:#48b9ce}
 .compact-preview .ops-job,.compact-preview .ops-details{padding:4px 0}
-@media(max-width:900px){.preview-nav{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto}.ops-section{scroll-margin-top:140px}}
+@media(max-width:900px){.preview-nav{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-block:2px}.preview-nav>a{flex:0 0 auto;padding-inline:9px;white-space:nowrap}.ops-section{scroll-margin-top:140px}}
 @media(max-width:700px){.ops-board,.ops-pressure-grid{grid-template-columns:1fr;gap:12px}.ops-inline-metrics,.ops-capacity-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mission-lane{grid-template-columns:1fr;gap:8px}.mission-nodes{flex-direction:column;align-items:stretch}}
 @media(max-width:380px){.ops-inline-metrics,.ops-capacity-grid{grid-template-columns:1fr}.ops-filter>*{width:100%}}
 .mission-scroller{overflow-x:auto;max-width:100%;padding:8px 0;margin-top:12px}
 .mission-graph{display:block;width:100%;min-width:680px;height:auto}
+.delivery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.delivery-signal{border-left:2px solid #359fb0;padding:7px 10px;min-width:0}
+@media(max-width:650px){.delivery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.delivery-grid{grid-template-columns:1fr}}

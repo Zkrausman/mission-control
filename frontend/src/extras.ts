@@ -27,6 +27,13 @@ export function parseCoordination(raw:unknown):CoordinationView{
  if(new Set(ids).size!==ids.length)throw Error("Duplicate coordination job");
  return {state,readAt:date(v.read_at),updatedAt:date(v.updated_at),active,queue,history};
 }
+// Observation-only lifecycle timing. Missing, reversed or inconsistent
+// endpoints stay unknown; elapsed work is not inferred from lease length.
+export function jobTiming(job:Job){
+ const queued=job.events.find(e=>e.state==="queued")?.at,reserved=job.events.find(e=>e.state==="reserved")?.at,running=job.events.find(e=>e.state==="running")?.at,terminal=job.events.find(e=>["completed","failed","cancelled"].includes(e.state))?.at;
+ const delta=(a?:string,b?:string)=>{const x=Date.parse(a||""),y=Date.parse(b||"");return Number.isFinite(x)&&Number.isFinite(y)&&y>=x?y-x:null};
+ return {queued,reserved,running,terminal,queueWait:delta(queued,reserved),observedRun:delta(running,terminal),observedLifecycle:delta(queued,terminal)};
+}
 export function coordinationFreshness(v:CoordinationView,elapsed:number):"fresh"|"stale"|"unknown"{
  const read=Date.parse(v.readAt||""),updated=Date.parse(v.updatedAt||"");
  return v.state!=="ready"||!Number.isFinite(read)||!Number.isFinite(updated)||updated>read||!Number.isFinite(elapsed)||elapsed<0?"unknown":elapsed>30_000?"stale":"fresh";

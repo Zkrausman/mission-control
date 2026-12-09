@@ -1,9 +1,10 @@
-import {useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useState,type ReactNode, type Dispatch, type SetStateAction} from "react";
 import {Alert,Box,Button,Chip,Link,Paper,TextField,Typography} from "@mui/material";
 import {useAcknowledgements} from "./useAcknowledgements.ts";
-import {attention,analytics,missionMap,timeline,type AttentionReason} from "./domain.ts";
-import {sourceLink,observationFreshness,type View,type Provenance,type Observation,type Work,type Decision,type PullRequest} from "./model.ts";
+import {attention,analytics,missionMap,timeline,groupTimeline,type AttentionReason} from "./domain.ts";
+import {sourceLink,observationFreshness,type View,type Provenance,type Observation,type Work,type Decision,type PullRequest,type HistoryEvent,type Filters} from "./model.ts";
 
+import type {AttentionFilters} from "./preferences.ts";
 const title=(v:string)=>v.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const time=(v?:string)=>v?new Date(v).toLocaleString():"Unknown time";
 const reasons:AttentionReason[]=["failed","owner","blocked","review","stale"];
@@ -24,29 +25,48 @@ function Source({p}:{p:Provenance}){
 function ProjectLink({view,id,select}:{view:View;id:string;select:(id:string)=>void}){
  return <Button size="small" onClick={()=>select(id)} sx={{textAlign:"left",justifyContent:"flex-start",overflowWrap:"anywhere",p:.5}}>{view.projects.find(p=>p.id===id)?.name||"Unknown project"}</Button>
 }
-export function AttentionPanel({view,now,select}:{view:View;now:number;select:(id:string)=>void}){
- const rows=useMemo(()=>attention(view,now),[view,now]),[reason,setReason]=useState(""),[project,setProject]=useState(""),[include,setInclude]=useState(false),[page,setPage]=useState(0);
+export function AttentionPanel({view,now,select,filters,setFilters}:{view:View;now:number;select:(id:string)=>void;filters:AttentionFilters;setFilters:Dispatch<SetStateAction<AttentionFilters>>}){
+ const rows=useMemo(()=>attention(view,now),[view,now]),{reason,project,include}=filters,[page,setPage]=useState(0);
+ useEffect(()=>setPage(0),[reason,project,include]);
  const ack=useAcknowledgements(rows.map(r=>r.key),view.refreshState==="ready");
  const filtered=rows.filter(r=>(!reason||r.reason===reason)&&(!project||r.projectID===project)&&(include||!ack.isAcknowledged(r.key))),pages=Math.max(1,Math.ceil(filtered.length/15)),p=Math.min(page,pages-1);
  return <Section id="attention" eyebrow="EXCEPTIONS / OWNER ATTENTION" heading="Attention inbox">
   <Typography color="text.secondary" variant="body2">Read-only observations, not live alerts or approval actions. Acknowledgements {ack.persistent?"persist only as bounded opaque fingerprints in this browser":"are session-only"} and do not change supplied records.</Typography>
-  <div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/><label className="preview-select-label">Reason<select className="preview-select" value={reason} onChange={e=>{setReason(e.target.value);setPage(0)}}><option value="">All reasons</option>{reasons.map(r=><option key={r} value={r}>{reasonLabels[r]}</option>)}</select></label><label><input type="checkbox" checked={include} onChange={e=>{setInclude(e.target.checked);setPage(0)}}/> Include acknowledged</label><Button onClick={ack.clear} disabled={!ack.count}>Clear acknowledgements</Button></div>
+  <div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>setFilters(f=>({...f,project:v}))}/><label className="preview-select-label">Reason<select className="preview-select" value={reason} onChange={e=>setFilters(f=>({...f,reason:e.target.value as AttentionFilters["reason"]}))}><option value="">All reasons</option>{reasons.map(r=><option key={r} value={r}>{reasonLabels[r]}</option>)}</select></label><label><input type="checkbox" checked={include} onChange={e=>setFilters(f=>({...f,include:e.target.checked}))}/> Include acknowledged</label><Button onClick={ack.clear} disabled={!ack.count}>Clear acknowledgements</Button></div>
   <Typography variant="caption" color="text.secondary">{filtered.length} shown by filters · {rows.length} supplied attention items</Typography>
   {filtered.length?<><ul className="ops-jobs">{filtered.slice(p*15,(p+1)*15).map(r=><li key={r.key} className="ops-job"><div className="ops-heading"><Chip size="small" color={r.reason==="failed"?"error":r.reason==="stale"?"default":"warning"} variant="outlined" label={reasonLabels[r.reason]}/><ProjectLink view={view} id={r.projectID} select={select}/></div><Typography sx={{fontWeight:700,overflowWrap:"anywhere"}}>{r.title}</Typography><Typography variant="caption" color="text.secondary">{title(r.status)} · {time(r.at)}</Typography><div><Source p={r.provenance}/></div><Button size="small" disabled={!ack.ready} onClick={()=>ack.toggle(r.key)}>{ack.isAcknowledged(r.key)?"Undo local acknowledgement":"Acknowledge locally"}</Button></li>)}</ul><Page page={p} pages={pages} set={setPage}/></>:<Alert severity="info" sx={{mt:1}}>No matching supplied attention observations. This does not establish readiness.</Alert>}
  </Section>
 }
-function RecordList({label,items,view,now}:{label:string;items:Observation[];view:View;now:number}){
+function WorkHistory({history}:{history:HistoryEvent[]}){
+ const [open,setOpen]=useState(false);
+ return <details className="ops-details" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{history.length} history observations</summary>{open&&<ol>{history.map((h,i)=><li key={i}><b>{title(h.status)}</b> · {time(h.at)} {h.note&&<p>{h.note}</p>}<div><Source p={h.provenance}/></div></li>)}</ol>}</details>
+}
+function RecordRows({items,view,now,select}:{items:Observation[];view:View;now:number;select?:(id:string)=>void}){
  const [page,setPage]=useState(0),pages=Math.max(1,Math.ceil(items.length/8)),p=Math.min(page,pages-1);
- return <details className="ops-details"><summary>{label} · {items.length} supplied</summary>{!items.length?<Typography variant="body2" color="text.secondary">No observations supplied.</Typography>:<><ul className="ops-jobs">{items.slice(p*8,(p+1)*8).map(r=>{
+ return !items.length?<Typography variant="body2" color="text.secondary">No matching observations supplied.</Typography>:<><ul className="ops-jobs">{items.slice(p*8,(p+1)*8).map(r=>{
   const work=r as Partial<Work>,decision=r as Partial<Decision>,pr=r as Partial<PullRequest>;
-  return <li className="ops-job" key={r.id}><div className="ops-heading"><Typography sx={{fontWeight:700,overflowWrap:"anywhere"}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div><Typography variant="caption" color="text.secondary">{title(observationFreshness(r.observedAt,now))} · {time(r.observedAt)}</Typography><div><Source p={r.provenance}/></div>
+  return <li className="ops-job" key={r.id}><div className="ops-heading"><Typography sx={{fontWeight:700,overflowWrap:"anywhere"}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div>{select&&<ProjectLink view={view} id={r.projectID} select={select}/>}<Typography variant="caption" color="text.secondary">{title(observationFreshness(r.observedAt,now))} · {time(r.observedAt)}</Typography><div><Source p={r.provenance}/></div>
   {work.stalledSince&&<Typography variant="body2">Stalled since {time(work.stalledSince)}</Typography>}{work.dueAt&&<Typography variant="body2">Supplied due date {time(work.dueAt)}</Typography>}
   {!!work.dependsOn?.length&&<Typography variant="body2">Declared prerequisites: {work.dependsOn.map(id=>view.milestones.find(m=>m.id===id)?.title||"Unknown milestone").join(", ")}</Typography>}
-  {!!work.history?.length&&<details className="ops-details"><summary>{work.history.length} history observations</summary><ol>{work.history.map((h,i)=><li key={i}><b>{title(h.status)}</b> · {time(h.at)} {h.note&&<p>{h.note}</p>}<div><Source p={h.provenance}/></div></li>)}</ol></details>}
+  {!!work.history?.length&&<WorkHistory history={work.history}/>}
   {decision.rationale&&<Typography variant="body2">Rationale: {decision.rationale}</Typography>}{decision.scope&&<Typography variant="body2">Scope: {decision.scope}</Typography>}{decision.approvalURL&&<Link href={decision.approvalURL} target="_blank" rel="noopener noreferrer">Open supplied official page (read-only link)</Link>}
-  {pr.openedAt&&<Typography variant="caption" component="p">Opened {time(pr.openedAt)} · merged {time(pr.mergedAt)} · review requested {time(pr.reviewRequestedAt)} · reviewed {time(pr.reviewedAt)}</Typography>}
+  {(pr.openedAt||pr.mergedAt||pr.reviewRequestedAt||pr.reviewedAt)&&<Typography variant="caption" component="p">Opened {time(pr.openedAt)} · merged {time(pr.mergedAt)} · review requested {time(pr.reviewRequestedAt)} · reviewed {time(pr.reviewedAt)}</Typography>}
   </li>
- })}</ul><Page page={p} pages={pages} set={setPage}/></>}</details>
+ })}</ul><Page page={p} pages={pages} set={setPage}/></>
+}
+function RecordList({label,items,view,now}:{label:string;items:Observation[];view:View;now:number}){
+ const [open,setOpen]=useState(false);
+ return <details className="ops-details" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{label} · {items.length} supplied</summary>{open&&<RecordRows items={items} view={view} now={now}/>}</details>
+}
+export function FleetRecords({view,now,select,filters,kind}:Props&{filters:Filters;kind:"reviews"|"tasks"|"milestones"}){
+ const [state,setState]=useState(""),items=view[kind],q=filters.query.trim().toLowerCase(),names=new Map(view.projects.map(p=>[p.id,p.name])),states=kind==="reviews"?["approved","changes_requested","pending","unknown"]:["open","in_progress","stalled","awaiting_owner","done","unknown"];
+ const rows=items.filter(r=>(!filters.project||r.projectID===filters.project)&&(!state||r.status===state)&&(!q||[r.title,names.get(r.projectID),r.provenance.source,r.provenance.reference].some(v=>v?.toLowerCase().includes(q))));
+ if(kind==="milestones"){const due=(r:Observation)=>{const t=Date.parse((r as Work).dueAt||"");return Number.isFinite(t)?t:Infinity};rows.sort((a,b)=>due(a)-due(b)||a.title.localeCompare(b.title))}
+ return <Section id={kind} eyebrow="FLEET / SUPPLIED RECORDS" heading={title(kind)}>
+  <Typography variant="body2" color="text.secondary">{rows.length} matching of {items.length} supplied · uses workspace project and text filters. State is observation-specific, not exact-head CI status.</Typography>
+  <div className="ops-filter"><label className="preview-select-label">Observed state<select className="preview-select" value={state} onChange={e=>setState(e.target.value)}><option value="">All states</option>{states.map(s=><option key={s} value={s}>{title(s)}</option>)}</select></label><Button href="#evidence">Edit workspace filters</Button></div>
+  <RecordRows key={JSON.stringify([filters.project,filters.query,state])} items={rows} view={view} now={now} select={select}/>
+ </Section>
 }
 export function ProjectDetail({view,now,id,select,showEvidence}:Props&{id:string;showEvidence:(id:string)=>void}){
  const project=view.projects.find(p=>p.id===id)||view.projects[0];
@@ -81,7 +101,7 @@ export function MissionMap({view,select}:Props){
  </Section>
 }
 const elapsed=(ms:number|null)=>ms===null?"Unknown":Math.round(ms/60000).toLocaleString()+" min";
-export function Analytics({view,select}:Props){
+export function Analytics({view,select,now}:Props){
  const [project,setProject]=useState(""),[page,setPage]=useState(0),a=useMemo(()=>analytics(view,project),[view,project]),pages=Math.max(1,Math.ceil(Math.max(a.throughput.length,a.quality.length)/12)),p=Math.min(page,pages-1);
  return <Section id="analytics" eyebrow="DELIVERY / EVIDENCED SAMPLE" heading="Delivery analytics">
   <ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/>
@@ -89,13 +109,14 @@ export function Analytics({view,select}:Props){
   <div className="ops-inline-metrics">{[["Dated merged PRs",a.prCount?String(a.datedMerged):"Unknown",a.undatedMerged+" undated merges"],["Review wait median",elapsed(a.review.value),a.review.count+" comparable pairs"],["CI queue median",elapsed(a.ci.value),a.ci.count+" comparable pairs"],["Recurring blockers",a.historyCount?String(a.blockers.length):"Unknown",a.historyCount+" supplied histories"]].map(([label,value,note])=><div key={label}><Typography variant="caption">{label}</Typography><Typography variant="h3">{value}</Typography><Typography variant="caption" color="text.secondary">{note}</Typography></div>)}</div>
   <div className="ops-board"><div><Typography variant="h3">Dated PR throughput · UTC day</Typography>{a.throughput.length?a.throughput.slice(p*12,(p+1)*12).map(([day,n])=><div key={day} className="analytics-bar"><span>{day}</span><meter min={0} max={Math.max(...a.throughput.map(r=>r[1]),1)} value={n} aria-label={day+" merged PR observations"}/><b>{n}</b></div>):<Typography color="text.secondary" variant="body2">No dated merges supplied.</Typography>}</div><div><Typography variant="h3">Reported quality · UTC day</Typography>{a.quality.length?a.quality.slice(p*12,(p+1)*12).map(([day,c])=><div key={day} className="ops-job"><Typography variant="caption">{day}</Typography><Typography variant="body2">{Object.entries(c).map(([status,n])=>title(status)+" "+n).join(" · ")}</Typography></div>):<Typography color="text.secondary" variant="body2">No dated evidence supplied.</Typography>}<Typography variant="caption">{a.undatedEvidence} undated evidence records omitted from day series.</Typography></div></div>
   <Page page={p} pages={pages} set={setPage}/><Typography variant="h3">Recurring observed blockers</Typography>{a.blockers.length?<ul className="ops-jobs">{a.blockers.slice(0,10).map(w=><li key={w.id} className="ops-job"><ProjectLink view={view} id={w.projectID} select={select}/><Typography variant="body2">{w.title} · {w.count} observed blocker episodes</Typography></li>)}</ul>:<Typography variant="body2" color="text.secondary">No recurring episodes established by supplied histories.</Typography>}
+  <RecordList label="Supplied PR lifecycle evidence" items={view.pullRequests.filter(r=>!project||r.projectID===project)} view={view} now={now}/>
  </Section>
 }
 export function FleetTimeline({view,select}:Props){
- const [project,setProject]=useState(""),[type,setType]=useState(""),[query,setQuery]=useState(""),[page,setPage]=useState(0),events=useMemo(()=>timeline(view),[view]),rows=events.filter(r=>(!project||r.projectID===project)&&(!type||r.type===type)&&(!query.trim()||[r.title,r.note,r.provenance.source,r.provenance.reference].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())))),pages=Math.max(1,Math.ceil(rows.length/25)),p=Math.min(page,pages-1);
+ const [project,setProject]=useState(""),[type,setType]=useState(""),[query,setQuery]=useState(""),[page,setPage]=useState(0),events=useMemo(()=>timeline(view),[view]),rows=events.filter(r=>(!project||r.projectID===project)&&(!type||r.type===type)&&(!query.trim()||[r.title,r.note,r.provenance.source,r.provenance.reference].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())))),pages=Math.max(1,Math.ceil(rows.length/25)),p=Math.min(page,pages-1),groups=groupTimeline(rows.slice(p*25,(p+1)*25));
  return <Section id="timeline" eyebrow="FLEET / CHRONOLOGICAL OBSERVATIONS" heading="Delivery timeline">
   <Typography color="text.secondary" variant="body2">Dated observations newest first; undated records remain unknown. Reported historical failures are not exact-head failures.</Typography><div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/><label className="preview-select-label">Event<select className="preview-select" value={type} onChange={e=>{setType(e.target.value);setPage(0)}}><option value="">All events</option>{["task","milestone","failure","decision","merge"].map(k=><option key={k} value={k}>{title(k)}</option>)}</select></label><TextField size="small" type="search" label="Search timeline" value={query} onChange={e=>{setQuery(e.target.value.slice(0,120));setPage(0)}}/></div>
-  <ol className="fleet-timeline">{rows.slice(p*25,(p+1)*25).map(r=><li key={r.key}><Typography variant="caption" color="text.secondary">{time(r.at)} · {title(r.type)}</Typography><div className="ops-heading"><Typography sx={{fontWeight:700}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div><ProjectLink view={view} id={r.projectID} select={select}/>{r.note&&<Typography variant="body2">{r.note}</Typography>}{r.relation&&<Typography variant="caption">{title(r.relation)} revision · reported result</Typography>}<div><Source p={r.provenance}/></div>{r.approvalURL&&<Link href={r.approvalURL} target="_blank" rel="noopener noreferrer">Supplied official page</Link>}</li>)}</ol>
+  {groups.map(g=><div key={g.day}><Typography component="h3" variant="h3" sx={{my:1}}>{g.day==="unknown"?"Unknown date":g.day+" UTC"}</Typography><ol className="fleet-timeline">{g.events.map(r=><li key={r.key}><Typography variant="caption" color="text.secondary">{time(r.at)} · {title(r.type)}</Typography><div className="ops-heading"><Typography sx={{fontWeight:700}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div><ProjectLink view={view} id={r.projectID} select={select}/>{r.note&&<Typography variant="body2">{r.note}</Typography>}{r.relation&&<Typography variant="caption">{title(r.relation)} revision · reported result</Typography>}<div><Source p={r.provenance}/></div>{r.approvalURL&&<Link href={r.approvalURL} target="_blank" rel="noopener noreferrer">Supplied official page</Link>}</li>)}</ol></div>)}
   {!rows.length&&<Alert severity="info">No matching events supplied.</Alert>}<Page page={p} pages={pages} set={setPage}/>
  </Section>
 }

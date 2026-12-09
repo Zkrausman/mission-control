@@ -65,3 +65,42 @@ test("provider observation age is independent of aggregate window and unknown re
  assert.equal(providerFreshness(v,v.providers[1],25*3600000),"unknown");
  assert.equal(providerFreshness(v,{...v.providers[0],observedAt:"2026-12-06T00:00:00Z"},0),"unknown");
 });
+test("resource history timings use actual lifecycle endpoints, not lease duration",async()=>{
+ const {jobTiming}=await import("../src/extras.ts"),v=parseCoordination(extras["/api/coordination"]);
+ const active=jobTiming(v.active),queued=jobTiming(v.queue[0]),history=jobTiming(v.history[0]);
+ assert.equal(active.queueWait,5*60000);assert.equal(active.observedRun,null);assert.equal(queued.queueWait,null);
+ assert.equal(history.queueWait,5*60000);assert.equal(history.observedRun,10*60000);assert.equal(history.observedLifecycle,20*60000);
+});
+test("saved views include attention and evidence filters, replace names and reject stale project IDs",async()=>{
+ const {saveView,reconcileFilters,reconcileAttention,EMPTY_ATTENTION}=await import("../src/preferences.ts");
+ const v=parseView(fixture),layout={dense:true,hidden:["map"]},filters={project:"alpha",status:"passed",query:"unit"},attention={...EMPTY_ATTENTION,project:"beta",reason:"review",include:true};
+ let views=saveView([],{name:"  Example  ",filters,attention,layout});
+ assert.deepEqual(views[0].attention,attention);assert.equal(views[0].name,"Example");
+ views=saveView(views,{name:"Example",filters:{...filters,project:"removed"},attention:{...attention,project:"removed"},layout});
+ assert.equal(views.length,1);assert.equal(reconcileFilters(views[0].filters,v).project,"");assert.equal(reconcileAttention(views[0].attention,v).project,"");
+ for(let i=0;i<20;i++)views=saveView(views,{name:"View "+i,filters,attention,layout});
+ assert.equal(views.length,10);
+});
+test("delivery evidence preserves actual counts, measured sample means, nulls and unknown denominators",async()=>{
+ const {parseDelivery,deliveryFreshness,coverage,sampleMean}=await import("../src/delivery.ts"),v=parseDelivery(extras["/api/delivery-evidence"]);
+ assert.equal(v.work.completed,7);assert.equal(sampleMean(v.work.elapsed),1080000);
+ assert.equal(v.responses.receipt,0);assert.equal(v.tokens.total.total,null);assert.equal(v.tokens.total.samples,0);
+ assert.equal(coverage(0,0).percentage,null);assert.equal(coverage(null,10).percentage,null);
+ assert.equal(coverage(v.verification.repeat,v.verification.eligible).percentage,100*2/6);
+ assert.equal(deliveryFreshness(v,0),"fresh");assert.equal(deliveryFreshness(v,25*3600000),"stale");
+ assert.equal(parseDelivery({state:"disabled"}).state,"disabled");assert.equal(parseDelivery({state:"unavailable"}).work.observed,null);
+});
+test("delivery evidence rejects inconsistent and unsupported aggregates without exposing raw data",async()=>{
+ const {parseDelivery}=await import("../src/delivery.ts");
+ const mutate=fn=>{const r=structuredClone(extras["/api/delivery-evidence"]);fn(r.snapshot);return r};
+ for(const fn of [r=>r.token_usage.total.total_tokens=1,r=>r.verification.unchanged_head_repeat_checks=7,r=>r.work.elapsed.total_ms=Number.MAX_SAFE_INTEGER,r=>r.work.observed_items=1,r=>r.window.start=r.window.end,r=>r.work.path="synthetic sentinel",r=>r.token_usage.input.total_tokens=-1]){
+  assert.throws(()=>parseDelivery(mutate(fn)),error=>!error.message.includes("synthetic sentinel"));
+ }
+ const v=parseDelivery(mutate(r=>{r.window.start="2026-12-08T08:00:00.000000001Z";r.window.end="2026-12-08T08:00:00.000000002Z";r.work=null;r.verification=null;}));
+ assert.equal(v.work.elapsed.total,null);
+});
+test("timeline groups actual instants by UTC date and preserves unknown",async()=>{
+ const {groupTimeline}=await import("../src/domain.ts"),rows=timeline(parseView(fixture)),undated={...rows[0],key:"undated",at:undefined},offset={...rows[0],key:"offset",at:"2026-12-09T00:15:00+02:00"};
+ const groups=groupTimeline([offset,...rows,undated]);
+ assert.equal(groups[0].day,"2026-12-08");assert.equal(groups.at(-1).day,"unknown");assert.equal(groups.at(-1).events[0].key,"undated");
+});

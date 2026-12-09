@@ -1,8 +1,10 @@
 # Mission Control React migration preview
 
-This is an isolated, non-serving migration slice. It is **not** the installed
-dashboard, has no Go route, does not modify the legacy HTML/JS or PWA, and
-must not be copied over the live static assets before parity and acceptance.
+This is an isolated migration candidate. It is **not** the installed
+dashboard, does not modify the legacy root HTML/JS or PWA, and must not be
+copied over the live static assets before integrated parity and acceptance.
+A production artifact may be explicitly staged into the isolated Go
+`/react-preview/` route; no build or staging occurs automatically at runtime.
 
 ## Stack and reproducibility
 
@@ -51,7 +53,7 @@ The preview also includes (see the [product bug-bash matrix](BUG-BASH.md)):
   capacity and PSI, and generic knowledge aggregate slots. No provider is
   contacted and no reservation or approval is submitted.
 - Compact layout and optional panel visibility persist as display preferences.
-  Up to ten named evidence-filter views stay in the visible session; all private
+  Up to ten named evidence and attention-filter views stay in the visible session; all private
   selections are discarded on disconnect or hide.
 - Installable preview shell with a separate `/react-preview/` manifest,
   scoped worker, safe-area layout, any/maskable icons and generic offline
@@ -73,6 +75,40 @@ Demo mode is labeled and never contacts the API; production mode does
 not bundle the fixture. Do not use the development server as a deployment.
 The installed Go/PWA dashboard remains the owner/engineer entry point.
 
+### Staged same-origin candidate (exclusive acceptance slot only)
+
+The hosted React workflow builds the production artifact, validates size and
+synthetic exclusion, stages it into Go's static embed and runs focused in-memory
+handler tests against the actual artifact. The local acceptance procedure is
+reserved for the assigned exclusive slot in a clean isolated checkout:
+
+```sh
+cd frontend
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npm run budget
+node scripts/stage-preview.mjs
+cd ..
+MC_TEST_PREVIEW_EMBED=1 go test -p 1 ./internal/dashboard -run '^(TestEmbeddedReactPreviewWhenStaged|TestReactPreviewServedAlongsideRoot)$'
+```
+
+Stage only from a clean production build; the script refuses overwrite and
+allows only fixed generic assets and bounded bundle file names. The generated
+directory is ignored and never committed. The Go route returns unavailable
+when the artifact was not staged. It serves no directory listing or runtime
+file path, no-store HTML and assets, a per-response style nonce for Emotion,
+and the same outer HTTP authority guard. The legacy root PWA CSP and worker
+are unchanged. The actual browser must verify CSP/Emotion, offline/reconnect,
+mobile layout, and private HTTPS installation before any delivery cutover.
+
+The candidate adds fleet-level review/task/milestone views, paginated evidence
+and queue, lazy history DOM, session attention-filter preferences, real
+recorded lifecycle times, and a prospective read-only delivery-evidence card
+against the separately reviewed `delivery-evidence/v1` contract (#21).
+The delivery endpoint/file loader is not enabled here; the card honestly
+reports unavailable on the present backend and uses only synthetic input in
+the demo. Integration follows the contract milestone after parity.
+
 ## Iterative parity gates
 
 | Slice | Coverage before any cutover |
@@ -91,7 +127,7 @@ CSP with broad inline-script/style allowances; validate MUI/Emotion with a
 strict nonce-based policy before serving the bundle. The preview worker registers only when the artifact is served in the exact
 `/react-preview/` scope on a secure origin. It caches only its generic
 offline HTML, CSS and icon, never private API data or the legacy root
-worker's cache. No Go preview route or private HTTPS deployment exists yet.
+worker's cache. A Go route is now source-tested and hosted staged-artifact-tested, but no private HTTPS preview deployment exists yet.
 The installed PWA, root manifest, cache allowlist, no-store responses and
 offline data purge remain untouched. Integration must also carry #15's
 passive `/api/health` endpoint and #16–18's optional API contracts.
