@@ -13,7 +13,7 @@ button,input,select { font:inherit }
 .brand { display:flex; align-items:center; gap:12px; font-size:17px; font-weight:750; letter-spacing:-.04em; margin:0 6px 38px }
 .brand-light { color:var(--muted); font-weight:500 }
 .brand small { display:block; font-size:9px; letter-spacing:.16em; color:var(--muted); margin-top:3px }
-.brand-mark { flex:none; width:30px; height:30px; display:block; object-fit:contain }
+.brand-mark { flex:none; width:40px; height:40px; display:block; object-fit:contain }
 .nav-caption,.eyebrow,.metric-top { font-size:11px; font-weight:700; letter-spacing:.12em; color:var(--muted) }
 .nav-caption { margin:0 12px 10px }
 .sidebar nav { display:grid; gap:6px }
@@ -89,7 +89,7 @@ footer { display:flex; justify-content:space-between; gap:12px; color:var(--mute
 @media(max-width:1100px) { .main {padding:0 22px 22px}.sidebar {width:200px}.main {margin-left:200px}.project-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.metric-top{font-size:9px}.metric-card{padding:12px} }
 @media(max-width:760px) {
   .sidebar {position:static;width:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px}
-  .brand {margin:0 4px}.sidebar nav {display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.nav-link {font-size:12px;padding:6px 8px;min-height:38px}.nav-icon,.nav-caption,.sidebar-bottom {display:none}
+  .brand {margin:0 4px}.brand-mark {width:36px;height:36px}.sidebar nav {display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.nav-link {font-size:12px;padding:6px 8px;min-height:38px}.nav-icon,.nav-caption,.sidebar-bottom {display:none}
   .main {margin:0;padding:0 14px 18px;min-width:0}.topbar{height:48px}.intro {align-items:flex-start;flex-direction:column;padding:20px 0}.intro h1{font-size:28px}.refresh-strip p{flex-basis:100%}
   .metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric-card{min-height:108px}.metric-top{font-size:9px}.metric-card small{font-size:11px}
   .panel{padding:12px}.project-grid{grid-template-columns:1fr}.filter-bar label{max-width:100%}.search-wrap{flex-basis:100%}.filter-bar select{max-width:100%}
