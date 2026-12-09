@@ -36,3 +36,12 @@ test("acknowledgement persistence can use only opaque fingerprints",async()=>{
  assert.match(hash,/^[0-9a-f]{64}$/);assert.equal(hash,await fingerprint(raw));assert.notEqual(hash,await fingerprint(raw+"new"));
  assert.deepEqual(normaliseFingerprints([raw,hash,hash,"not-a-digest"]),[hash]);
 });
+test("empty acknowledgement preferences remove their storage key",()=>{
+ const {storeFingerprints}=require("../internal/dashboard/static/attention.js");
+ const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ const hash="a".repeat(64);
+ assert.deepEqual(storeFingerprints(storage,"ack",[hash,"raw observation"]),[hash]);
+ assert.equal(data.get("ack"),JSON.stringify([hash]));
+ assert.deepEqual(storeFingerprints(storage,"ack",[]),[]);
+ assert.equal(data.has("ack"),false);
+});

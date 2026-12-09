@@ -130,7 +130,7 @@ function renderMatrix(projects) {
 
 const browserStorage=(()=>{try{return window.localStorage}catch{return null}})();
 const ACK_KEY="mission-control.attention.v2",LEGACY_ACK_KEY="mission-control.attention.v1";
-let acknowledgementStorage=true,ackWriteToken=0,ackHydrated=false,legacyPrivacyWarning=false;
+let acknowledgementStorage=true,ackWriteToken=0,ackHydrated=false,legacyPrivacyWarning=false,preferenceGeneration=0;
 let acknowledged=[],storedFingerprints=[];
 const acknowledgementMigration=(async()=>{
  const legacy=MissionViews.consumeLegacy(browserStorage,LEGACY_ACK_KEY,MissionAttention.normalise);
@@ -141,7 +141,7 @@ const acknowledgementMigration=(async()=>{
   if(legacy.value.length){
    const hashes=await Promise.all(legacy.value.map(MissionAttention.fingerprint));
    storedFingerprints=MissionAttention.normaliseFingerprints([...storedFingerprints,...hashes]);
-   browserStorage.setItem(ACK_KEY,JSON.stringify(storedFingerprints));
+   MissionAttention.storeFingerprints(browserStorage,ACK_KEY,storedFingerprints);
   }
  }catch{acknowledgementStorage=false}
 })();
@@ -164,7 +164,7 @@ async function persistAcknowledgements() {
   try {
     const hashes=MissionAttention.normaliseFingerprints(await Promise.all(keys.map(MissionAttention.fingerprint)));
     if(token!==ackWriteToken)return;
-    browserStorage.setItem(ACK_KEY,JSON.stringify(hashes));
+    MissionAttention.storeFingerprints(browserStorage,ACK_KEY,hashes);
     browserStorage.removeItem(LEGACY_ACK_KEY);
     storedFingerprints=hashes;
   } catch { acknowledgementStorage=false; }
@@ -891,7 +891,7 @@ document.addEventListener("visibilitychange",()=>{
 
 async function init(refresh = false) {
   if(dashboardLocked)return;
-  const epoch=dashboardEpoch;
+  const epoch=dashboardEpoch,preferencesBeforeRefresh=preferenceGeneration;
   const button = $("refresh");
   if (button.disabled) return;
   button.disabled = true;
@@ -904,7 +904,7 @@ async function init(refresh = false) {
     refreshSavedViews();
     if(state.view.refresh_state==="ready"){
       acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));
-      persistAcknowledgements();
+      if(preferencesBeforeRefresh===preferenceGeneration)persistAcknowledgements();
     }
     fillProjectFilter(state.snapshot.projects || []);
     fillStatusFilter(state.snapshot);
@@ -1036,7 +1036,7 @@ $("delete-view").addEventListener("click",()=>{
 $("reset-layout").addEventListener("click",()=>{layout=MissionViews.settings(null);applyLayout();saveViewPreferences();$("view-message").textContent="Layout reset."});
 $("clear-local-data").addEventListener("click",()=>{
   // Invalidate pending preference writes before clearing only this app's keys.
-  ackWriteToken++;acknowledged=[];storedFingerprints=[];savedViews=[];
+  preferenceGeneration++;ackWriteToken++;acknowledged=[];storedFingerprints=[];savedViews=[];
   const cleared=MissionViews.clearKnown(browserStorage,[ACK_KEY,LEGACY_ACK_KEY,VIEW_KEY,LAYOUT_KEY]);
   acknowledgementStorage=cleared;viewStorage=cleared;legacyPrivacyWarning=!cleared;
   layout=MissionViews.settings(null);applyLayout();
