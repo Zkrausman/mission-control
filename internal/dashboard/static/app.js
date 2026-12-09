@@ -761,9 +761,9 @@ function updatePressureAge(){
   const resourceReasons=$("resource-reasons");resourceReasons.replaceChildren();
   for(const reason of resourceAdvice.reasons)resourceReasons.append(el("li","",reason));
   const usable=age==="fresh"&&p?.advisory;
-  const state=usable?p.advisory.state:"unknown";
-  $("heavy-job-advice").textContent=state==="caution"?"Caution · pressure observed":state==="low_observed_pressure"?"Low observed pressure · advisory":"Unknown · insufficient fresh observations";
-  $("heavy-job-advice").className="job-advice "+(state==="caution"?"job-warn":state==="low_observed_pressure"?"job-low":"job-unknown");
+  const advisoryState=usable?p.advisory.state:"unknown";
+  $("heavy-job-advice").textContent=advisoryState==="caution"?"Caution · pressure observed":advisoryState==="low_observed_pressure"?"Low observed pressure · advisory":"Unknown · insufficient fresh observations";
+  $("heavy-job-advice").className="job-advice "+(advisoryState==="caution"?"job-warn":advisoryState==="low_observed_pressure"?"job-low":"job-unknown");
   const root=$("heavy-job-reasons");root.replaceChildren();
   for(const reason of usable?p.advisory.reasons: [age==="disabled"?"Local metrics not enabled":"Sample again to obtain fresh comparable observations."])root.append(el("li","",reason));
 }
