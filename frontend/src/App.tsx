@@ -60,7 +60,7 @@ function HealthMatrix({view,age}:{view:View;age:"fresh"|"stale"|"unknown"}){
      <TableBody>{view.projects.map(p=>{
       const items=view.evidence.filter(e=>e.projectID===p.id),c=counts(items);
       return <TableRow key={p.id}>
-       <TableCell component="th" scope="row"><Typography variant="body2" fontWeight={650}>{p.name}</Typography><Typography variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
+       <TableCell component="th" scope="row"><Typography variant="body2" sx={{fontWeight:650}}>{p.name}</Typography><Typography variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
        {STATUS.map(s=><TableCell key={s} align="right" sx={{color:age==="fresh"&&items.length&&c[s]>0&&["passed","failed","pending"].includes(s)?statusColor(s)+".main":"text.secondary",fontWeight:items.length&&c[s]>0?700:400}}>{items.length?number(c[s]):"—"}</TableCell>)}
       </TableRow>
      })}</TableBody>
@@ -73,7 +73,7 @@ function EvidenceTable({view,now}:{view:View;now:number}){
  const items=useMemo(()=>filterEvidence(view,filters),[view,filters]);
  const projectNames=useMemo(()=>new Map(view.projects.map(p=>[p.id,p.name])),[view.projects]);
  return <Paper component="section" id="evidence" aria-labelledby="evidence-heading" variant="outlined" sx={{p:{xs:2,sm:3},minWidth:0,scrollMarginTop:"120px"}}>
-  <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" alignItems={{xs:"flex-start",sm:"center"}} gap={1}>
+  <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",alignItems:{xs:"flex-start",sm:"center"},gap:1}}>
    <Box><Typography id="evidence-heading" component="h2" tabIndex={-1} variant="h2">CI &amp; test evidence</Typography><Typography color="text.secondary" variant="body2">Reported results and supplied exact-head interpretation remain separate.</Typography></Box>
    <Chip label={items.length+" / "+view.evidence.length+" supplied records"} variant="outlined" />
   </Stack>
@@ -90,7 +90,7 @@ function EvidenceTable({view,now}:{view:View;now:number}){
     <Table size="small" sx={{minWidth:980}} aria-label="CI and test evidence"><TableHead><TableRow>
      {["Project / check","Kind","Reported","Exact-head status","Revision","Observed","Source"].map(label=><TableCell key={label}>{label}</TableCell>)}
     </TableRow></TableHead><TableBody>{items.map(e=><TableRow key={e.id}>
-     <TableCell component="th" scope="row"><Typography variant="caption" color="text.secondary">{projectNames.get(e.projectID)||"Unknown project"}</Typography><Typography variant="body2" fontWeight={650}>{e.name}</Typography></TableCell>
+     <TableCell component="th" scope="row"><Typography variant="caption" color="text.secondary">{projectNames.get(e.projectID)||"Unknown project"}</Typography><Typography variant="body2" sx={{fontWeight:650}}>{e.name}</Typography></TableCell>
      <TableCell>{title(e.kind)}</TableCell><TableCell><StatusChip status={e.reported}/></TableCell><TableCell><StatusChip status={e.current}/></TableCell>
      <TableCell><Typography variant="body2">{e.relation==="current"?"Exact head":e.relation==="historical"?"Historical":"Unverified"}</Typography><Typography variant="caption" color="text.secondary">{e.headSHA?.slice(0,12)||"Unknown"}</Typography></TableCell>
      <TableCell><Typography variant="caption" color="text.secondary">{dateCaption(e.observedAt,now)}</Typography></TableCell>
@@ -123,14 +123,14 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
  },[]);
  return <Stack spacing={2.5}>
   <Box id="overview" component="section" aria-labelledby="overview-heading" sx={{scrollMarginTop:"120px"}}>
-   <Stack direction={{xs:"column",sm:"row"}} justifyContent="space-between" gap={2} alignItems={{xs:"flex-start",sm:"center"}}>
+   <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",gap:2,alignItems:{xs:"flex-start",sm:"center"}}}>
     <Box>
      <Typography variant="overline" color="primary.main" sx={{letterSpacing:".15em",fontWeight:800}}>OPERATIONS / DELIVERY INTELLIGENCE</Typography>
      <Typography id="overview-heading" tabIndex={-1} component="h1" variant="h1">Mission Control<Box component="span" color="primary.main">.</Box></Typography>
      <Typography color="text.secondary" sx={{mt:1}}>A private, read-only overview of explicitly supplied engineering observations.</Typography>
     </Box>
-    <Stack gap={1} alignItems={{xs:"flex-start",sm:"flex-end"}}>
-     <Stack direction="row" gap={1} flexWrap="wrap">
+    <Stack sx={{gap:1,alignItems:{xs:"flex-start",sm:"flex-end"}}}>
+     <Stack direction="row" sx={{gap:1,flexWrap:"wrap"}}>
       <Chip label={view.synthetic?"SYNTHETIC DEMO":"SUPPLIED SNAPSHOT"} color={view.synthetic?"warning":"default"} variant="outlined"/>
       <Chip label={age==="unknown"?"Age unknown":title(age)+" snapshot"} color={age==="stale"?"warning":age==="fresh"?"success":"default"} variant="outlined"/>
      </Stack>
@@ -166,8 +166,8 @@ function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
   <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
   <Paper component="header" square elevation={0} sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
    <Container maxWidth="xl"><Box className="preview-toolbar">
-    <Stack direction="row" gap={1.25} alignItems="center"><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography fontWeight={750}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
-    {state.kind==="ready"&&<Stack component="nav" aria-label="Preview navigation" direction="row" gap={1} flexWrap="wrap"><Button href="#overview" aria-keyshortcuts="Alt+Shift+1">Overview</Button><Button href="#evidence" aria-keyshortcuts="Alt+Shift+3">Evidence</Button></Stack>}
+    <Stack direction="row" sx={{gap:1.25,alignItems:"center"}}><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography sx={{fontWeight:750}}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
+    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" sx={{display:"flex",gap:1,flexWrap:"wrap"}}><Button href="#overview" aria-keyshortcuts="Alt+Shift+1">Overview</Button><Button href="#evidence" aria-keyshortcuts="Alt+Shift+3">Evidence</Button></Box>}
     <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
    </Box></Container>
   </Paper>
