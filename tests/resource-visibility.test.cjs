@@ -29,3 +29,17 @@ test("headroom warnings are never presented as current when sample is stale",()=
  assert.equal(advisory({},"fresh").state,"unknown");
  assert.equal(advisory(s,"disabled").state,"unknown");
 });
+
+test("legacy resource freshness renders even when no pressure sample is available",()=>{
+ const {readFileSync}=require("node:fs"),{runInNewContext}=require("node:vm");
+ const script=readFileSync(require.resolve("../internal/dashboard/static/app.js"),"utf8");
+ const start=script.indexOf("function updatePressureAge(){"),end=script.indexOf("\nfunction svgEl(",start);
+ assert.ok(start>=0&&end>start);
+ const nodes=new Map();
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{replaceChildren(){},append(){}});return nodes.get(id)};
+ const context={state:{snapshot:{}},lastPressureSample:null,pressureAge:()=>"unknown",$,
+  MissionResources:{advisory},el:()=>({}),titleCase:s=>s,metricDate:()=>""};
+ runInNewContext(script.slice(start,end)+"\nupdatePressureAge();",context);
+ assert.equal($("resource-freshness").textContent,"Sample unavailable");
+ assert.match($("heavy-job-advice").textContent,/Unknown/);
+});

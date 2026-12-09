@@ -53,7 +53,9 @@ export function useSectionNavigation(enabled:boolean,layout:Layout,setLayout:Dis
   sync();
  },[enabled,setLayout,sync]);
  useLayoutEffect(()=>{sync()},[layout.hidden,layout.dense,sync]);
- useEffect(()=>{
+ // Capture the initial fragment before the first animation frame can replace
+ // it with viewport state, including when the target panel starts hidden.
+ useLayoutEffect(()=>{
   if(!enabled){pending.current=null;setActive("overview");return}
   const hashChanged=()=>{const section=sectionFromHash(location.hash);if(section)navigate(section,"none");else sync()};
   const initial=sectionFromHash(location.hash);
