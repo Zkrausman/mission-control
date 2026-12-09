@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} from "react";
 import {
  Alert, Box, Button, Chip, CircularProgress, Container, CssBaseline, Link,
  Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -9,6 +9,10 @@ import {animate} from "animejs";
 import {missionTheme,type Mode} from "./theme.ts";
 import {usePrivateView} from "./usePrivateView.ts";
 import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
+import {Operations,Knowledge} from "./Operations.tsx";
+import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline,OwnerDecisions,RecentChanges} from "./Portfolio.tsx";
+import {PreviewInstall} from "./PreviewInstall.tsx";
+import {LAYOUT_KEY,PANELS,normalizeLayout,readPreference,writeLayout,type Layout} from "./preferences.ts";
 import "./preview.css";
 
 const title=(value:string)=>value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
@@ -46,7 +50,7 @@ function Source({e}:{e:Evidence}){
    <Typography variant="caption" color="text.secondary" sx={{overflowWrap:"anywhere"}}>{e.provenance.reference||"No reference supplied"}</Typography>}
  </Box>;
 }
-function HealthMatrix({view,age}:{view:View;age:"fresh"|"stale"|"unknown"}){
+function HealthMatrix({view,age,select}:{view:View;age:"fresh"|"stale"|"unknown";select:(id:string)=>void}){
  return <Paper component="section" variant="outlined" aria-labelledby="matrix-heading" sx={{p:{xs:2,sm:3},minWidth:0}}>
   <Typography id="matrix-heading" component="h2" variant="h2">Project health matrix</Typography>
   <Typography color="text.secondary" variant="body2" sx={{mt:.5,mb:2}}>Counts describe supplied observations for the exact head. No evidence means unknown readiness, not a passing project.</Typography>
@@ -60,7 +64,7 @@ function HealthMatrix({view,age}:{view:View;age:"fresh"|"stale"|"unknown"}){
      <TableBody>{view.projects.map(p=>{
       const items=view.evidence.filter(e=>e.projectID===p.id),c=counts(items);
       return <TableRow key={p.id}>
-       <TableCell component="th" scope="row"><Typography variant="body2" sx={{fontWeight:650}}>{p.name}</Typography><Typography variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
+       <TableCell component="th" scope="row"><Button size="small" sx={{textAlign:"left",p:0}} onClick={()=>select(p.id)}>{p.name}</Button><Typography variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
        {STATUS.map(s=><TableCell key={s} align="right" sx={{color:age==="fresh"&&items.length&&c[s]>0&&["passed","failed","pending"].includes(s)?statusColor(s)+".main":"text.secondary",fontWeight:items.length&&c[s]>0?700:400}}>{items.length?number(c[s]):"—"}</TableCell>)}
       </TableRow>
      })}</TableBody>
@@ -68,8 +72,7 @@ function HealthMatrix({view,age}:{view:View;age:"fresh"|"stale"|"unknown"}){
    </TableContainer>}
  </Paper>;
 }
-function EvidenceTable({view,now}:{view:View;now:number}){
- const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS);
+function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filters:Filters;setFilters:Dispatch<SetStateAction<Filters>>}){
  const items=useMemo(()=>filterEvidence(view,filters),[view,filters]);
  const projectNames=useMemo(()=>new Map(view.projects.map(p=>[p.id,p.name])),[view.projects]);
  return <Paper component="section" id="evidence" aria-labelledby="evidence-heading" variant="outlined" sx={{p:{xs:2,sm:3},minWidth:0,scrollMarginTop:"120px"}}>
@@ -101,6 +104,14 @@ function EvidenceTable({view,now}:{view:View;now:number}){
 }
 function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
+ const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[layout,setLayout]=useState<Layout>(()=>readPreference(LAYOUT_KEY,normalizeLayout)),[saved,setSaved]=useState<{name:string;filters:Filters;layout:Layout}[]>([]),[name,setName]=useState("");
+ useEffect(()=>{writeLayout(layout)},[layout]);
+ useEffect(()=>{
+  const reveal=()=>{const id=location.hash.slice(1);if(!PANELS.some(p=>p===id))return;setLayout(l=>l.hidden.includes(id as Layout["hidden"][number])?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}))};
+  window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal);
+ },[]);
+ const navigate=(id:string)=>{document.getElementById(id)?.scrollIntoView({block:"start"});document.getElementById(id+"-heading")?.focus({preventScroll:true})};
+ const select=(id:string)=>{setProject(id);navigate("projects")},showEvidence=(id:string)=>{setFilters({...EMPTY_FILTERS,project:id});navigate("evidence")};
  const c=useMemo(()=>counts(view.evidence),[view.evidence]);
  const age=freshness(view,now);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),5000);return()=>window.clearInterval(timer)},[]);
@@ -115,13 +126,14 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   const onKey=(event:KeyboardEvent)=>{
    if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.target instanceof Element&&event.target.matches("input,textarea,select,button,[contenteditable]"))return;
    if(event.key==="/"&&!event.altKey){event.preventDefault();document.getElementById("preview-search")?.focus()}
-   if(event.altKey&&event.shiftKey&&(event.code==="Digit1"||event.code==="Digit3")){
-    event.preventDefault();document.getElementById(event.code==="Digit1"?"overview-heading":"evidence-heading")?.focus();
+   if(event.altKey&&event.shiftKey){
+    const target=({Digit1:"overview",Digit2:"attention",Digit3:"evidence",Digit4:"projects",Digit5:"projects",Digit6:"map",Digit7:"operations",Digit8:"workspace",Digit9:"decisions"} as Record<string,string>)[event.code];
+    if(target){event.preventDefault();if(location.hash==="#"+target)window.dispatchEvent(new HashChangeEvent("hashchange"));else location.hash=target;requestAnimationFrame(()=>document.getElementById(target+"-heading")?.focus())}
    }
   };
   document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);
  },[]);
- return <Stack spacing={2.5}>
+ return <Stack spacing={layout.dense?1:2.5} className={layout.dense?"compact-preview":""}>
   <Box id="overview" component="section" aria-labelledby="overview-heading" sx={{scrollMarginTop:"120px"}}>
    <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",gap:2,alignItems:{xs:"flex-start",sm:"center"}}}>
     <Box>
@@ -149,14 +161,19 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
    <SummaryCard label="Exact-head failures" value={c.failed} note="Current reported failures" tone={age==="fresh"&&c.failed>0?"error":"primary"}/>
   </Box>
   {age!=="fresh"&&<Alert severity="warning" variant="outlined">Last supplied observations only. Snapshot age or refresh state does not establish current readiness.</Alert>}
-  <HealthMatrix view={view} age={age}/>
-  <Paper variant="outlined" sx={{p:2}}>
-   <Typography variant="h3" component="h2">Other supplied records</Typography>
-   <Box className="preview-record-counts" sx={{mt:1}}>{[["Reviews",view.reviewCount],["Tasks",view.taskCount],["Milestones",view.milestoneCount],["Decisions",view.decisionCount]].map(([label,n])=><Box key={label} sx={{p:1,border:1,borderColor:"divider",borderRadius:1}}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography variant="h3">{number(Number(n))}</Typography></Box>)}</Box>
-   <Typography color="text.secondary" variant="caption">Counts only in this migration slice; detailed legacy views are unchanged.</Typography>
-  </Paper>
-  <EvidenceTable view={view} now={now}/>
-  <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1 overview · Alt+Shift+3 evidence · / search</Typography>
+  <HealthMatrix view={view} age={age} select={select}/>
+  <AttentionPanel view={view} now={now} select={select}/>
+  <OwnerDecisions view={view} now={now} select={select}/>
+  <div id="panel-recent" hidden={layout.hidden.includes("recent")}><RecentChanges view={view} now={now} select={select}/></div>
+  <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
+  <div id="panel-knowledge" hidden={layout.hidden.includes("knowledge")}>{<Knowledge/>}</div>
+  <div id="panel-map" hidden={layout.hidden.includes("map")}>{<MissionMap view={view} now={now} select={select}/>}</div>
+  <ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/>
+  <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
+  <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
+  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{const next={name:name.trim(),filters:{...filters},layout:normalizeLayout(layout)};setSaved(old=>old.some(v=>v.name===next.name)?old.map(v=>v.name===next.name?next:v):[...old,next]);setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters({...s.filters});setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
+  <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters}/>
+  <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1–9 navigate · / search</Typography>
  </Stack>;
 }
 
@@ -167,12 +184,13 @@ function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
   <Paper component="header" square elevation={0} sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
    <Container maxWidth="xl"><Box className="preview-toolbar">
     <Stack direction="row" sx={{gap:1.25,alignItems:"center"}}><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography sx={{fontWeight:750}}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
-    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" sx={{display:"flex",gap:1,flexWrap:"wrap"}}><Button href="#overview" aria-keyshortcuts="Alt+Shift+1">Overview</Button><Button href="#evidence" aria-keyshortcuts="Alt+Shift+3">Evidence</Button></Box>}
+    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" className="preview-nav">{[["overview","Overview"],["attention","Attention"],["decisions","Decisions"],["operations","Resources"],["knowledge","Knowledge"],["map","Map"],["projects","Projects"],["analytics","Analytics"],["timeline","Timeline"],["recent","Recent"],["evidence","Evidence"]].map(([id,label])=><Button key={id} href={"#"+id} onClick={()=>{if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}} size="small">{label}</Button>)}</Box>}
     <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
    </Box></Container>
   </Paper>
   <Container id="preview-main" component="main" tabIndex={-1} maxWidth="xl" sx={{py:{xs:2,sm:4}}}>
-   <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · overview and evidence only. The installed dashboard, PWA and remaining features are not replaced.</Alert>
+   <PreviewInstall/>
+   <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · supplied-data portfolio and operations panels. The installed dashboard and root PWA remain unchanged; cutover requires parity and acceptance.</Alert>
    {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}}/>:
     <Paper variant="outlined" sx={{mx:"auto",my:6,p:3,maxWidth:510}} role="status">
      <Typography component="h1" variant="h2">{state.kind==="connecting"?"Connecting to private dashboard":"Dashboard unavailable"}</Typography>

@@ -5,26 +5,210 @@
     "synthetic": true,
     "generated_at": "2026-12-08T08:20:00Z",
     "projects": [
-      {"id":"alpha","name":"Synthetic service","head_sha":"1111111111111111111111111111111111111111","observed_at":"2026-12-08T08:20:00Z"},
-      {"id":"beta","name":"Synthetic interface","head_sha":"2222222222222222222222222222222222222222","observed_at":"2026-12-08T08:20:00Z"},
-      {"id":"gamma","name":"Synthetic documentation"}
+      {
+        "id": "alpha",
+        "name": "Synthetic service",
+        "head_sha": "1111111111111111111111111111111111111111",
+        "observed_at": "2026-12-08T08:20:00Z",
+        "description": "Synthetic service delivery sample"
+      },
+      {
+        "id": "beta",
+        "name": "Synthetic interface",
+        "head_sha": "2222222222222222222222222222222222222222",
+        "observed_at": "2026-12-08T08:20:00Z"
+      },
+      {
+        "id": "gamma",
+        "name": "Synthetic documentation"
+      }
     ],
     "evidence": [
-      {"id":"ci-one","project_id":"alpha","kind":"ci","name":"Build and unit checks","status":"passed","head_sha":"1111111111111111111111111111111111111111","observed_at":"2026-12-08T08:19:00Z","provenance":{"source":"Synthetic observation","reference":"Demo run 1"}},
-      {"id":"ci-old","project_id":"alpha","kind":"ci","name":"Previous revision checks","status":"passed","head_sha":"0000000000000000000000000000000000000000","observed_at":"2026-12-07T08:20:00Z","provenance":{"source":"Synthetic observation","reference":"Demo run 2"}},
-      {"id":"test-two","project_id":"beta","kind":"test","name":"Interface checks","status":"failed","head_sha":"2222222222222222222222222222222222222222","observed_at":"2026-12-08T08:17:00Z","provenance":{"source":"Synthetic observation","reference":"Demo suite"}},
-      {"id":"test-three","project_id":"beta","kind":"test","name":"Accessibility checks","status":"pending","head_sha":"2222222222222222222222222222222222222222","provenance":{"source":"Synthetic observation","reference":"Demo suite"}}
+      {
+        "id": "ci-one",
+        "project_id": "alpha",
+        "kind": "ci",
+        "name": "Build and unit checks",
+        "status": "passed",
+        "head_sha": "1111111111111111111111111111111111111111",
+        "observed_at": "2026-12-08T08:19:00Z",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo run 1"
+        },
+        "queued_at": "2026-12-08T08:00:00Z",
+        "started_at": "2026-12-08T08:04:00Z"
+      },
+      {
+        "id": "ci-old",
+        "project_id": "alpha",
+        "kind": "ci",
+        "name": "Previous revision checks",
+        "status": "passed",
+        "head_sha": "0000000000000000000000000000000000000000",
+        "observed_at": "2026-12-07T08:20:00Z",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo run 2"
+        }
+      },
+      {
+        "id": "test-two",
+        "project_id": "beta",
+        "kind": "test",
+        "name": "Interface checks",
+        "status": "failed",
+        "head_sha": "2222222222222222222222222222222222222222",
+        "observed_at": "2026-12-08T08:17:00Z",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo suite"
+        }
+      },
+      {
+        "id": "test-three",
+        "project_id": "beta",
+        "kind": "test",
+        "name": "Accessibility checks",
+        "status": "pending",
+        "head_sha": "2222222222222222222222222222222222222222",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo suite"
+        }
+      }
     ],
-    "reviews":[],"tasks":[],"milestones":[],"decisions":[]
+    "reviews": [
+      {
+        "id": "review-1",
+        "project_id": "beta",
+        "title": "Review interface changes",
+        "status": "changes_requested",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo record"
+        },
+        "observed_at": "2026-12-08T08:18:00Z"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "task-1",
+        "project_id": "alpha",
+        "title": "Confirm synthetic dependency",
+        "status": "awaiting_owner",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo record"
+        },
+        "updated_at": "2026-12-08T08:15:00Z",
+        "history": [
+          {
+            "timestamp": "2026-12-07T08:00:00Z",
+            "status": "stalled",
+            "provenance": {
+              "source": "Synthetic observation",
+              "reference": "Demo record"
+            }
+          },
+          {
+            "timestamp": "2026-12-07T12:00:00Z",
+            "status": "in_progress",
+            "provenance": {
+              "source": "Synthetic observation",
+              "reference": "Demo record"
+            }
+          },
+          {
+            "timestamp": "2026-12-08T08:15:00Z",
+            "status": "awaiting_owner",
+            "provenance": {
+              "source": "Synthetic observation",
+              "reference": "Demo record"
+            }
+          }
+        ]
+      }
+    ],
+    "milestones": [
+      {
+        "id": "milestone-1",
+        "project_id": "alpha",
+        "title": "Synthetic API contract",
+        "status": "done",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo record"
+        },
+        "observed_at": "2026-12-08T07:00:00Z"
+      },
+      {
+        "id": "milestone-2",
+        "project_id": "beta",
+        "title": "Synthetic client parity",
+        "status": "in_progress",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo record"
+        },
+        "observed_at": "2026-12-08T08:00:00Z",
+        "depends_on": [
+          "milestone-1"
+        ]
+      }
+    ],
+    "decisions": [
+      {
+        "id": "decision-1",
+        "project_id": "alpha",
+        "title": "Confirm synthetic release scope",
+        "status": "pending",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo record"
+        },
+        "observed_at": "2026-12-08T08:10:00Z",
+        "rationale": "Choose between two example delivery milestones.",
+        "scope": "Synthetic example scope only."
+      }
+    ],
+    "pull_requests": [
+      {
+        "id": "pr-1",
+        "project_id": "alpha",
+        "title": "Synthetic service change",
+        "status": "merged",
+        "provenance": {
+          "source": "Synthetic observation",
+          "reference": "Demo record"
+        },
+        "opened_at": "2026-12-07T12:00:00Z",
+        "review_requested_at": "2026-12-07T12:30:00Z",
+        "reviewed_at": "2026-12-07T13:00:00Z",
+        "merged_at": "2026-12-08T07:30:00Z"
+      }
+    ]
   },
-  "revision_evidence":{
-    "ci-one":{"relation":"current","current_status":"passed"},
-    "ci-old":{"relation":"historical","current_status":"unknown"},
-    "test-two":{"relation":"current","current_status":"failed"},
-    "test-three":{"relation":"current","current_status":"pending"}
+  "revision_evidence": {
+    "ci-one": {
+      "relation": "current",
+      "current_status": "passed"
+    },
+    "ci-old": {
+      "relation": "historical",
+      "current_status": "unknown"
+    },
+    "test-two": {
+      "relation": "current",
+      "current_status": "failed"
+    },
+    "test-three": {
+      "relation": "current",
+      "current_status": "pending"
+    }
   },
-  "last_good_at":"2026-12-08T08:20:00Z",
-  "last_attempt_at":"2026-12-08T08:20:00Z",
-  "refresh_state":"ready",
-  "stale":false
+  "last_good_at": "2026-12-08T08:20:00Z",
+  "last_attempt_at": "2026-12-08T08:20:00Z",
+  "refresh_state": "ready",
+  "stale": false
 }

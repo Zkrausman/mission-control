@@ -26,7 +26,7 @@ Exact pins and peer compatibility were checked against the public npm
 registry before lockfile resolution. The preview uses open-source core
 packages only, not paid components, services, fonts or CDNs.
 
-## Slice 1
+## Preview coverage
 
 - Responsive Material layout with original Mission Control color tokens,
   tabular metrics, a dark/light theme switch and accessible focus targets.
@@ -41,6 +41,21 @@ packages only, not paid components, services, fonts or CDNs.
   reconnect/resume requires a fresh read. Filters are transient.
 - Purposeful short Anime.js stat reveal, disabled/cancelled when reduced
   motion is preferred.
+
+The preview also includes (see the [product bug-bash matrix](BUG-BASH.md)):
+
+- Attention inbox with reason/project filters and bounded browser-local opaque acknowledgement,
+  project drilldown, owner decision observations and history, dependency lanes,
+  reported delivery analytics and chronological timeline.
+- Read-only optional metrics, cooperative reservations and job history, memory
+  capacity and PSI, and generic knowledge aggregate slots. No provider is
+  contacted and no reservation or approval is submitted.
+- Compact layout and optional panel visibility persist as display preferences.
+  Up to ten named evidence-filter views stay in the visible session; all private
+  selections are discarded on disconnect or hide.
+- Installable preview shell with a separate `/react-preview/` manifest,
+  scoped worker, safe-area layout, any/maskable icons and generic offline
+  unavailable page. The worker never persists private observations.
 
 The migration preview announces its limited scope. The supplied-data
 mode reads the existing API at the same origin; there is deliberately no
@@ -73,9 +88,13 @@ checks and existing API behavior, including any merged foreground connection
 validation. Emotion uses a dedicated cache with an optional per-response
 style nonce (`meta[name="mc-style-nonce"]`) integration point. Do not weaken
 CSP with broad inline-script/style allowances; validate MUI/Emotion with a
-strict nonce-based policy before serving the bundle. No service worker is
-registered by the preview. The existing PWA, cache allowlist, no-store
-responses and offline data purge remain untouched.
+strict nonce-based policy before serving the bundle. The preview worker registers only when the artifact is served in the exact
+`/react-preview/` scope on a secure origin. It caches only its generic
+offline HTML, CSS and icon, never private API data or the legacy root
+worker's cache. No Go preview route or private HTTPS deployment exists yet.
+The installed PWA, root manifest, cache allowlist, no-store responses and
+offline data purge remain untouched. Integration must also carry #15's
+passive `/api/health` endpoint and #16–18's optional API contracts.
 
 Before cutover, verify all old panels and owner workflows, keyboard and
 focus behavior, reduced motion, contrast, mobile/desktop layout, actual
@@ -85,13 +104,14 @@ installability and performance in the exclusive acceptance slot.
 ## Verification and budgets
 
 The focused pure-model tests run without third-party installation
-(`node --test frontend/tests/model.test.mjs`). Hosted preview CI runs
+(`node --test frontend/tests/*.test.mjs`). Hosted preview CI runs
 locked dependency install (scripts disabled), type checking, tests,
 production bundle and budget verification; it uploads a public-safe static
 preview artifact, with no operator data. JS aggregate budget is 800 KiB
 raw / 240 KiB gzip and CSS is 120 KiB raw / 30 KiB gzip across all emitted
-chunks. Production assets must not include the synthetic view fixture.
+chunks. Production assets must not include the synthetic view or optional-observation fixtures.
 Record actual mobile/render timings during later browser acceptance.
 
 No local dependency tree, production bundle, browser automation, race suite
-or deployment was performed for this slice.
+or deployment was performed for these slices. Source and fixture tests are not
+proof of browser installability or root-PWA parity; those remain gated.

@@ -13,7 +13,7 @@ function walk(dir){
   const ext=extname(path);
   if(!Object.hasOwn(totals,ext))continue;
   const data=readFileSync(path);
-  if(ext===".js"&&data.includes(Buffer.from("Synthetic service")))throw Error("Synthetic fixture emitted in production bundle");
+  if(ext===".js"&&(data.includes(Buffer.from("Synthetic service"))||data.includes(Buffer.from("demo-job-1"))))throw Error("Synthetic fixture emitted in production bundle");
   totals[ext].raw+=data.length;totals[ext].gzip+=gzipSync(data,{level:9}).length;totals[ext].files++;
  }
 }
