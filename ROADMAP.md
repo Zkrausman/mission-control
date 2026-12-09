@@ -1,5 +1,7 @@
 # Roadmap
 
+**Planned after React parity and private acceptance:** optional local [delivery evidence and harness-friction aggregates](docs/delivery-evidence.md). Contract-first; no runtime collection, new workflow mandates, or deployment.
+
 ## M1 · Local snapshot dashboard
 
 Delivered: typed bounded JSON snapshot, synthetic fixture, loopback-only read-only dashboard, strict validation, stale and unknown evidence states, filtering, CLI validation and serving, and deterministic tests.

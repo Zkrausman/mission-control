@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Delivery evidence aggregates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "delivery-evidence/v1"
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "work": {
+      "$ref": "#/$defs/work"
+    },
+    "milestones": {
+      "$ref": "#/$defs/milestones"
+    },
+    "verification": {
+      "$ref": "#/$defs/verification"
+    },
+    "responses": {
+      "$ref": "#/$defs/responses"
+    },
+    "token_usage": {
+      "$ref": "#/$defs/token_usage"
+    }
+  },
+  "required": [
+    "schema",
+    "generated_at",
+    "window"
+  ],
+  "$defs": {
+    "count": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "duration": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "samples": {
+          "$ref": "#/$defs/count"
+        },
+        "total_ms": {
+          "$ref": "#/$defs/total"
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "total_ms"
+        ],
+        "properties": {
+          "total_ms": {
+            "type": "integer"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "samples"
+        ],
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "tokens": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "samples": {
+          "$ref": "#/$defs/count"
+        },
+        "total_tokens": {
+          "$ref": "#/$defs/total"
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "total_tokens"
+        ],
+        "properties": {
+          "total_tokens": {
+            "type": "integer"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "samples"
+        ],
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "work": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observed_items": {
+          "$ref": "#/$defs/count"
+        },
+        "completed_items": {
+          "$ref": "#/$defs/count"
+        },
+        "stalled_items": {
+          "$ref": "#/$defs/count"
+        },
+        "elapsed": {
+          "$ref": "#/$defs/duration"
+        }
+      }
+    },
+    "milestones": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observed": {
+          "$ref": "#/$defs/count"
+        },
+        "completed": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "verification": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observed_checks": {
+          "$ref": "#/$defs/count"
+        },
+        "completed_checks": {
+          "$ref": "#/$defs/count"
+        },
+        "repeat_eligible_checks": {
+          "$ref": "#/$defs/count"
+        },
+        "unchanged_head_repeat_checks": {
+          "$ref": "#/$defs/count"
+        },
+        "duration": {
+          "$ref": "#/$defs/duration"
+        }
+      }
+    },
+    "responses": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observed_responses": {
+          "$ref": "#/$defs/count"
+        },
+        "assessed_responses": {
+          "$ref": "#/$defs/count"
+        },
+        "receipt_only_responses": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "token_usage": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observed_invocations": {
+          "$ref": "#/$defs/count"
+        },
+        "input": {
+          "$ref": "#/$defs/tokens"
+        },
+        "output": {
+          "$ref": "#/$defs/tokens"
+        },
+        "total": {
+          "$ref": "#/$defs/tokens"
+        }
+      }
+    }
+  }
+}
