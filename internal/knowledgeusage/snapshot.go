@@ -212,6 +212,16 @@ func scanValue(d *json.Decoder, depth int) error {
 				return fmt.Errorf("duplicate or invalid JSON member")
 			}
 			seen[name] = true
+			if name == "synthetic" {
+				value, err := d.Token()
+				if err != nil {
+					return err
+				}
+				if _, ok := value.(bool); !ok {
+					return fmt.Errorf("synthetic marker must be boolean")
+				}
+				continue
+			}
 			if err := scanValue(d, depth+1); err != nil {
 				return err
 			}

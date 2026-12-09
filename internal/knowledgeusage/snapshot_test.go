@@ -47,6 +47,7 @@ func TestAggregateSnapshotAndFreshness(t *testing.T) {
 func TestStrictSchemaRejectsAmbiguousOrInconsistentInput(t *testing.T) {
 	original := string(fixture(t))
 	cases := map[string]string{
+		"null synthetic marker":    strings.Replace(original, `"synthetic": true`, `"synthetic": null`, 1),
 		"unknown field":            strings.Replace(original, `"slot": 1,`, `"slot": 1, "unexpected": "synthetic",`, 1),
 		"duplicate field":          strings.Replace(original, `"slot": 1,`, `"slot": 1, "slot": 3,`, 1),
 		"case alias":               strings.Replace(original, `"slot": 1,`, `"Slot": 1,`, 1),

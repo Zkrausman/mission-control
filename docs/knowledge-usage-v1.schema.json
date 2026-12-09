@@ -6,7 +6,7 @@
   "required": ["schema", "generated_at", "window", "providers"],
   "properties": {
     "schema": {"const": "knowledge-usage/v1"},
-    "synthetic": {"type": ["boolean", "null"]},
+    "synthetic": {"type": "boolean"},
     "generated_at": {"type": "string", "format": "date-time"},
     "window": {
       "type": "object", "additionalProperties": false,
