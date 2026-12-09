@@ -52,40 +52,101 @@ func parseCPU(input string) (Counters, bool) {
 	return c, c.Total > 0 && c.Idle <= c.Total
 }
 
-func parseRAM(input string) Reading {
-	const source = "Linux aggregate memory counters"
-	var total, available uint64
-	found := false
+// Parse only the fixed aggregate fields used by the dashboard. Duplicate,
+// malformed or overflowing fields are unavailable rather than guessed.
+func parseMemoryCapacity(input string) (Capacity, Capacity) {
+	const ramSource = "Linux MemAvailable / MemTotal"
+	const swapSource = "Linux SwapFree / SwapTotal"
+	wanted := map[string]bool{"MemTotal:": true, "MemAvailable:": true, "SwapTotal:": true, "SwapFree:": true}
+	seen := map[string]bool{}
+	counters := map[string]uint64{}
 	for _, line := range strings.Split(input, "\n") {
 		f := strings.Fields(line)
+		if len(f) == 0 || !wanted[f[0]] {
+			continue
+		}
+		key := f[0]
+		if seen[key] {
+			delete(counters, key)
+			continue
+		}
+		seen[key] = true
 		if len(f) != 3 || f[2] != "kB" {
 			continue
 		}
 		n, err := strconv.ParseUint(f[1], 10, 64)
-		if err != nil {
+		if err != nil || n > ^uint64(0)/1024 {
 			continue
 		}
-		if f[0] == "MemTotal:" {
-			total = n
-		}
-		if f[0] == "MemAvailable:" {
-			available = n
-			found = true
+		counters[key] = n * 1024
+	}
+	ram := unknownCapacity(ramSource, "Memory counters unavailable")
+	total, tOK := counters["MemTotal:"]
+	available, aOK := counters["MemAvailable:"]
+	if tOK && aOK {
+		ram = capacity(total, available, nil, ramSource)
+	}
+	swap := unknownCapacity(swapSource, "Swap counters unavailable")
+	st, stOK := counters["SwapTotal:"]
+	sf, sfOK := counters["SwapFree:"]
+	if stOK && sfOK {
+		if st == 0 && sf == 0 {
+			zero := uint64(0)
+			swap = Capacity{State: "not_configured", TotalBytes: &zero, AvailableBytes: &zero, OccupiedBytes: &zero, Source: swapSource, Reason: "No configured swap capacity"}
+		} else if st > 0 && sf <= st {
+			used := st - sf
+			swap = capacity(st, sf, &used, swapSource)
+		} else {
+			swap = unknownCapacity(swapSource, "Inconsistent swap counters")
 		}
 	}
-	if total == 0 || !found || available > total {
-		return unavailable(source, "Memory counters unavailable")
+	return ram, swap
+}
+
+func ramReading(ram Capacity) Reading {
+	const source = "Linux aggregate memory counters"
+	if available, ok := capacityPercent(ram, ram.AvailableBytes); ok {
+		return value(100-available, source)
 	}
-	return value(100*float64(total-available)/float64(total), source)
+	return unavailable(source, "Memory counters unavailable")
+}
+
+func parseRAM(input string) Reading {
+	ram, _ := parseMemoryCapacity(input)
+	return ramReading(ram)
+}
+
+const tmpfsMagic uint32 = 0x01021994
+const ramfsMagic uint32 = 0x858458f6
+
+// statfs measures the filesystem containing /tmp, not exclusive directory
+// contents. A disk-backed filesystem is not a RAM-backed temporary store.
+func tmpRAMCapacity(kind uint32, blocks, free, available uint64, blockSize int64) Capacity {
+	const source = "Linux /tmp filesystem capacity"
+	switch kind {
+	case ramfsMagic:
+		return Capacity{State: "unbounded", Source: source, Reason: "RAM-backed ramfs does not expose bounded capacity"}
+	case tmpfsMagic:
+		// Available blocks can differ from free blocks; occupied is total-free.
+		if blockSize <= 0 || blocks == 0 || free > blocks || available > free || blocks > ^uint64(0)/uint64(blockSize) {
+			return unknownCapacity(source, "Invalid tmpfs capacity counters")
+		}
+		size := uint64(blockSize)
+		used := (blocks - free) * size
+		return capacity(blocks*size, available*size, &used, source+" (tmpfs)")
+	default:
+		return Capacity{State: "not_ram_backed", Source: source, Reason: "Filesystem containing /tmp is not tmpfs or ramfs"}
+	}
 }
 
 func readPlatform() rawSample {
-	r := rawSample{cpuSource: "Linux aggregate CPU counters", ram: unavailable("Linux aggregate memory counters", "Unavailable"), gpu: unavailable("Linux DRM aggregate GPU busy", "No supported GPU busy counters"), disk: unavailable("Linux root filesystem capacity", "Unavailable")}
+	r := rawSample{resources: allUnknownCapacity("Kernel counters unavailable"), cpuSource: "Linux aggregate CPU counters", ram: unavailable("Linux aggregate memory counters", "Unavailable"), gpu: unavailable("Linux DRM aggregate GPU busy", "No supported GPU busy counters"), disk: unavailable("Linux root filesystem capacity", "Unavailable")}
 	if data, err := readBounded("/proc/stat"); err == nil {
 		r.cpu, r.cpuOK = parseCPU(data)
 	}
 	if data, err := readBounded("/proc/meminfo"); err == nil {
-		r.ram = parseRAM(data)
+		r.resources.RAM, r.resources.Swap = parseMemoryCapacity(data)
+		r.ram = ramReading(r.resources.RAM)
 	}
 	var busy float64
 	count := 0
@@ -108,6 +169,12 @@ func readPlatform() rawSample {
 	var fs syscall.Statfs_t
 	if syscall.Statfs("/", &fs) == nil && fs.Blocks > 0 && fs.Bavail <= fs.Blocks {
 		r.disk = value(100*float64(fs.Blocks-fs.Bavail)/float64(fs.Blocks), "Linux root filesystem unavailable capacity")
+	}
+	var tmp syscall.Statfs_t
+	if syscall.Statfs("/tmp", &tmp) == nil {
+		r.resources.TmpRAM = tmpRAMCapacity(uint32(tmp.Type), tmp.Blocks, tmp.Bfree, tmp.Bavail, int64(tmp.Bsize))
+	} else {
+		r.resources.TmpRAM = unknownCapacity("Linux /tmp filesystem capacity", "Filesystem counters unavailable")
 	}
 	r.pressure = readLinuxPressure()
 	return r

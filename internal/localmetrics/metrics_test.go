@@ -29,3 +29,19 @@ func TestSamplerRequiresDeltaAndCachesBoundedSamples(t *testing.T) {
 		t.Fatal("invented GPU metric")
 	}
 }
+
+func TestSamplerCarriesMeasuredResourceCapacity(t *testing.T) {
+	now := time.Unix(0, 0)
+	occupied := uint64(3) * GiB
+	s := &Sampler{clock: func() time.Time { return now }, read: func() rawSample {
+		return rawSample{resources: ResourceCapacity{
+			RAM:    capacity(16*GiB, 8*GiB, nil, "fixture"),
+			Swap:   capacity(4*GiB, GiB, &occupied, "fixture"),
+			TmpRAM: Capacity{State: "not_ram_backed"},
+		}, pressure: rawPressure{memory: StallReading{Some: &StallWindow{}, Full: &StallWindow{}}}}
+	}}
+	result := s.Read()
+	if result.Resources.RAM.AvailableBytes == nil || *result.Resources.RAM.AvailableBytes != 8*GiB || result.Resources.Swap.OccupiedBytes == nil || *result.Resources.Swap.OccupiedBytes != 3*GiB || result.Resources.Headroom.State != "observed_headroom" {
+		t.Fatalf("measurement or headroom not carried into sample: %+v", result.Resources)
+	}
+}

@@ -753,6 +753,13 @@ function updatePressureAge(){
   const age=pressureAge(sample);
   $("pressure-freshness").textContent=age==="disabled"?"Local metrics disabled":age==="unknown"?"Sample freshness unknown":`${titleCase(age)} local sample · ${metricDate(sample.observed_at)}`;
   $("pressure-freshness").className="freshness "+(age==="disabled"?"unknown":age);
+  $("resource-freshness").textContent=age==="disabled"?"Disabled":age==="unknown"?"Sample unavailable":titleCase(age)+" sample · "+metricDate(sample.observed_at);
+  $("resource-freshness").className="freshness "+(age==="disabled"?"unknown":age);
+  const resourceAdvice=MissionResources.advisory(sample,age);
+  $("resource-advice").textContent=resourceAdvice.label;
+  $("resource-advice").className="job-advice "+({critical:"job-critical",caution:"job-warn",observed_headroom:"job-low",unknown:"job-unknown"})[resourceAdvice.state];
+  const resourceReasons=$("resource-reasons");resourceReasons.replaceChildren();
+  for(const reason of resourceAdvice.reasons)resourceReasons.append(el("li","",reason));
   const usable=age==="fresh"&&p?.advisory;
   const state=usable?p.advisory.state:"unknown";
   $("heavy-job-advice").textContent=state==="caution"?"Caution · pressure observed":state==="low_observed_pressure"?"Low observed pressure · advisory":"Unknown · insufficient fresh observations";
@@ -823,6 +830,21 @@ function renderPressure(sample){
 $("pressure-refresh").addEventListener("click",()=>loadMetrics(false));
 setInterval(updatePressureAge,5000);
 
+function renderCapacityCards(sample){
+ const resources=sample?.resources||{},memory=sample?.pressure?.memory;
+ const models=[MissionResources.capacity("ram",resources.ram),MissionResources.capacity("swap",resources.swap),MissionResources.capacity("tmp",resources.tmp_ram),MissionResources.memoryPressure(memory)];
+ const root=$("capacity-cards");root.replaceChildren();
+ for(const model of models){
+  const card=el("article","pressure-card capacity-card");
+  card.append(el("div","eyebrow",model.title),el("strong","capacity-value",model.value),el("p","secondary-cell",model.detail));
+  if(Number.isFinite(model.percent)){
+   const meter=el("meter","pressure-meter");meter.min=0;meter.max=100;meter.value=model.percent;meter.setAttribute("aria-label",model.meterLabel);card.append(meter);
+  }
+  if(model.note)card.append(el("p","secondary-cell",model.note));
+  card.append(el("small","secondary-cell",model.source));root.append(card);
+ }
+}
+
 let metricsLoading=false;
 async function loadMetrics(initial=false) {
   if(metricsLoading||!state.snapshot||dashboardLocked)return;
@@ -836,7 +858,7 @@ async function loadMetrics(initial=false) {
     $("metrics-state").textContent=sample.enabled
       ? "Local OS sample · "+metricDate(sample.observed_at)+" · no process data"
       : "Disabled by default. Start with --system-metrics to opt in.";
-    for(const [key,title] of [["cpu","CPU busy"],["ram","RAM used"],["gpu","GPU busy"],["disk","Root disk pressure"]]){
+    for(const [key,title] of [["cpu","CPU busy"],["gpu","GPU busy"],["disk","Root disk pressure"]]){
       const record=sample[key];
       const card=el("article","pressure-card");
       const val=record?.percent;
@@ -848,14 +870,14 @@ async function loadMetrics(initial=false) {
       card.append(el("small","secondary-cell",record?.source||"Unknown source"));
       root.append(card);
     }
-    renderPressure(sample);
+    renderCapacityCards(sample);renderPressure(sample);
     button.disabled=!sample.enabled; $("pressure-refresh").disabled=!sample.enabled;
     if(initial&&sample.enabled&&sample.cpu?.percent===null) setTimeout(()=>loadMetrics(false),2100);
   }catch(error){
     if(epoch!==dashboardEpoch)return;
     if(error instanceof TypeError||error?.name==="AbortError"||navigator.onLine===false){lockDashboard();return}
     $("metrics-state").textContent="Local metrics unavailable; no previous readings are displayed.";
-    $("pressure-cards").replaceChildren();$("stall-trends").replaceChildren();$("paging-deltas").replaceChildren();$("paging-source").textContent="Unknown source";
+    $("pressure-cards").replaceChildren();renderCapacityCards(null);$("stall-trends").replaceChildren();$("paging-deltas").replaceChildren();$("paging-source").textContent="Unknown source";
     lastPressureSample=null;pressureRequestFailed=true;updatePressureAge();
     button.disabled=false; $("pressure-refresh").disabled=false;
   }finally{metricsLoading=false}
