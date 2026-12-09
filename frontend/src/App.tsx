@@ -199,7 +199,7 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance}:{view:View;re
 
 const DESTINATIONS=[["overview","Overview","◫"],["attention","Attention","!"],["decisions","Decisions","◇"],["operations","Resources","▤"],["knowledge","Knowledge","◎"],["map","Map","⌘"],["projects","Workspace","⊞"],["reviews","Reviews","✓"],["tasks","Tasks","▦"],["milestones","Milestones","➝"],["analytics","Analytics","▥"],["timeline","Timeline","↺"],["recent","Recent","◷"],["evidence","Evidence","≡"],["workspace","Settings","⚙"]] as const;
 function PreviewContent({appearance,layout,setLayout}:{appearance:AppearanceProps}&LayoutProps){
- const {state,refresh}=usePrivateView(),[active,setActive]=useState(()=>location.hash.slice(1)||"overview");
+ const {state,refresh}=usePrivateView(),[active,setActive]=useState(()=>{const id=location.hash.slice(1);return DESTINATIONS.some(v=>v[0]===id)?id:"overview"});
  useEffect(()=>{const onHash=()=>{const id=location.hash.slice(1);setActive(DESTINATIONS.some(v=>v[0]===id)?id:"overview")};window.addEventListener("hashchange",onHash);return()=>window.removeEventListener("hashchange",onHash)},[]);
  return <>
   <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
@@ -234,5 +234,5 @@ export default function App(){
  useEffect(()=>{const meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');if(meta)meta.content=theme.palette.background.paper},[theme.palette.background.paper]);
  useEffect(()=>{writeLayout({dense:false,hidden:workspace.hidden})},[workspace.hidden]);
  const appearance:AppearanceProps={prefs,save,mode,toggleMode:()=>setMode(m=>m==="dark"?"light":"dark"),persistent};
- return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><Box className="relay-root" sx={{"--surface":theme.palette.background.paper,"--canvas":theme.palette.background.default,"--accent":theme.palette.primary.main,"--text":theme.palette.text.primary,"--muted":theme.palette.text.secondary,"--rule":theme.palette.divider,bgcolor:"background.default",color:"text.primary",minHeight:"100vh"}}><PreviewContent appearance={appearance} layout={layout} setLayout={setLayout}/></Box></ThemeProvider>;
+ return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><Box className="relay-root" sx={{"--surface":theme.palette.background.paper,"--canvas":mode==="dark"?"#0e1110":theme.palette.background.default,"--accent":theme.palette.primary.main,"--text":theme.palette.text.primary,"--muted":theme.palette.text.secondary,"--rule":theme.palette.divider,bgcolor:mode==="dark"?"#0e1110":"background.default",color:"text.primary",minHeight:"100vh"}}><PreviewContent appearance={appearance} layout={layout} setLayout={setLayout}/></Box></ThemeProvider>;
 }
