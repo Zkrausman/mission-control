@@ -63,6 +63,9 @@ export function useSectionNavigation(enabled:boolean,layout:Layout,setLayout:Dis
   const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(sync):undefined;
   const main=document.getElementById("preview-main"),header=document.querySelector("header.relay-header");
   if(main)observer?.observe(main);if(header)observer?.observe(header);
+  // Observe each bounded section too: two panels can resize in opposite
+  // directions without changing the total main height.
+  for(const id of SECTION_IDS){const element=document.getElementById(id);if(element)observer?.observe(element)}
   return()=>{
    observer?.disconnect();window.removeEventListener("scroll",sync);window.removeEventListener("resize",sync);
    window.removeEventListener("hashchange",hashChanged);window.removeEventListener("popstate",hashChanged);
