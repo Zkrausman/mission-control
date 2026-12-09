@@ -3,3 +3,6 @@
 /github-snapshot.json
 /snapshots/
 /mission-control
+
+# Explicitly staged production-only React preview bundle (never committed).
+/internal/dashboard/static/react-preview/

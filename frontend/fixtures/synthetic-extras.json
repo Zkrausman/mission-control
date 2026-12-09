@@ -1,15 +1,223 @@
 {
   "/api/coordination": {
-    "state":"ready","read_at":"2026-12-08T08:20:00Z","updated_at":"2026-12-08T08:15:00Z",
-    "active":{"id":"demo-job-1","label":"Synthetic checks","requested_mib":4096,"state":"running","lease_until":"2026-12-08T08:35:00Z","lease_stale":false,"events":[{"at":"2026-12-08T08:00:00Z","state":"queued"},{"at":"2026-12-08T08:05:00Z","state":"reserved","lease_until":"2026-12-08T08:35:00Z"},{"at":"2026-12-08T08:10:00Z","state":"running","lease_until":"2026-12-08T08:35:00Z"}]},
-    "queue":[{"id":"demo-job-2","label":"Synthetic suite","state":"queued","lease_stale":false,"events":[{"at":"2026-12-08T08:15:00Z","state":"queued"}]}],
-    "history":[{"id":"demo-job-0","label":"Synthetic earlier check","state":"completed","lease_stale":false,"events":[{"at":"2026-12-07T08:00:00Z","state":"queued"},{"at":"2026-12-07T08:05:00Z","state":"reserved","lease_until":"2026-12-07T08:35:00Z"},{"at":"2026-12-07T08:10:00Z","state":"running","lease_until":"2026-12-07T08:35:00Z"},{"at":"2026-12-07T08:20:00Z","state":"completed"}]}]
+    "state": "ready",
+    "read_at": "2026-12-08T08:20:00Z",
+    "updated_at": "2026-12-08T08:15:00Z",
+    "active": {
+      "id": "demo-job-1",
+      "label": "Synthetic checks",
+      "requested_mib": 4096,
+      "state": "running",
+      "lease_until": "2026-12-08T08:35:00Z",
+      "lease_stale": false,
+      "events": [
+        {
+          "at": "2026-12-08T08:00:00Z",
+          "state": "queued"
+        },
+        {
+          "at": "2026-12-08T08:05:00Z",
+          "state": "reserved",
+          "lease_until": "2026-12-08T08:35:00Z"
+        },
+        {
+          "at": "2026-12-08T08:10:00Z",
+          "state": "running",
+          "lease_until": "2026-12-08T08:35:00Z"
+        }
+      ]
+    },
+    "queue": [
+      {
+        "id": "demo-job-2",
+        "label": "Synthetic suite",
+        "state": "queued",
+        "lease_stale": false,
+        "events": [
+          {
+            "at": "2026-12-08T08:15:00Z",
+            "state": "queued"
+          }
+        ]
+      }
+    ],
+    "history": [
+      {
+        "id": "demo-job-0",
+        "label": "Synthetic earlier check",
+        "state": "completed",
+        "lease_stale": false,
+        "events": [
+          {
+            "at": "2026-12-07T08:00:00Z",
+            "state": "queued"
+          },
+          {
+            "at": "2026-12-07T08:05:00Z",
+            "state": "reserved",
+            "lease_until": "2026-12-07T08:35:00Z"
+          },
+          {
+            "at": "2026-12-07T08:10:00Z",
+            "state": "running",
+            "lease_until": "2026-12-07T08:35:00Z"
+          },
+          {
+            "at": "2026-12-07T08:20:00Z",
+            "state": "completed"
+          }
+        ]
+      }
+    ]
   },
   "/api/knowledge-usage": {
-    "state":"ready","read_at":"2026-12-08T10:00:00Z","freshness":"fresh",
-    "snapshot":{"schema":"knowledge-usage/v1","synthetic":true,"generated_at":"2026-12-08T09:05:00Z","window":{"start":"2026-12-07T09:00:00Z","end":"2026-12-08T09:00:00Z"},"providers":[
-      {"slot":1,"observed_at":"2026-12-08T09:03:00Z","searches":{"lexical":24,"semantic":42,"hybrid":18,"other":0},"reviewed":{"unique_decision_groups":20,"supported":14,"partial":4,"unsupported":2,"reviewed_misses":3,"reused_decision_groups":6},"latency_p95_ms":128.4,"latency_samples":80},
-      {"slot":2,"searches":{"lexical":8,"semantic":null,"hybrid":11,"other":0},"reviewed":{"unique_decision_groups":15,"supported":7,"partial":5,"unsupported":3,"reviewed_misses":4,"reused_decision_groups":5}}],"reviewed_across_providers":{"unique_decision_groups":28,"supported":18,"partial":7,"unsupported":3,"reviewed_misses":6,"reused_decision_groups":9}}
+    "state": "ready",
+    "read_at": "2026-12-08T10:00:00Z",
+    "freshness": "fresh",
+    "snapshot": {
+      "schema": "knowledge-usage/v1",
+      "synthetic": true,
+      "generated_at": "2026-12-08T09:05:00Z",
+      "window": {
+        "start": "2026-12-07T09:00:00Z",
+        "end": "2026-12-08T09:00:00Z"
+      },
+      "providers": [
+        {
+          "slot": 1,
+          "observed_at": "2026-12-08T09:03:00Z",
+          "searches": {
+            "lexical": 24,
+            "semantic": 42,
+            "hybrid": 18,
+            "other": 0
+          },
+          "reviewed": {
+            "unique_decision_groups": 20,
+            "supported": 14,
+            "partial": 4,
+            "unsupported": 2,
+            "reviewed_misses": 3,
+            "reused_decision_groups": 6
+          },
+          "latency_p95_ms": 128.4,
+          "latency_samples": 80
+        },
+        {
+          "slot": 2,
+          "searches": {
+            "lexical": 8,
+            "semantic": null,
+            "hybrid": 11,
+            "other": 0
+          },
+          "reviewed": {
+            "unique_decision_groups": 15,
+            "supported": 7,
+            "partial": 5,
+            "unsupported": 3,
+            "reviewed_misses": 4,
+            "reused_decision_groups": 5
+          }
+        }
+      ],
+      "reviewed_across_providers": {
+        "unique_decision_groups": 28,
+        "supported": 18,
+        "partial": 7,
+        "unsupported": 3,
+        "reviewed_misses": 6,
+        "reused_decision_groups": 9
+      }
+    }
   },
-  "/api/system-metrics": {"enabled":false,"cpu":{"percent":null,"source":"Synthetic disabled"},"ram":{"percent":null,"source":"Synthetic disabled"},"gpu":{"percent":null,"source":"Synthetic disabled"},"disk":{"percent":null,"source":"Synthetic disabled"},"pressure":{"cpu":{},"memory":{},"io":{},"history":[],"paging":{},"advisory":{"state":"unknown","reasons":["Local metrics disabled in demo"]}}}
+  "/api/system-metrics": {
+    "enabled": false,
+    "cpu": {
+      "percent": null,
+      "source": "Synthetic disabled"
+    },
+    "ram": {
+      "percent": null,
+      "source": "Synthetic disabled"
+    },
+    "gpu": {
+      "percent": null,
+      "source": "Synthetic disabled"
+    },
+    "disk": {
+      "percent": null,
+      "source": "Synthetic disabled"
+    },
+    "pressure": {
+      "cpu": {},
+      "memory": {},
+      "io": {},
+      "history": [],
+      "paging": {},
+      "advisory": {
+        "state": "unknown",
+        "reasons": [
+          "Local metrics disabled in demo"
+        ]
+      }
+    }
+  },
+  "/api/delivery-evidence": {
+    "state": "ready",
+    "read_at": "2026-12-08T10:00:00Z",
+    "freshness": "fresh",
+    "snapshot": {
+      "schema": "delivery-evidence/v1",
+      "synthetic": true,
+      "generated_at": "2026-12-08T09:00:00Z",
+      "window": {
+        "start": "2026-12-07T00:00:00Z",
+        "end": "2026-12-08T08:00:00Z"
+      },
+      "work": {
+        "observed_items": 12,
+        "completed_items": 7,
+        "stalled_items": 2,
+        "elapsed": {
+          "samples": 5,
+          "total_ms": 5400000
+        }
+      },
+      "milestones": {
+        "observed": 4,
+        "completed": 1
+      },
+      "verification": {
+        "observed_checks": 10,
+        "completed_checks": 9,
+        "repeat_eligible_checks": 6,
+        "unchanged_head_repeat_checks": 2,
+        "duration": {
+          "samples": 8,
+          "total_ms": 780000
+        }
+      },
+      "responses": {
+        "observed_responses": 8,
+        "assessed_responses": 6,
+        "receipt_only_responses": 0
+      },
+      "token_usage": {
+        "observed_invocations": 5,
+        "input": {
+          "samples": 3,
+          "total_tokens": 7200
+        },
+        "output": {
+          "samples": 3,
+          "total_tokens": 1800
+        },
+        "total": {
+          "samples": 0,
+          "total_tokens": null
+        }
+      }
+    }
+  }
 }

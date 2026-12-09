@@ -16,11 +16,14 @@ private account access. No live replacement until all cutover blockers close.
 | Milestone map | Show only declared prerequisites with bounded lanes; omitted nodes explicitly noted; no inference | Focused dependency test; bounded SVG arrows and node inspector implemented; visual parity outstanding |
 | Analytics / timeline | Comparable lifecycle pairs only; absent duration unknown; recurring blockers rely on histories; ordered timestamps including undated | Focused model tests; visual review outstanding |
 | Resources | Explicit local sample, unavailable versus zero, capacity and PSI, stale warnings never imply clearance | Focused parser/warning tests and reviewed capacity contract; browser state cycle outstanding |
-| Coordination | Disabled/unknown honest, FIFO ordering, single held slot, overdue lease never released, terminal history; no execution | Focused fixture test and independent backend review; integrated API acceptance outstanding |
-| Knowledge aggregates | Strict schema, nullable versus measured zero, complete mode coverage only; union supplied explicitly, no provider identity/raw records | Focused fixture test and independent backend review; operator input separately validated locally |
-| Layout / named views | Density and allowlisted panel IDs only persist; names/filters remain session-only; restore hidden panels via nav | Focused preference normalization; independent delta review; full legacy saved view parity outstanding |
+| Coordination | Disabled/unknown honest, FIFO ordering, single held slot, overdue lease never released, terminal history; no execution | Focused fixture test and independent backend review; recorded lifecycle timing and queue pagination covered; integrated API acceptance outstanding |
+| Knowledge aggregates | Strict schema, nullable versus measured zero, complete mode coverage only; union supplied explicitly, no provider identity/raw records | Focused fixture test and independent backend review; explicit operator input checked independently: invalid input fails closed; producer must supply schema-valid replacement (no private detail in repo) |
+| Layout / named views | Density and allowlisted panel IDs only persist; names/filters remain session-only; restore hidden panels via nav | Focused preference normalization; independent delta review; saved attention and evidence filter reconciliation tested; browser parity outstanding |
 | Privacy lifecycle | GET-only same-origin no-store, response bounds/deadline; hide/offline/pagehide and passive health failure discard private UI; no API cache | Source review and worker contract tests; browser lifecycle outstanding |
+| Delivery evidence contract | Separate versioned schema (#21), explicit coverage/null, measured elapsed and direct tokens only; no inferred rates or ownership | Focused model/fixture tests; runtime optional loader/API deferred |
 | Public artifact | Synthetic marker excluded from production output; Go API unchanged; exact-head hosted typecheck, tests, build, budgets | Hosted CI required at each head |
+
+**Round 1 initiated:** source/contract and focused fixture checks in the current candidate; hosted CI stages the generic build and verifies in-memory HTTP serving. Findings are tracked independently from private input.
 
 Round 1 remediation uses normal forward commits or small independently reviewed
 PRs. Re-run focused ordinary tests and exact-head hosted CI after each delta.

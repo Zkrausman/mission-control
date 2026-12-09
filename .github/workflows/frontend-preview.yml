@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - 'frontend/**'
+      - 'internal/dashboard/react_preview*.go'
+      - 'internal/dashboard/handler.go'
       - '.github/workflows/frontend-preview.yml'
   pull_request:
     paths:
       - 'frontend/**'
+      - 'internal/dashboard/react_preview*.go'
+      - 'internal/dashboard/handler.go'
       - '.github/workflows/frontend-preview.yml'
 
 permissions:
@@ -31,6 +35,12 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run budget
+      - run: node scripts/stage-preview.mjs
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - run: MC_TEST_PREVIEW_EMBED=1 go test -p 1 ./internal/dashboard -run '^(TestEmbeddedReactPreviewWhenStaged|TestReactPreviewServedAlongsideRoot)$'
+        working-directory: .
       - uses: actions/upload-artifact@v4
         with:
           name: mission-control-react-preview

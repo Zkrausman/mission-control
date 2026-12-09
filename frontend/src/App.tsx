@@ -10,9 +10,9 @@ import {missionTheme,type Mode} from "./theme.ts";
 import {usePrivateView} from "./usePrivateView.ts";
 import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
 import {Operations,Knowledge} from "./Operations.tsx";
-import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline,OwnerDecisions,RecentChanges} from "./Portfolio.tsx";
+import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline,OwnerDecisions,RecentChanges,FleetRecords} from "./Portfolio.tsx";
 import {PreviewInstall} from "./PreviewInstall.tsx";
-import {LAYOUT_KEY,PANELS,normalizeLayout,readPreference,writeLayout,type Layout} from "./preferences.ts";
+import {LAYOUT_KEY,PANELS,normalizeLayout,readPreference,writeLayout,reconcileFilters,reconcileAttention,EMPTY_ATTENTION,saveView,type Layout,type AttentionFilters,type SessionView} from "./preferences.ts";
 import "./preview.css";
 
 const title=(value:string)=>value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
@@ -73,7 +73,8 @@ function HealthMatrix({view,age,select}:{view:View;age:"fresh"|"stale"|"unknown"
  </Paper>;
 }
 function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filters:Filters;setFilters:Dispatch<SetStateAction<Filters>>}){
- const items=useMemo(()=>filterEvidence(view,filters),[view,filters]);
+ const items=useMemo(()=>filterEvidence(view,filters),[view,filters]),[page,setPage]=useState(0),pages=Math.max(1,Math.ceil(items.length/25)),p=Math.min(page,pages-1);
+ useEffect(()=>setPage(0),[filters.project,filters.status,filters.query]);
  const projectNames=useMemo(()=>new Map(view.projects.map(p=>[p.id,p.name])),[view.projects]);
  return <Paper component="section" id="evidence" aria-labelledby="evidence-heading" variant="outlined" sx={{p:{xs:2,sm:3},minWidth:0,scrollMarginTop:"120px"}}>
   <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",alignItems:{xs:"flex-start",sm:"center"},gap:1}}>
@@ -92,7 +93,7 @@ function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filte
    <TableContainer role="region" aria-label="Scrollable CI and test evidence" tabIndex={0}>
     <Table size="small" sx={{minWidth:980}} aria-label="CI and test evidence"><TableHead><TableRow>
      {["Project / check","Kind","Reported","Exact-head status","Revision","Observed","Source"].map(label=><TableCell key={label}>{label}</TableCell>)}
-    </TableRow></TableHead><TableBody>{items.map(e=><TableRow key={e.id}>
+    </TableRow></TableHead><TableBody>{items.slice(p*25,(p+1)*25).map(e=><TableRow key={e.id}>
      <TableCell component="th" scope="row"><Typography variant="caption" color="text.secondary">{projectNames.get(e.projectID)||"Unknown project"}</Typography><Typography variant="body2" sx={{fontWeight:650}}>{e.name}</Typography></TableCell>
      <TableCell>{title(e.kind)}</TableCell><TableCell><StatusChip status={e.reported}/></TableCell><TableCell><StatusChip status={e.current}/></TableCell>
      <TableCell><Typography variant="body2">{e.relation==="current"?"Exact head":e.relation==="historical"?"Historical":"Unverified"}</Typography><Typography variant="caption" color="text.secondary">{e.headSHA?.slice(0,12)||"Unknown"}</Typography></TableCell>
@@ -100,11 +101,13 @@ function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filte
      <TableCell><Source e={e}/></TableCell>
     </TableRow>)}</TableBody></Table>
    </TableContainer>}
+  {items.length>0&&<div className="ops-heading"><Button size="small" disabled={p===0} onClick={()=>setPage(p-1)}>Previous evidence</Button><Typography variant="caption">Page {p+1}/{pages}</Typography><Button size="small" disabled={p===pages-1} onClick={()=>setPage(p+1)}>Next evidence</Button></div>}
  </Paper>;
 }
 function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
- const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[layout,setLayout]=useState<Layout>(()=>readPreference(LAYOUT_KEY,normalizeLayout)),[saved,setSaved]=useState<{name:string;filters:Filters;layout:Layout}[]>([]),[name,setName]=useState("");
+ const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[layout,setLayout]=useState<Layout>(()=>readPreference(LAYOUT_KEY,normalizeLayout)),[saved,setSaved]=useState<SessionView[]>([]),[name,setName]=useState(""),[attentionFilters,setAttentionFilters]=useState<AttentionFilters>(EMPTY_ATTENTION);
+ useEffect(()=>{setFilters(f=>reconcileFilters(f,view));setAttentionFilters(f=>reconcileAttention(f,view))},[view]);
  useEffect(()=>{writeLayout(layout)},[layout]);
  useEffect(()=>{
   const reveal=()=>{const id=location.hash.slice(1);if(!PANELS.some(p=>p===id))return;setLayout(l=>l.hidden.includes(id as Layout["hidden"][number])?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}))};
@@ -127,7 +130,7 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
    if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.target instanceof Element&&event.target.matches("input,textarea,select,button,[contenteditable]"))return;
    if(event.key==="/"&&!event.altKey){event.preventDefault();document.getElementById("preview-search")?.focus()}
    if(event.altKey&&event.shiftKey){
-    const target=({Digit1:"overview",Digit2:"attention",Digit3:"evidence",Digit4:"projects",Digit5:"projects",Digit6:"map",Digit7:"operations",Digit8:"workspace",Digit9:"decisions"} as Record<string,string>)[event.code];
+    const target=({Digit1:"overview",Digit2:"attention",Digit3:"evidence",Digit4:"reviews",Digit5:"tasks",Digit6:"milestones",Digit7:"operations",Digit8:"workspace",Digit9:"decisions"} as Record<string,string>)[event.code];
     if(target){event.preventDefault();if(location.hash==="#"+target)window.dispatchEvent(new HashChangeEvent("hashchange"));else location.hash=target;requestAnimationFrame(()=>document.getElementById(target+"-heading")?.focus())}
    }
   };
@@ -162,16 +165,19 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   </Box>
   {age!=="fresh"&&<Alert severity="warning" variant="outlined">Last supplied observations only. Snapshot age or refresh state does not establish current readiness.</Alert>}
   <HealthMatrix view={view} age={age} select={select}/>
-  <AttentionPanel view={view} now={now} select={select}/>
+  <AttentionPanel view={view} now={now} select={select} filters={attentionFilters} setFilters={setAttentionFilters}/>
   <OwnerDecisions view={view} now={now} select={select}/>
   <div id="panel-recent" hidden={layout.hidden.includes("recent")}><RecentChanges view={view} now={now} select={select}/></div>
   <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
   <div id="panel-knowledge" hidden={layout.hidden.includes("knowledge")}>{<Knowledge/>}</div>
   <div id="panel-map" hidden={layout.hidden.includes("map")}>{<MissionMap view={view} now={now} select={select}/>}</div>
+  <FleetRecords view={view} now={now} select={select} filters={filters} kind="reviews"/>
+  <FleetRecords view={view} now={now} select={select} filters={filters} kind="tasks"/>
+  <div id="panel-milestones" hidden={layout.hidden.includes("milestones")}><FleetRecords view={view} now={now} select={select} filters={filters} kind="milestones"/></div>
   <ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/>
   <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
   <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
-  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{const next={name:name.trim(),filters:{...filters},layout:normalizeLayout(layout)};setSaved(old=>old.some(v=>v.name===next.name)?old.map(v=>v.name===next.name?next:v):[...old,next]);setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters({...s.filters});setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
+  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
   <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters}/>
   <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1–9 navigate · / search</Typography>
  </Stack>;
@@ -184,7 +190,7 @@ function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
   <Paper component="header" square elevation={0} sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
    <Container maxWidth="xl"><Box className="preview-toolbar">
     <Stack direction="row" sx={{gap:1.25,alignItems:"center"}}><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography sx={{fontWeight:750}}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
-    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" className="preview-nav">{[["overview","Overview"],["attention","Attention"],["decisions","Decisions"],["operations","Resources"],["knowledge","Knowledge"],["map","Map"],["projects","Projects"],["analytics","Analytics"],["timeline","Timeline"],["recent","Recent"],["evidence","Evidence"]].map(([id,label])=><Button key={id} href={"#"+id} onClick={()=>{if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}} size="small">{label}</Button>)}</Box>}
+    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" className="preview-nav">{[["overview","Overview"],["attention","Attention"],["decisions","Decisions"],["operations","Resources"],["knowledge","Knowledge"],["map","Map"],["projects","Projects"],["reviews","Reviews"],["tasks","Tasks"],["milestones","Milestones"],["analytics","Analytics"],["timeline","Timeline"],["recent","Recent"],["evidence","Evidence"]].map(([id,label])=><Button key={id} href={"#"+id} onClick={()=>{if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}} size="small">{label}</Button>)}</Box>}
     <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
    </Box></Container>
   </Paper>

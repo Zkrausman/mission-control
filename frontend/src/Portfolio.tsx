@@ -1,9 +1,10 @@
-import {useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useState,type ReactNode, type Dispatch, type SetStateAction} from "react";
 import {Alert,Box,Button,Chip,Link,Paper,TextField,Typography} from "@mui/material";
 import {useAcknowledgements} from "./useAcknowledgements.ts";
 import {attention,analytics,missionMap,timeline,type AttentionReason} from "./domain.ts";
-import {sourceLink,observationFreshness,type View,type Provenance,type Observation,type Work,type Decision,type PullRequest} from "./model.ts";
+import {sourceLink,observationFreshness,type View,type Provenance,type Observation,type Work,type Decision,type PullRequest,type HistoryEvent,type Filters} from "./model.ts";
 
+import type {AttentionFilters} from "./preferences.ts";
 const title=(v:string)=>v.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const time=(v?:string)=>v?new Date(v).toLocaleString():"Unknown time";
 const reasons:AttentionReason[]=["failed","owner","blocked","review","stale"];
@@ -24,29 +25,48 @@ function Source({p}:{p:Provenance}){
 function ProjectLink({view,id,select}:{view:View;id:string;select:(id:string)=>void}){
  return <Button size="small" onClick={()=>select(id)} sx={{textAlign:"left",justifyContent:"flex-start",overflowWrap:"anywhere",p:.5}}>{view.projects.find(p=>p.id===id)?.name||"Unknown project"}</Button>
 }
-export function AttentionPanel({view,now,select}:{view:View;now:number;select:(id:string)=>void}){
- const rows=useMemo(()=>attention(view,now),[view,now]),[reason,setReason]=useState(""),[project,setProject]=useState(""),[include,setInclude]=useState(false),[page,setPage]=useState(0);
+export function AttentionPanel({view,now,select,filters,setFilters}:{view:View;now:number;select:(id:string)=>void;filters:AttentionFilters;setFilters:Dispatch<SetStateAction<AttentionFilters>>}){
+ const rows=useMemo(()=>attention(view,now),[view,now]),{reason,project,include}=filters,[page,setPage]=useState(0);
+ useEffect(()=>setPage(0),[reason,project,include]);
  const ack=useAcknowledgements(rows.map(r=>r.key),view.refreshState==="ready");
  const filtered=rows.filter(r=>(!reason||r.reason===reason)&&(!project||r.projectID===project)&&(include||!ack.isAcknowledged(r.key))),pages=Math.max(1,Math.ceil(filtered.length/15)),p=Math.min(page,pages-1);
  return <Section id="attention" eyebrow="EXCEPTIONS / OWNER ATTENTION" heading="Attention inbox">
   <Typography color="text.secondary" variant="body2">Read-only observations, not live alerts or approval actions. Acknowledgements {ack.persistent?"persist only as bounded opaque fingerprints in this browser":"are session-only"} and do not change supplied records.</Typography>
-  <div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/><label className="preview-select-label">Reason<select className="preview-select" value={reason} onChange={e=>{setReason(e.target.value);setPage(0)}}><option value="">All reasons</option>{reasons.map(r=><option key={r} value={r}>{reasonLabels[r]}</option>)}</select></label><label><input type="checkbox" checked={include} onChange={e=>{setInclude(e.target.checked);setPage(0)}}/> Include acknowledged</label><Button onClick={ack.clear} disabled={!ack.count}>Clear acknowledgements</Button></div>
+  <div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>setFilters(f=>({...f,project:v}))}/><label className="preview-select-label">Reason<select className="preview-select" value={reason} onChange={e=>setFilters(f=>({...f,reason:e.target.value as AttentionFilters["reason"]}))}><option value="">All reasons</option>{reasons.map(r=><option key={r} value={r}>{reasonLabels[r]}</option>)}</select></label><label><input type="checkbox" checked={include} onChange={e=>setFilters(f=>({...f,include:e.target.checked}))}/> Include acknowledged</label><Button onClick={ack.clear} disabled={!ack.count}>Clear acknowledgements</Button></div>
   <Typography variant="caption" color="text.secondary">{filtered.length} shown by filters · {rows.length} supplied attention items</Typography>
   {filtered.length?<><ul className="ops-jobs">{filtered.slice(p*15,(p+1)*15).map(r=><li key={r.key} className="ops-job"><div className="ops-heading"><Chip size="small" color={r.reason==="failed"?"error":r.reason==="stale"?"default":"warning"} variant="outlined" label={reasonLabels[r.reason]}/><ProjectLink view={view} id={r.projectID} select={select}/></div><Typography sx={{fontWeight:700,overflowWrap:"anywhere"}}>{r.title}</Typography><Typography variant="caption" color="text.secondary">{title(r.status)} · {time(r.at)}</Typography><div><Source p={r.provenance}/></div><Button size="small" disabled={!ack.ready} onClick={()=>ack.toggle(r.key)}>{ack.isAcknowledged(r.key)?"Undo local acknowledgement":"Acknowledge locally"}</Button></li>)}</ul><Page page={p} pages={pages} set={setPage}/></>:<Alert severity="info" sx={{mt:1}}>No matching supplied attention observations. This does not establish readiness.</Alert>}
  </Section>
 }
-function RecordList({label,items,view,now}:{label:string;items:Observation[];view:View;now:number}){
+function WorkHistory({history}:{history:HistoryEvent[]}){
+ const [open,setOpen]=useState(false);
+ return <details className="ops-details" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{history.length} history observations</summary>{open&&<ol>{history.map((h,i)=><li key={i}><b>{title(h.status)}</b> · {time(h.at)} {h.note&&<p>{h.note}</p>}<div><Source p={h.provenance}/></div></li>)}</ol>}</details>
+}
+function RecordRows({items,view,now,select}:{items:Observation[];view:View;now:number;select?:(id:string)=>void}){
  const [page,setPage]=useState(0),pages=Math.max(1,Math.ceil(items.length/8)),p=Math.min(page,pages-1);
- return <details className="ops-details"><summary>{label} · {items.length} supplied</summary>{!items.length?<Typography variant="body2" color="text.secondary">No observations supplied.</Typography>:<><ul className="ops-jobs">{items.slice(p*8,(p+1)*8).map(r=>{
+ return !items.length?<Typography variant="body2" color="text.secondary">No matching observations supplied.</Typography>:<><ul className="ops-jobs">{items.slice(p*8,(p+1)*8).map(r=>{
   const work=r as Partial<Work>,decision=r as Partial<Decision>,pr=r as Partial<PullRequest>;
-  return <li className="ops-job" key={r.id}><div className="ops-heading"><Typography sx={{fontWeight:700,overflowWrap:"anywhere"}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div><Typography variant="caption" color="text.secondary">{title(observationFreshness(r.observedAt,now))} · {time(r.observedAt)}</Typography><div><Source p={r.provenance}/></div>
+  return <li className="ops-job" key={r.id}><div className="ops-heading"><Typography sx={{fontWeight:700,overflowWrap:"anywhere"}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div>{select&&<ProjectLink view={view} id={r.projectID} select={select}/>}<Typography variant="caption" color="text.secondary">{title(observationFreshness(r.observedAt,now))} · {time(r.observedAt)}</Typography><div><Source p={r.provenance}/></div>
   {work.stalledSince&&<Typography variant="body2">Stalled since {time(work.stalledSince)}</Typography>}{work.dueAt&&<Typography variant="body2">Supplied due date {time(work.dueAt)}</Typography>}
   {!!work.dependsOn?.length&&<Typography variant="body2">Declared prerequisites: {work.dependsOn.map(id=>view.milestones.find(m=>m.id===id)?.title||"Unknown milestone").join(", ")}</Typography>}
-  {!!work.history?.length&&<details className="ops-details"><summary>{work.history.length} history observations</summary><ol>{work.history.map((h,i)=><li key={i}><b>{title(h.status)}</b> · {time(h.at)} {h.note&&<p>{h.note}</p>}<div><Source p={h.provenance}/></div></li>)}</ol></details>}
+  {!!work.history?.length&&<WorkHistory history={work.history}/>}
   {decision.rationale&&<Typography variant="body2">Rationale: {decision.rationale}</Typography>}{decision.scope&&<Typography variant="body2">Scope: {decision.scope}</Typography>}{decision.approvalURL&&<Link href={decision.approvalURL} target="_blank" rel="noopener noreferrer">Open supplied official page (read-only link)</Link>}
-  {pr.openedAt&&<Typography variant="caption" component="p">Opened {time(pr.openedAt)} · merged {time(pr.mergedAt)} · review requested {time(pr.reviewRequestedAt)} · reviewed {time(pr.reviewedAt)}</Typography>}
+  {(pr.openedAt||pr.mergedAt||pr.reviewRequestedAt||pr.reviewedAt)&&<Typography variant="caption" component="p">Opened {time(pr.openedAt)} · merged {time(pr.mergedAt)} · review requested {time(pr.reviewRequestedAt)} · reviewed {time(pr.reviewedAt)}</Typography>}
   </li>
- })}</ul><Page page={p} pages={pages} set={setPage}/></>}</details>
+ })}</ul><Page page={p} pages={pages} set={setPage}/></>
+}
+function RecordList({label,items,view,now}:{label:string;items:Observation[];view:View;now:number}){
+ const [open,setOpen]=useState(false);
+ return <details className="ops-details" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{label} · {items.length} supplied</summary>{open&&<RecordRows items={items} view={view} now={now}/>}</details>
+}
+export function FleetRecords({view,now,select,filters,kind}:Props&{filters:Filters;kind:"reviews"|"tasks"|"milestones"}){
+ const [state,setState]=useState(""),items=view[kind],q=filters.query.trim().toLowerCase(),names=new Map(view.projects.map(p=>[p.id,p.name])),states=kind==="reviews"?["approved","changes_requested","pending","unknown"]:["open","in_progress","stalled","awaiting_owner","done","unknown"];
+ const rows=items.filter(r=>(!filters.project||r.projectID===filters.project)&&(!state||r.status===state)&&(!q||[r.title,names.get(r.projectID),r.provenance.source,r.provenance.reference].some(v=>v?.toLowerCase().includes(q))));
+ if(kind==="milestones"){const due=(r:Observation)=>{const t=Date.parse((r as Work).dueAt||"");return Number.isFinite(t)?t:Infinity};rows.sort((a,b)=>due(a)-due(b)||a.title.localeCompare(b.title))}
+ return <Section id={kind} eyebrow="FLEET / SUPPLIED RECORDS" heading={title(kind)}>
+  <Typography variant="body2" color="text.secondary">{rows.length} matching of {items.length} supplied · uses workspace project and text filters. State is observation-specific, not exact-head CI status.</Typography>
+  <div className="ops-filter"><label className="preview-select-label">Observed state<select className="preview-select" value={state} onChange={e=>setState(e.target.value)}><option value="">All states</option>{states.map(s=><option key={s} value={s}>{title(s)}</option>)}</select></label><Button href="#evidence">Edit workspace filters</Button></div>
+  <RecordRows key={JSON.stringify([filters.project,filters.query,state])} items={rows} view={view} now={now} select={select}/>
+ </Section>
 }
 export function ProjectDetail({view,now,id,select,showEvidence}:Props&{id:string;showEvidence:(id:string)=>void}){
  const project=view.projects.find(p=>p.id===id)||view.projects[0];
