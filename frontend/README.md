@@ -137,6 +137,10 @@ focus behavior, reduced motion, contrast, mobile/desktop layout, actual
 private HTTPS access, cache exclusion, disconnect/reconnect, handset
 installability and performance in the exclusive acceptance slot.
 
+## Relay visual adoption
+
+See [Relay visual adoption](RELAY.md) for the approved palettes, shared appearance controls, font notices, and the separate post-adoption browser acceptance gate.
+
 ## Verification and budgets
 
 The focused pure-model tests run without third-party installation

@@ -14,15 +14,15 @@ function run(scope){
  const handlers={},cached=[],deleted=[],origin="https://example.invalid";
  const cache={addAll:async requests=>cached.push(...requests.map(r=>r.url)),match:async path=>({path})};
  const self={registration:{scope:origin+scope},location:{origin},addEventListener:(n,fn)=>handlers[n]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
- vm.runInNewContext(script,{self,URL,Request:class{constructor(url){this.url=url}},caches:{open:async()=>cache,keys:async()=>["legacy-root","mission-control-react-preview-offline-old"],delete:async n=>deleted.push(n)},fetch:async()=>{throw Error("offline")},Response:{error:()=>null}});
+ vm.runInNewContext(script,{self,URL,Request:class{constructor(url){this.url=url}},caches:{open:async()=>cache,keys:async()=>["legacy-root","mission-control-react-preview-offline-v1","mission-control-react-preview-offline-old"],delete:async n=>deleted.push(n)},fetch:async()=>{throw Error("offline")},Response:{error:()=>null}});
  const dispatch=async(name,request)=>{let result;handlers[name]({request,waitUntil:p=>result=p,respondWith:p=>result=p});return await result};
  return {cached,deleted,dispatch,request:(path,mode="cors",method="GET")=>({url:origin+path,mode,method})};
 }
 test("preview worker caches only generic assets and never intercepts private API, root or other static assets",async()=>{
  const w=run("/react-preview/");await w.dispatch("install");await w.dispatch("activate");
  assert.deepEqual(w.cached,["/react-preview/preview-offline.html","/react-preview/preview-offline.css","/react-preview/preview-icons/icon-192.png"]);
- assert.deepEqual(w.deleted,["mission-control-react-preview-offline-old"]);
- for(const path of ["/api/view","/api/coordination","/api/knowledge-usage","/api/system-metrics","/api/delivery-evidence","/api/health","/","/react-preview/assets/app.js"])assert.equal(await w.dispatch("fetch",w.request(path)),undefined);
+ assert.deepEqual(w.deleted,["mission-control-react-preview-offline-v1","mission-control-react-preview-offline-old"]);
+ for(const path of ["/api/view","/api/coordination","/api/knowledge-usage","/api/system-metrics","/api/delivery-evidence","/api/health","/","/react-preview/assets/app.js","/react-preview/assets/inter-hash.woff2","/react-preview/preview-font-licenses/inter.txt"])assert.equal(await w.dispatch("fetch",w.request(path)),undefined);
  assert.equal(await w.dispatch("fetch",w.request("/","navigate")),undefined);
  assert.equal((await w.dispatch("fetch",w.request("/react-preview/","navigate"))).path,"/react-preview/preview-offline.html");
  const wrong=run("/");await wrong.dispatch("install");await wrong.dispatch("activate");assert.deepEqual(wrong.cached,[]);assert.deepEqual(wrong.deleted,[]);
