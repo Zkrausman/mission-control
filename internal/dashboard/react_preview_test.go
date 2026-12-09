@@ -27,6 +27,8 @@ func cspNonce(w *httptest.ResponseRecorder) string {
 }
 func TestReactPreviewRoute(t *testing.T) {
 	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte(previewIndexTest)}, "assets/index-example.js": &fstest.MapFile{Data: []byte("export {};")}, "preview-manifest.webmanifest": &fstest.MapFile{Data: []byte("{}")}, "preview-sw.js": &fstest.MapFile{Data: []byte("// generic worker")}, "preview-offline.html": &fstest.MapFile{Data: []byte("<p>Unavailable</p>")}, "assets/inter-example.woff2": &fstest.MapFile{Data: []byte("generic font fixture")}, "preview-font-licenses/inter.txt": &fstest.MapFile{Data: []byte("generic license fixture")}}
+	files["preview-icons/mission-control.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)}
+	files["preview-icons/favicon.ico"] = &fstest.MapFile{Data: []byte{0, 0, 1, 0}}
 	h := securityHeaders(reactPreviewHandler(files))
 	w := requestPreview(h, http.MethodGet, reactPreviewPrefix)
 	nonce := cspNonce(w)
@@ -42,6 +44,11 @@ func TestReactPreviewRoute(t *testing.T) {
 		if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatalf("asset serving failed: %s", path)
 		}
+	}
+	svg := requestPreview(h, http.MethodGet, reactPreviewPrefix+"preview-icons/mission-control.svg")
+	ico := requestPreview(h, http.MethodGet, reactPreviewPrefix+"preview-icons/favicon.ico")
+	if svg.Code != 200 || svg.Header().Get("Content-Type") != "image/svg+xml" || ico.Code != 200 || ico.Header().Get("Content-Type") != "image/vnd.microsoft.icon" {
+		t.Fatal("preview icon types unavailable")
 	}
 	font := requestPreview(h, http.MethodGet, reactPreviewPrefix+"assets/inter-example.woff2")
 	if font.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(w2.Header().Get("Content-Security-Policy"), "font-src 'self'") {

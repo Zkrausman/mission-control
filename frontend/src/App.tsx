@@ -10,6 +10,8 @@ import {missionTheme,type Mode} from "./theme.ts";
 import {readAppearance,persistAppearance,normalizeAppearance,appearanceMode,type Appearance} from "./relay.ts";
 import {HeaderAppearance,AppearanceSettings} from "./RelayAppearance.tsx";
 import {attention} from "./domain.ts";
+import {DESTINATIONS} from "./navigation.ts";
+import {useSectionNavigation} from "./useSectionNavigation.ts";
 import {usePrivateView} from "./usePrivateView.ts";
 import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
 import {Operations,Knowledge} from "./Operations.tsx";
@@ -109,19 +111,10 @@ function EvidenceTable({view,now,filters,setFilters,inspect}:{view:View;now:numb
 }
 type AppearanceProps={prefs:Appearance;save:(v:Appearance)=>void;mode:Mode;persistent:boolean};
 type LayoutProps={layout:Layout;setLayout:Dispatch<SetStateAction<Layout>>};
-function ReadyDashboard({view,refresh,layout,setLayout,appearance}:{view:View;refresh:()=>void;appearance:AppearanceProps}&LayoutProps){
+function ReadyDashboard({view,refresh,layout,setLayout,appearance,navigate}:{view:View;refresh:()=>void;appearance:AppearanceProps;navigate:(id:string)=>void}&LayoutProps){
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
  const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[selectedEvidence,setSelectedEvidence]=useState(""),[saved,setSaved]=useState<SessionView[]>([]),[name,setName]=useState(""),[attentionFilters,setAttentionFilters]=useState<AttentionFilters>(EMPTY_ATTENTION);
  useEffect(()=>{setFilters(f=>reconcileFilters(f,view));setAttentionFilters(f=>reconcileAttention(f,view))},[view]);
- useEffect(()=>{
-  const reveal=()=>{const id=location.hash.slice(1);if(!PANELS.some(p=>p===id))return;setLayout(l=>l.hidden.includes(id as Layout["hidden"][number])?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}))};
-  window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal);
- },[setLayout]);
- const navigate=(id:string)=>{
-  if(location.hash!=="#"+id){history.replaceState(null,"","#"+id);window.dispatchEvent(new HashChangeEvent("hashchange"))}
-  if(PANELS.some(p=>p===id))setLayout(l=>l.hidden.some(p=>p===id)?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);
-  requestAnimationFrame(()=>{document.getElementById(id)?.scrollIntoView({block:"start"});document.getElementById(id+"-heading")?.focus({preventScroll:true})});
- };
  const choose=(id:string)=>{setProject(id);setSelectedEvidence("")},select=(id:string)=>{choose(id);navigate("projects")},inspect=(id:string,projectID:string)=>{setProject(projectID);setSelectedEvidence(id);navigate("projects")},showEvidence=(id:string)=>{setFilters({...EMPTY_FILTERS,project:id});navigate("evidence")};
  const c=useMemo(()=>counts(view.evidence),[view.evidence]),firstAttention=attention(view,now)[0];
  const age=freshness(view,now);
@@ -139,11 +132,11 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance}:{view:View;re
    if(event.key==="/"&&!event.altKey){event.preventDefault();document.getElementById("preview-search")?.focus()}
    if(event.altKey&&event.shiftKey){
     const target=({Digit1:"overview",Digit2:"attention",Digit3:"evidence",Digit4:"reviews",Digit5:"tasks",Digit6:"milestones",Digit7:"operations",Digit8:"workspace",Digit9:"decisions"} as Record<string,string>)[event.code];
-    if(target){event.preventDefault();if(location.hash==="#"+target)window.dispatchEvent(new HashChangeEvent("hashchange"));else location.hash=target;requestAnimationFrame(()=>document.getElementById(target+"-heading")?.focus())}
+    if(target){event.preventDefault();navigate(target)}
    }
   };
   document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);
- },[]);
+ },[navigate]);
  return <Stack spacing={layout.dense?1:2.5} className={layout.dense?"compact-preview":""}>
   <Box id="overview" component="section" aria-labelledby="overview-heading" className="relay-overview ops-section">
    <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",gap:2,alignItems:{xs:"flex-start",sm:"center"}}}>
@@ -181,37 +174,35 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance}:{view:View;re
   <HealthMatrix view={view} age={age} select={select}/>
   <AttentionPanel view={view} now={now} select={select} filters={attentionFilters} setFilters={setAttentionFilters}/>
   <OwnerDecisions view={view} now={now} select={select}/>
-  <div id="panel-recent" hidden={layout.hidden.includes("recent")}><RecentChanges view={view} now={now} select={select}/></div>
   <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
   <div id="panel-knowledge" hidden={layout.hidden.includes("knowledge")}>{<Knowledge/>}</div>
   <div id="panel-map" hidden={layout.hidden.includes("map")}>{<MissionMap view={view} now={now} select={select}/>}</div>
+  <div id="panel-projects" hidden={layout.hidden.includes("projects")}><ProjectDetail view={view} now={now} id={project} evidenceID={selectedEvidence} select={select} choose={choose} showEvidence={showEvidence}/></div>
   <FleetRecords view={view} now={now} select={select} filters={filters} kind="reviews"/>
   <FleetRecords view={view} now={now} select={select} filters={filters} kind="tasks"/>
   <div id="panel-milestones" hidden={layout.hidden.includes("milestones")}><FleetRecords view={view} now={now} select={select} filters={filters} kind="milestones"/></div>
-  <div id="panel-projects" hidden={layout.hidden.includes("projects")}><ProjectDetail view={view} now={now} id={project} evidenceID={selectedEvidence} select={select} choose={choose} showEvidence={showEvidence}/></div>
   <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
   <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
-  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h2" sx={{mb:2}}>Settings</Typography><AppearanceSettings {...appearance}/><Typography component="h3" variant="h3" sx={{mt:3}}>Session workspace views</Typography><Typography color="text.secondary" variant="caption">Only appearance and display settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
+  <div id="panel-recent" hidden={layout.hidden.includes("recent")}><RecentChanges view={view} now={now} select={select}/></div>
   <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters} inspect={inspect}/>
+  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h2" sx={{mb:2}}>Settings</Typography><AppearanceSettings {...appearance}/><Typography component="h3" variant="h3" sx={{mt:3}}>Session workspace views</Typography><Typography color="text.secondary" variant="caption">Only appearance and display settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
   <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1–9 navigate · / search</Typography>
  </Stack>;
 }
 
-const DESTINATIONS=[["overview","Overview","◫"],["attention","Attention","!"],["decisions","Decisions","◇"],["operations","Resources","▤"],["knowledge","Knowledge","◎"],["map","Map","⌘"],["projects","Workspace","⊞"],["reviews","Reviews","✓"],["tasks","Tasks","▦"],["milestones","Milestones","➝"],["analytics","Analytics","▥"],["timeline","Timeline","↺"],["recent","Recent","◷"],["evidence","Evidence","≡"],["workspace","Settings","⚙"]] as const;
 function PreviewContent({appearance,layout,setLayout}:{appearance:AppearanceProps}&LayoutProps){
- const {state,refresh}=usePrivateView(),[active,setActive]=useState(()=>{const id=location.hash.slice(1);return DESTINATIONS.some(v=>v[0]===id)?id:"overview"});
- useEffect(()=>{const onHash=()=>{const id=location.hash.slice(1);setActive(DESTINATIONS.some(v=>v[0]===id)?id:"overview")};window.addEventListener("hashchange",onHash);return()=>window.removeEventListener("hashchange",onHash)},[]);
+ const {state,refresh}=usePrivateView(),{active,navigate,navRef}=useSectionNavigation(state.kind==="ready",layout,setLayout);
  return <>
   <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
   <Paper component="header" square elevation={0} className="relay-header" sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
-   <div className="relay-header-inner"><div className="relay-wordmark"><Box className="relay-mark" aria-hidden="true">▰</Box><div><Typography component="span" className="relay-brand-name">Mission Control</Typography><Typography component="span" variant="caption" className="relay-meta relay-brand-tag" color="text.secondary">RELAY · PRIVATE OPERATIONS</Typography></div></div><HeaderAppearance {...appearance}/></div>
+   <div className="relay-header-inner"><div className="relay-wordmark"><img className="relay-mark" src="./preview-icons/mission-control.svg" alt="" aria-hidden="true" width={34} height={34}/><div><Typography component="span" className="relay-brand-name">Mission Control</Typography><Typography component="span" variant="caption" className="relay-meta relay-brand-tag" color="text.secondary">RELAY · PRIVATE OPERATIONS</Typography></div></div><HeaderAppearance {...appearance}/></div>
   </Paper>
   <div className="relay-shell">
-   {state.kind==="ready"&&<nav aria-label="Mission Control navigation" className="relay-nav">{DESTINATIONS.map(([id,label,icon])=><a key={id} href={"#"+id} aria-current={active===id?"location":undefined} onClick={()=>{setActive(id);if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}}><span aria-hidden="true">{icon}</span><span>{label}</span></a>)}</nav>}
+   {state.kind==="ready"&&<nav ref={navRef} aria-label="Mission Control navigation" className="relay-nav">{DESTINATIONS.map(([id,label,icon])=><a key={id} href={"#"+id} aria-current={active===id?"location":undefined} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(id)}}><span aria-hidden="true">{icon}</span><span>{label}</span></a>)}</nav>}
    <Container id="preview-main" component="main" tabIndex={-1} maxWidth={false} className="relay-main" sx={{color:"text.primary",minWidth:0,py:{xs:2,sm:4}}}>
     <PreviewInstall/>
     <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · supplied-data portfolio and operations panels. The installed dashboard and root PWA remain unchanged; cutover requires parity and acceptance.</Alert>
-    {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}} layout={layout} setLayout={setLayout} appearance={appearance}/>:
+    {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}} layout={layout} setLayout={setLayout} appearance={appearance} navigate={navigate}/>:
      <Paper variant="outlined" sx={{mx:"auto",my:6,p:3,maxWidth:510}} role="status">
       <Typography component="h1" variant="h2">{state.kind==="connecting"?"Connecting to private dashboard":"Dashboard unavailable"}</Typography>
       <Typography color="text.secondary" sx={{my:2}}>No private observations are stored for offline use. A live same-origin server is required for the supplied-data preview.</Typography>

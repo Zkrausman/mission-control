@@ -13,9 +13,7 @@ button,input,select { font:inherit }
 .brand { display:flex; align-items:center; gap:12px; font-size:17px; font-weight:750; letter-spacing:-.04em; margin:0 6px 38px }
 .brand-light { color:var(--muted); font-weight:500 }
 .brand small { display:block; font-size:9px; letter-spacing:.16em; color:var(--muted); margin-top:3px }
-.brand-mark { flex:none; width:30px; height:30px; display:grid; grid-template-columns:repeat(2,1fr); gap:3px; transform:rotate(-8deg) }
-.brand-mark i { background:var(--accent); border-radius:3px }
-.brand-mark i:nth-child(2) { opacity:.7 } .brand-mark i:nth-child(3) { opacity:.45 }
+.brand-mark { flex:none; width:30px; height:30px; display:block; object-fit:contain }
 .nav-caption,.eyebrow,.metric-top { font-size:11px; font-weight:700; letter-spacing:.12em; color:var(--muted) }
 .nav-caption { margin:0 12px 10px }
 .sidebar nav { display:grid; gap:6px }
@@ -103,7 +101,7 @@ footer { display:flex; justify-content:space-between; gap:12px; color:var(--mute
 :root { --bg:#090e17; --panel:#111a28; --panel-2:#162131; --line:#2a3a4e; --accent:#6de5ff; --muted:#a8b8ce }
 body { background:radial-gradient(ellipse at 80% 0%,#142334 0%,var(--bg) 65%); }
 .sidebar { background:#0c1420; border-right:1px solid #314457 }
-.brand-mark i { background:var(--accent) }.brand-light{color:#a9c9d8}
+.brand-light{color:#a9c9d8}
 .nav-link.active { background:#142f40;color:#c9f5ff;box-shadow:inset 3px 0 var(--accent) }
 .main { padding-top:0 }.topbar{border-bottom:1px solid #33475a}
 .intro{position:relative;padding:30px 0 24px}.intro h1{font-size:clamp(34px,4vw,52px);line-height:1.03;font-weight:780;letter-spacing:-.065em}.heading-period{color:var(--accent)}

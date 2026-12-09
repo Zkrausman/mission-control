@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"image/png"
@@ -103,20 +104,54 @@ func TestPWAResourcesAndNoStore(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.Display != "standalone" || manifest.StartURL != "/" || manifest.Scope != "/" || manifest.ThemeColor == "" || len(manifest.Icons) != 4 {
+	if manifest.Display != "standalone" || manifest.StartURL != "/" || manifest.Scope != "/" || manifest.ThemeColor == "" || len(manifest.Icons) != 5 {
 		t.Fatalf("bad manifest %+v", manifest)
 	}
 	purposes := map[string]bool{}
 	for _, icon := range manifest.Icons {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, icon.Src, nil))
-		cfg, err := png.DecodeConfig(rec.Body)
+		if icon.Sizes == "any" {
+			if rec.Code != http.StatusOK || icon.Purpose != "any" || !strings.Contains(rec.Header().Get("Content-Type"), "svg+xml") || !strings.Contains(rec.Body.String(), `viewBox="0 0 512 512"`) {
+				t.Fatal("invalid SVG icon")
+			}
+			purposes["any:any"] = true
+			continue
+		}
+		data := append([]byte(nil), rec.Body.Bytes()...)
+		cfg, err := png.DecodeConfig(bytes.NewReader(data))
 		if rec.Code != http.StatusOK || err != nil || cfg.Width != cfg.Height || fmt.Sprintf("%dx%d", cfg.Width, cfg.Height) != icon.Sizes {
 			t.Fatalf("bad icon %s: %v %v", icon.Src, cfg, err)
 		}
 		purposes[icon.Purpose+":"+icon.Sizes] = true
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if icon.Purpose == "maskable" {
+			center := float64(cfg.Width) / 2
+			radius := float64(cfg.Width) * .4
+			for y := 0; y < cfg.Height; y++ {
+				for x := 0; x < cfg.Width; x++ {
+					rr, gg, bb, aa := img.At(x, y).RGBA()
+					if aa != 0xffff {
+						t.Fatal("maskable image is not opaque")
+					}
+					dx, dy := float64(x)+.5-center, float64(y)+.5-center
+					if dx*dx+dy*dy > radius*radius && (rr != 32*257 || gg != 31*257 || bb != 33*257) {
+						t.Fatal("maskable foreground outside safe circle")
+					}
+				}
+			}
+		} else {
+			_, _, _, a := img.At(0, 0).RGBA()
+			if a != 0 {
+				t.Fatal("normal rounded icon corner is not transparent")
+			}
+		}
+
 	}
-	for _, p := range []string{"any:192x192", "any:512x512", "maskable:192x192", "maskable:512x512"} {
+	for _, p := range []string{"any:192x192", "any:512x512", "maskable:192x192", "maskable:512x512", "any:any"} {
 		if !purposes[p] {
 			t.Fatal("missing " + p)
 		}
@@ -126,6 +161,11 @@ func TestPWAResourcesAndNoStore(t *testing.T) {
 	cfg, err := png.DecodeConfig(rec.Body)
 	if rec.Code != 200 || err != nil || cfg.Width != 180 || cfg.Height != 180 {
 		t.Fatal("invalid apple touch icon")
+	}
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/favicon.ico", nil))
+	if rec.Code != 200 || rec.Body.Len() < 6 || rec.Body.Bytes()[2] != 1 || rec.Body.Bytes()[4] != 3 {
+		t.Fatal("invalid multi-size favicon")
 	}
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
