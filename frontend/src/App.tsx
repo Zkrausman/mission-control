@@ -64,7 +64,7 @@ function HealthMatrix({view,age,select}:{view:View;age:"fresh"|"stale"|"unknown"
      <TableBody>{view.projects.map(p=>{
       const items=view.evidence.filter(e=>e.projectID===p.id),c=counts(items);
       return <TableRow key={p.id}>
-       <TableCell component="th" scope="row"><Button size="small" sx={{textAlign:"left",p:0}} onClick={()=>select(p.id)}>{p.name}</Button><Typography variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
+       <TableCell component="th" scope="row"><Button size="small" sx={{textAlign:"left",p:0}} onClick={()=>select(p.id)}>{p.name}</Button><Typography component="div" variant="caption" color="text.secondary">{p.headSHA?.slice(0,12)||"Head unknown"}{items.length===0?" · no evidence supplied":""}</Typography></TableCell>
        {STATUS.map(s=><TableCell key={s} align="right" sx={{color:age==="fresh"&&items.length&&c[s]>0&&["passed","failed","pending"].includes(s)?statusColor(s)+".main":"text.secondary",fontWeight:items.length&&c[s]>0?700:400}}>{items.length?number(c[s]):"—"}</TableCell>)}
       </TableRow>
      })}</TableBody>
@@ -197,7 +197,7 @@ function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
     <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
    </Box></Container>
   </Paper>
-  <Container id="preview-main" component="main" tabIndex={-1} maxWidth="xl" sx={{py:{xs:2,sm:4}}}>
+  <Container id="preview-main" component="main" tabIndex={-1} maxWidth="xl" sx={{py:{xs:2,sm:4},color:"text.primary"}}>
    <PreviewInstall/>
    <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · supplied-data portfolio and operations panels. The installed dashboard and root PWA remain unchanged; cutover requires parity and acceptance.</Alert>
    {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}}/>:
