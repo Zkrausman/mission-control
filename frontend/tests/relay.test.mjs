@@ -44,3 +44,16 @@ test("root stylesheet explicitly qualifies both selected native color schemes",(
  assert.match(css,/:root\[data-relay-mode="light"\]\{color-scheme:light/);
  assert.match(css,/:root\[data-relay-mode="dark"\]\{color-scheme:dark/);
 });
+
+test("larger product marks preserve the full square artwork in both desktop and mobile layouts",()=>{
+ const css=readFileSync(new URL("../src/preview.css",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../src/App.tsx",import.meta.url),"utf8");
+ assert.match(app,/<img className="relay-mark" src="\.\/preview-icons\/icon-192\.png" alt="" aria-hidden="true" width=\{46\} height=\{46\}/);
+ assert.match(css,/\.relay-mark\{height:46px;width:46px;flex:none;display:block;object-fit:contain\}/);
+ assert.match(css,/@media\(max-width:620px\)[\s\S]*?\.relay-mark\{width:34px;height:34px\}/);
+ const legacy=new URL("../../internal/dashboard/static/",import.meta.url);
+ const rootCss=readFileSync(new URL("styles.css",legacy),"utf8"),rootHtml=readFileSync(new URL("index.html",legacy),"utf8");
+ assert.match(rootHtml,/<img class="brand-mark" src="\/icons\/icon-192\.png" alt="" aria-hidden="true" width="40" height="40"/);
+ assert.match(rootCss,/\.brand-mark \{ flex:none; width:40px; height:40px; display:block; object-fit:contain \}/);
+ assert.match(rootCss,/@media\(max-width:760px\)[\s\S]*?\.brand-mark \{width:36px;height:36px\}/);
+});
