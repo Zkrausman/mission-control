@@ -22,13 +22,14 @@ const localPreviousFile = "snapshot.previous.json"
 const maxLocalBinaryBytes = 128 << 20
 
 type localConfig struct {
-	Version          int      `json:"version"`
-	Revision         string   `json:"revision"`
-	Modified         bool     `json:"modified"`
-	BinarySHA256     string   `json:"binary_sha256"`
-	Addr             string   `json:"addr"`
-	ProxyAuthorities []string `json:"proxy_authorities"`
-	SystemMetrics    bool     `json:"system_metrics"`
+	Version            int      `json:"version"`
+	Revision           string   `json:"revision"`
+	Modified           bool     `json:"modified"`
+	BinarySHA256       string   `json:"binary_sha256"`
+	Addr               string   `json:"addr"`
+	ProxyAuthorities   []string `json:"proxy_authorities"`
+	SystemMetrics      bool     `json:"system_metrics"`
+	KnowledgeUsagePath string   `json:"knowledge_usage_path,omitempty"`
 }
 
 func localRevision() (string, bool) {
@@ -65,6 +66,9 @@ func validateLocalConfig(c localConfig) error {
 	_, port, err := net.SplitHostPort(c.Addr)
 	if err != nil || !validPort(port) {
 		return fmt.Errorf("local deployment requires a fixed loopback port")
+	}
+	if !configuredKnowledgePathValid(c.KnowledgeUsagePath) {
+		return fmt.Errorf("invalid configured knowledge usage input path")
 	}
 	var flags proxyAuthorityFlags
 	for _, authority := range c.ProxyAuthorities {

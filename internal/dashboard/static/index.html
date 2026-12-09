@@ -12,9 +12,12 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/knowledge.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/coordination.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
+  <script src="/knowledge-usage.js" defer></script>
+  <script src="/knowledge-panel.js" defer></script>
   <script src="/attention.js" defer></script>
   <script src="/views.js" defer></script>
   <script src="/mission-map.js" defer></script>
@@ -49,6 +52,7 @@
         <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
         <a class="nav-link" href="#mission-map"><span class="nav-icon">◎</span>Mission map</a>
         <a class="nav-link" href="#delivery-analytics"><span class="nav-icon">▥</span>Delivery analytics</a>
+        <a class="nav-link" href="#knowledge-usage"><span class="nav-icon">▤</span>Knowledge usage</a>
         <a class="nav-link" href="#fleet-timeline"><span class="nav-icon">◴</span>Fleet timeline</a>
         <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
         <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
@@ -171,6 +175,17 @@
         <div class="fleet-filters"><label>Project <select id="fleet-project"><option value="">All projects</option></select></label><label>Event <select id="fleet-type"><option value="">All observations</option><option value="milestone">Milestones</option><option value="failure">CI / test failures</option><option value="decision">Owner decisions</option><option value="merge">PR merges</option><option value="task">Task history</option></select></label><label>Search <input id="fleet-search" type="search" maxlength="120" placeholder="Find event or source"></label></div>
         <div class="map-controls"><button id="fleet-previous" type="button" class="clear-button">Newer events</button><span id="fleet-count" role="status" class="soft-count">—</span><button id="fleet-next" type="button" class="clear-button">Older events</button></div>
         <div id="fleet-events" class="fleet-events"></div>
+      </section>
+      <section id="knowledge-usage" class="panel knowledge-panel" aria-labelledby="knowledge-heading">
+        <div class="panel-heading"><div><div class="eyebrow">OPTIONAL LOCAL AGGREGATES</div><h2 id="knowledge-heading">Knowledge usage</h2></div><button id="knowledge-refresh" type="button" class="clear-button" disabled>Refresh knowledge usage</button></div>
+        <p class="section-note">Read-only provider-reported aggregate observations. Unknown is not zero. No query, document or event data is loaded.</p>
+        <p id="knowledge-status" class="section-note freshness unknown" role="status">Knowledge usage availability unknown</p><p id="knowledge-window" class="secondary-cell"></p>
+        <div class="knowledge-overview">
+          <section class="knowledge-card"><h3>Provider search observations</h3><p class="section-note">Sum only when each provider supplies a mode; not distinct user searches.</p><div id="knowledge-search-summary"></div></section>
+          <section class="knowledge-card"><h3>Deduplicated review groups across providers</h3><p class="section-note">Only explicitly supplied cross-provider aggregates; no inferred deduplication.</p><div id="knowledge-cross-reviewed"></div></section>
+        </div>
+        <div class="map-controls"><button id="knowledge-previous" class="clear-button" type="button" disabled>Previous providers</button><span id="knowledge-coverage" class="soft-count">Unknown</span><button id="knowledge-next" class="clear-button" type="button" disabled>Next providers</button></div>
+        <div id="knowledge-providers" class="knowledge-providers"></div>
       </section>
       <section id="portfolio" class="projects-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>

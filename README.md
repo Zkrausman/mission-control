@@ -2,6 +2,8 @@
 
 Mission Control is a local-first, read-only engineering operations cockpit. It brings project delivery signals, exact-head CI and test evidence, reviews, owner-supplied task history, and the work that needs attention into one responsive view.
 
+Optional data source: [generic knowledge usage aggregates](docs/knowledge-usage.md).
+
 ![Mission Control cockpit showing explicitly labeled synthetic projects, an exact-head evidence matrix, an attention inbox, disabled system pressure panel, and project provenance](docs/cockpit-demo.png)
 
 *Screenshot of the bundled synthetic demonstration with local metrics disabled. No real project or account data is shown.*
