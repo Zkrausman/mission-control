@@ -55,5 +55,6 @@ test("larger product marks preserve the full square artwork in both desktop and 
  const rootCss=readFileSync(new URL("styles.css",legacy),"utf8"),rootHtml=readFileSync(new URL("index.html",legacy),"utf8");
  assert.match(rootHtml,/<img class="brand-mark" src="\/icons\/icon-192\.png" alt="" aria-hidden="true" width="40" height="40"/);
  assert.match(rootCss,/\.brand-mark \{ flex:none; width:40px; height:40px; display:block; object-fit:contain \}/);
+ assert.match(rootCss,/@media\(min-width:761px\) and \(max-width:1100px\) \{ \.brand \{margin-left:0;margin-right:0;gap:8px;font-size:15px\}/);
  assert.match(rootCss,/@media\(max-width:760px\)[\s\S]*?\.brand-mark \{width:36px;height:36px\}/);
 });
