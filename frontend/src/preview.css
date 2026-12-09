@@ -15,3 +15,38 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}
 @media(max-width:800px){.preview-stats,.preview-record-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.preview-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.preview-toolbar{gap:8px}.preview-filter-grid{grid-template-columns:1fr}.preview-stats{gap:8px}main{min-width:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+@media(display-mode:standalone){body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+.preview-nav{display:flex;flex-wrap:wrap;gap:2px;flex:1;justify-content:center}
+.ops-section{scroll-margin-top:120px;overflow-wrap:anywhere}
+.ops-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ops-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:16px 0;align-items:start}
+.ops-slot{padding:16px;border:1px solid;border-radius:8px;min-width:0}
+.ops-jobs,.ops-small{list-style:none;padding:0;margin:8px 0}
+.ops-job{border-top:1px solid color-mix(in srgb,currentColor 17%,transparent);padding:10px 0;min-width:0;overflow-wrap:anywhere}
+.ops-details{padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 17%,transparent)}
+.ops-details summary{font-weight:650;cursor:pointer;padding:4px 0}
+.ops-details li{padding:4px 0}
+.ops-values{margin:8px 0;display:grid;gap:0}
+.ops-values>div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px solid color-mix(in srgb,currentColor 13%,transparent);padding:7px 0}
+.ops-values dt{font-size:.8rem;opacity:.8}.ops-values dd{margin:0;font-size:.87rem;font-weight:650;text-align:right}
+.ops-inline-metrics,.ops-capacity-grid,.ops-pressure-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:14px 0}
+.ops-inline-metrics>div,.ops-resource-line,.ops-psi{min-width:0;border-left:2px solid #359fb0;padding-left:12px}
+.ops-capacity-grid,.ops-pressure-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ops-meter,.analytics-bar meter{width:100%;height:12px;accent-color:#48b9ce}
+.ops-trend{color:#48b9ce;width:100%;height:auto;display:block}
+.ops-filter{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px 0}
+.ops-filter .preview-select-label{min-width:155px;flex:1}
+.mission-map{margin:16px 0;display:grid;gap:8px}
+.mission-lane{display:grid;grid-template-columns:180px minmax(0,1fr) 200px;gap:16px;padding:12px 8px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);align-items:center}
+.mission-project,.mission-evidence{display:flex;flex-direction:column;min-width:0}
+.mission-nodes{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mission-node{flex:1;min-width:100px;background:color-mix(in srgb,#48b9ce 8%,transparent);border-left:3px solid #48b9ce;padding:10px;border-radius:3px}
+.analytics-bar{display:grid;grid-template-columns:95px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.85rem;margin:8px 0}
+.fleet-timeline{list-style:none;padding:0 0 0 16px;margin:14px 0;border-left:2px solid #48b9ce}
+.fleet-timeline li{position:relative;padding:5px 0 18px 10px}
+.fleet-timeline li::before{content:"";position:absolute;left:-22px;top:12px;width:10px;height:10px;border-radius:50%;background:#48b9ce}
+.compact-preview .ops-job,.compact-preview .ops-details{padding:4px 0}
+@media(max-width:900px){.preview-nav{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto}.ops-section{scroll-margin-top:140px}}
+@media(max-width:700px){.ops-board,.ops-pressure-grid{grid-template-columns:1fr;gap:12px}.ops-inline-metrics,.ops-capacity-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mission-lane{grid-template-columns:1fr;gap:8px}.mission-nodes{flex-direction:column;align-items:stretch}}
+@media(max-width:380px){.ops-inline-metrics,.ops-capacity-grid{grid-template-columns:1fr}.ops-filter>*{width:100%}}

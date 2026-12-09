@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+const base=new URL("../public/",import.meta.url);
+const manifest=JSON.parse(readFileSync(new URL("preview-manifest.webmanifest",base)));
+test("scoped standalone manifest has real any and maskable icons and Apple icon",()=>{
+ assert.equal(manifest.id,"/react-preview/");assert.equal(manifest.start_url,manifest.scope);assert.equal(manifest.display,"standalone");
+ for(const icon of manifest.icons){const bytes=readFileSync(new URL(icon.src.replace("/react-preview/",""),base)),n=Number(icon.sizes.split("x")[0]);assert.equal(bytes.readUInt32BE(16),n);assert.equal(bytes.readUInt32BE(20),n);}
+ const apple=readFileSync(new URL("preview-icons/apple-touch-icon.png",base));assert.equal(apple.readUInt32BE(16),180);
+});
+const script=readFileSync(new URL("preview-sw.js",base),"utf8");
+function run(scope){
+ const handlers={},cached=[],deleted=[],origin="https://example.invalid";
+ const cache={addAll:async requests=>cached.push(...requests.map(r=>r.url)),match:async path=>({path})};
+ const self={registration:{scope:origin+scope},location:{origin},addEventListener:(n,fn)=>handlers[n]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{}}};
+ vm.runInNewContext(script,{self,URL,Request:class{constructor(url){this.url=url}},caches:{open:async()=>cache,keys:async()=>["legacy-root","mission-control-react-preview-offline-old"],delete:async n=>deleted.push(n)},fetch:async()=>{throw Error("offline")},Response:{error:()=>null}});
+ const dispatch=async(name,request)=>{let result;handlers[name]({request,waitUntil:p=>result=p,respondWith:p=>result=p});return await result};
+ return {cached,deleted,dispatch,request:(path,mode="cors",method="GET")=>({url:origin+path,mode,method})};
+}
+test("preview worker caches only generic assets and never intercepts private API, root or other static assets",async()=>{
+ const w=run("/react-preview/");await w.dispatch("install");await w.dispatch("activate");
+ assert.deepEqual(w.cached,["/react-preview/preview-offline.html","/react-preview/preview-offline.css","/react-preview/preview-icons/icon-192.png"]);
+ assert.deepEqual(w.deleted,["mission-control-react-preview-offline-old"]);
+ for(const path of ["/api/view","/api/coordination","/api/knowledge-usage","/api/system-metrics","/api/health","/","/react-preview/assets/app.js"])assert.equal(await w.dispatch("fetch",w.request(path)),undefined);
+ assert.equal(await w.dispatch("fetch",w.request("/","navigate")),undefined);
+ assert.equal((await w.dispatch("fetch",w.request("/react-preview/","navigate"))).path,"/react-preview/preview-offline.html");
+ const wrong=run("/");await wrong.dispatch("install");await wrong.dispatch("activate");assert.deepEqual(wrong.cached,[]);assert.deepEqual(wrong.deleted,[]);
+});

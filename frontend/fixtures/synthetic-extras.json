@@ -1,0 +1,15 @@
+{
+  "/api/coordination": {
+    "state":"ready","read_at":"2026-12-08T08:20:00Z","updated_at":"2026-12-08T08:15:00Z",
+    "active":{"id":"demo-job-1","label":"Synthetic checks","requested_mib":4096,"state":"running","lease_until":"2026-12-08T08:35:00Z","lease_stale":false,"events":[{"at":"2026-12-08T08:00:00Z","state":"queued"},{"at":"2026-12-08T08:05:00Z","state":"reserved","lease_until":"2026-12-08T08:35:00Z"},{"at":"2026-12-08T08:10:00Z","state":"running","lease_until":"2026-12-08T08:35:00Z"}]},
+    "queue":[{"id":"demo-job-2","label":"Synthetic suite","state":"queued","lease_stale":false,"events":[{"at":"2026-12-08T08:15:00Z","state":"queued"}]}],
+    "history":[{"id":"demo-job-0","label":"Synthetic earlier check","state":"completed","lease_stale":false,"events":[{"at":"2026-12-07T08:00:00Z","state":"queued"},{"at":"2026-12-07T08:05:00Z","state":"reserved","lease_until":"2026-12-07T08:35:00Z"},{"at":"2026-12-07T08:10:00Z","state":"running","lease_until":"2026-12-07T08:35:00Z"},{"at":"2026-12-07T08:20:00Z","state":"completed"}]}]
+  },
+  "/api/knowledge-usage": {
+    "state":"ready","read_at":"2026-12-08T10:00:00Z","freshness":"fresh",
+    "snapshot":{"schema":"knowledge-usage/v1","synthetic":true,"generated_at":"2026-12-08T09:05:00Z","window":{"start":"2026-12-07T09:00:00Z","end":"2026-12-08T09:00:00Z"},"providers":[
+      {"slot":1,"observed_at":"2026-12-08T09:03:00Z","searches":{"lexical":24,"semantic":42,"hybrid":18,"other":0},"reviewed":{"unique_decision_groups":20,"supported":14,"partial":4,"unsupported":2,"reviewed_misses":3,"reused_decision_groups":6},"latency_p95_ms":128.4,"latency_samples":80},
+      {"slot":2,"searches":{"lexical":8,"semantic":null,"hybrid":11,"other":0},"reviewed":{"unique_decision_groups":15,"supported":7,"partial":5,"unsupported":3,"reviewed_misses":4,"reused_decision_groups":5}}],"reviewed_across_providers":{"unique_decision_groups":28,"supported":18,"partial":7,"unsupported":3,"reviewed_misses":6,"reused_decision_groups":9}}
+  },
+  "/api/system-metrics": {"enabled":false,"cpu":{"percent":null,"source":"Synthetic disabled"},"ram":{"percent":null,"source":"Synthetic disabled"},"gpu":{"percent":null,"source":"Synthetic disabled"},"disk":{"percent":null,"source":"Synthetic disabled"},"pressure":{"cpu":{},"memory":{},"io":{},"history":[],"paging":{},"advisory":{"state":"unknown","reasons":["Local metrics disabled in demo"]}}}
+}

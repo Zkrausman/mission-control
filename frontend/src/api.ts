@@ -34,3 +34,22 @@ export async function readView(refresh:boolean,signal:AbortSignal):Promise<View>
  if(signal.aborted)throw Error("View unavailable");
  return parseView(JSON.parse(body));
 }
+
+export type ExtraPath="/api/coordination"|"/api/knowledge-usage"|"/api/system-metrics";
+export async function readExtra(path:ExtraPath,signal:AbortSignal):Promise<unknown>{
+ if(import.meta.env.MODE==="demo"){
+  const demo=await import("../fixtures/synthetic-extras.json");
+  if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+  return demo.default[path];
+ }
+ const response=await fetch(path,{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal});
+ if(!response.ok)throw Error("Observation unavailable");
+ return JSON.parse(await readBounded(response,signal));
+}
+export async function readHealth(signal:AbortSignal):Promise<boolean>{
+ if(import.meta.env.MODE==="demo")return true;
+ const response=await fetch("/api/health",{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal});
+ if(!response.ok)return false;
+ const raw=JSON.parse(await readBounded(response,signal));
+ return raw?.status==="available";
+}
