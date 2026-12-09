@@ -50,3 +50,5 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.preview-nav{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto}.ops-section{scroll-margin-top:140px}}
 @media(max-width:700px){.ops-board,.ops-pressure-grid{grid-template-columns:1fr;gap:12px}.ops-inline-metrics,.ops-capacity-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mission-lane{grid-template-columns:1fr;gap:8px}.mission-nodes{flex-direction:column;align-items:stretch}}
 @media(max-width:380px){.ops-inline-metrics,.ops-capacity-grid{grid-template-columns:1fr}.ops-filter>*{width:100%}}
+.mission-scroller{overflow-x:auto;max-width:100%;padding:8px 0;margin-top:12px}
+.mission-graph{display:block;width:100%;min-width:680px;height:auto}

@@ -10,7 +10,7 @@ import {missionTheme,type Mode} from "./theme.ts";
 import {usePrivateView} from "./usePrivateView.ts";
 import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
 import {Operations,Knowledge} from "./Operations.tsx";
-import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline} from "./Portfolio.tsx";
+import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline,OwnerDecisions,RecentChanges} from "./Portfolio.tsx";
 import {PreviewInstall} from "./PreviewInstall.tsx";
 import {LAYOUT_KEY,PANELS,normalizeLayout,readPreference,writeLayout,type Layout} from "./preferences.ts";
 import "./preview.css";
@@ -126,8 +126,9 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   const onKey=(event:KeyboardEvent)=>{
    if(event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.target instanceof Element&&event.target.matches("input,textarea,select,button,[contenteditable]"))return;
    if(event.key==="/"&&!event.altKey){event.preventDefault();document.getElementById("preview-search")?.focus()}
-   if(event.altKey&&event.shiftKey&&(event.code==="Digit1"||event.code==="Digit3")){
-    event.preventDefault();document.getElementById(event.code==="Digit1"?"overview-heading":"evidence-heading")?.focus();
+   if(event.altKey&&event.shiftKey){
+    const target=({Digit1:"overview",Digit2:"attention",Digit3:"evidence",Digit4:"projects",Digit5:"projects",Digit6:"map",Digit7:"operations",Digit8:"workspace",Digit9:"decisions"} as Record<string,string>)[event.code];
+    if(target){event.preventDefault();if(location.hash==="#"+target)window.dispatchEvent(new HashChangeEvent("hashchange"));else location.hash=target;requestAnimationFrame(()=>document.getElementById(target+"-heading")?.focus())}
    }
   };
   document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);
@@ -162,15 +163,17 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   {age!=="fresh"&&<Alert severity="warning" variant="outlined">Last supplied observations only. Snapshot age or refresh state does not establish current readiness.</Alert>}
   <HealthMatrix view={view} age={age} select={select}/>
   <AttentionPanel view={view} now={now} select={select}/>
+  <OwnerDecisions view={view} now={now} select={select}/>
+  <div id="panel-recent" hidden={layout.hidden.includes("recent")}><RecentChanges view={view} now={now} select={select}/></div>
   <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
   <div id="panel-knowledge" hidden={layout.hidden.includes("knowledge")}>{<Knowledge/>}</div>
   <div id="panel-map" hidden={layout.hidden.includes("map")}>{<MissionMap view={view} now={now} select={select}/>}</div>
   <ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/>
   <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
   <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
-  <Paper variant="outlined" sx={{p:2}}><Typography component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10} onClick={()=>{setSaved(old=>[...old,{name:name.trim(),filters:{...filters},layout:normalizeLayout(layout)}]);setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setFilters(EMPTY_FILTERS);setLayout(normalizeLayout(null));setName("")}}>Clear saved views</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters({...s.filters});setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
+  <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{const next={name:name.trim(),filters:{...filters},layout:normalizeLayout(layout)};setSaved(old=>old.some(v=>v.name===next.name)?old.map(v=>v.name===next.name?next:v):[...old,next]);setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters({...s.filters});setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
   <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters}/>
-  <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1 overview · Alt+Shift+3 evidence · / search</Typography>
+  <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1–9 navigate · / search</Typography>
  </Stack>;
 }
 
@@ -181,7 +184,7 @@ function PreviewContent({mode,toggle}:{mode:Mode;toggle:()=>void}){
   <Paper component="header" square elevation={0} sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
    <Container maxWidth="xl"><Box className="preview-toolbar">
     <Stack direction="row" sx={{gap:1.25,alignItems:"center"}}><Box className="preview-mark" aria-hidden="true"><i/><i/><i/><i/></Box><Box><Typography sx={{fontWeight:750}}>mission control</Typography><Typography variant="caption" color="text.secondary">REACT MIGRATION PREVIEW</Typography></Box></Stack>
-    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" className="preview-nav">{[["overview","Overview"],["attention","Attention"],["operations","Resources"],["knowledge","Knowledge"],["map","Map"],["projects","Projects"],["analytics","Analytics"],["timeline","Timeline"],["evidence","Evidence"]].map(([id,label])=><Button key={id} href={"#"+id} size="small">{label}</Button>)}</Box>}
+    {state.kind==="ready"&&<Box component="nav" aria-label="Preview navigation" className="preview-nav">{[["overview","Overview"],["attention","Attention"],["decisions","Decisions"],["operations","Resources"],["knowledge","Knowledge"],["map","Map"],["projects","Projects"],["analytics","Analytics"],["timeline","Timeline"],["recent","Recent"],["evidence","Evidence"]].map(([id,label])=><Button key={id} href={"#"+id} onClick={()=>{if(location.hash==="#"+id)window.dispatchEvent(new HashChangeEvent("hashchange"))}} size="small">{label}</Button>)}</Box>}
     <Button variant="outlined" onClick={toggle} aria-label={mode==="dark"?"Switch to light theme":"Switch to dark theme"}>{mode==="dark"?"Light theme":"Dark theme"}</Button>
    </Box></Container>
   </Paper>
