@@ -13,6 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/coordination.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/attention.js" defer></script>
   <script src="/views.js" defer></script>
@@ -23,6 +24,8 @@
   <script src="/pwa.js" defer></script>
   <script src="/resource-visibility.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/coordination.js" defer></script>
+  <script src="/coordination-panel.js" defer></script>
 </head>
 <body>
   <main id="availability-screen" class="availability-screen" aria-live="polite">
@@ -53,6 +56,7 @@
         <a class="nav-link" href="#tasks" aria-keyshortcuts="Alt+Shift+5"><span class="nav-icon">◷</span>Task history</a>
         <a class="nav-link" href="#milestones" aria-keyshortcuts="Alt+Shift+6"><span class="nav-icon">◇</span>Milestones</a>
         <a class="nav-link" href="#system-pressure" aria-keyshortcuts="Alt+Shift+7"><span class="nav-icon">◈</span>System pressure</a>
+        <a class="nav-link" href="#resource-coordination"><span class="nav-icon">◷</span>Resource coordination</a>
         <a class="nav-link" href="#view-settings" aria-keyshortcuts="Alt+Shift+8"><span class="nav-icon">⊞</span>Saved views</a>
         <a class="nav-link" href="#decisions" aria-keyshortcuts="Alt+Shift+9"><span class="nav-icon">◇</span>Decision inbox</a>
       </nav>
@@ -135,6 +139,17 @@
         <div class="paging-advice-grid">
           <section class="psi-card"><h3>Paging deltas</h3><p id="paging-source" class="secondary-cell">No comparable interval</p><div id="paging-deltas" class="psi-windows"></div></section>
           <section class="psi-card"><h3>Heavy-job readiness · advisory only</h3><strong id="heavy-job-advice" class="job-advice job-unknown">Unknown</strong><ul id="heavy-job-reasons"></ul><p class="section-note">Observation-based guidance only. No work is dispatched or authorized.</p></section>
+        </div>
+      </section>
+      <section id="resource-coordination" class="panel coordination-panel" aria-labelledby="coordination-heading">
+        <div class="panel-heading"><div><div class="eyebrow">MANUAL LOCAL RESERVATIONS</div><h2 id="coordination-heading">Resource coordination</h2></div><button id="coordination-refresh" type="button" class="clear-button" disabled>Refresh coordination</button></div>
+        <p class="section-note">Cooperative queue only. All lifecycle observations are supplied locally by an operator. No job is started, terminated, authorized or automatically reassigned.</p>
+        <p id="coordination-status" class="section-note" role="status">Coordination availability unknown</p>
+        <div class="coordination-grid">
+          <section class="coordination-card"><h3>Single reservation slot</h3><strong id="coordination-lease" class="job-advice job-unknown">Unknown</strong><div id="coordination-active"></div><p class="section-note">Expired leases require manual owner confirmation; the slot stays held.</p></section>
+          <section class="coordination-card"><h3>Measured memory context</h3><strong id="coordination-memory" class="job-advice job-unknown">Unknown</strong><p id="coordination-memory-values" class="secondary-cell"></p><ul id="coordination-memory-reasons"></ul><a href="#system-pressure" class="source-link">View local pressure observations →</a></section>
+          <section class="coordination-card"><h3>FIFO pending requests</h3><p id="coordination-queue-count" class="secondary-cell">Unknown</p><ol id="coordination-queue" class="coordination-record-list"></ol></section>
+          <section class="coordination-card"><h3>Persistent job history</h3><p id="coordination-history-count" class="secondary-cell">Unknown</p><div class="map-controls"><button id="coordination-newer" type="button" class="clear-button" disabled>Newer</button><button id="coordination-older" type="button" class="clear-button" disabled>Older</button></div><ol id="coordination-history" class="coordination-record-list"></ol></section>
         </div>
       </section>
       <section id="delivery-analytics" class="panel analytics-panel" aria-labelledby="analytics-heading">

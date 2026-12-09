@@ -340,6 +340,8 @@ func runLocalWorker(root string, cfg localConfig) error {
 		return err
 	}
 	defer listener.Close()
+	// Keep the existing authority guard outside the optional read-only ledger.
+	server.Handler = managedCoordinationHandler(server.Handler, root, cfg.ProxyAuthorities)
 	socket := filepath.Join(root, localSocketFile)
 	if info, err := os.Lstat(socket); err == nil {
 		if info.Mode()&os.ModeSocket == 0 {

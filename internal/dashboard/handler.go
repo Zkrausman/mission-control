@@ -62,7 +62,7 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(metrics())
 	})
-	return securityHeaders(mux)
+	return WithCoordinationReadOnly(securityHeaders(mux), nil)
 }
 
 func securityHeaders(next http.Handler) http.Handler {

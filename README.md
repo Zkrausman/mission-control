@@ -8,6 +8,8 @@ Mission Control is a local-first, read-only engineering operations cockpit. It b
 
 The dashboard accepts one explicitly supplied JSON snapshot. It does not discover repositories, run commands, connect to accounts, or send snapshot contents anywhere. An optional CLI command imports bounded metadata from explicitly named public GitHub repositories. The dashboard itself remains local.
 
+Optional managed Linux feature: [cooperative resource coordination and private job history](docs/resource-coordination.md).
+
 ## Run the synthetic demo
 
 Requires Go 1.26 or newer.
