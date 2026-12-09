@@ -55,7 +55,7 @@ export function ProjectDetail({view,now,id,select,showEvidence}:Props&{id:string
   <div key={project.id}>{([["Reviews",view.reviews],["Tasks",view.tasks],["Milestones",view.milestones],["Owner decisions",view.decisions],["Pull requests",view.pullRequests]] as const).map(([label,items])=><RecordList key={label} label={label} items={items.filter(r=>r.projectID===project.id)} view={view} now={now}/>)}</div>
  </>}</Section>
 }
-export function MissionMap({view,select}:{Props}){
+export function MissionMap({view,select}:Props){
  const [page,setPage]=useState(0),map=missionMap(view,page),names=new Map(view.milestones.map(m=>[m.id,m.title]));
  return <Section id="map" eyebrow="DELIVERY / DECLARED DEPENDENCIES" heading="Mission map">
   <Typography variant="body2" color="text.secondary">Project lanes show supplied milestones and their declared prerequisites only. No inferred dependencies. {map.total} declared edges across {map.milestoneCount} milestones.</Typography>
