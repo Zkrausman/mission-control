@@ -55,6 +55,7 @@ func run(args []string) error {
 		flags.Var(&paths, "snapshot", "explicit snapshot path (repeat up to five times)")
 		addr := flags.String("addr", "127.0.0.1:8080", "loopback listen address")
 		enableMetrics := flags.Bool("system-metrics", false, "opt in to aggregate local OS pressure readings")
+		deliveryEvidenceInput := flags.String("delivery-evidence", "", "explicit delivery-evidence/v1 aggregates file (disabled by default)")
 		var proxyAuthorities proxyAuthorityFlags
 		flags.Var(&proxyAuthorities, "proxy-authority", "exact DNS hostname:port of a trusted local reverse proxy (repeat up to five times)")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -63,11 +64,16 @@ func run(args []string) error {
 		if flags.NArg() != 0 || len(paths) == 0 {
 			return fmt.Errorf("usage: mission-control serve --snapshot FILE [--addr 127.0.0.1:8080] [--proxy-authority HOST:PORT]")
 		}
+		deliveryPath, err := deliveryEvidencePath(*deliveryEvidenceInput)
+		if err != nil {
+			return err
+		}
 		listener, server, err := newDashboardServer(paths, *addr, *enableMetrics, proxyAuthorities)
 		if err != nil {
 			return err
 		}
 		defer listener.Close()
+		server.Handler = deliveryEvidenceHandler(server.Handler, deliveryPath, proxyAuthorities)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())

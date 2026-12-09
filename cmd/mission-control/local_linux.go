@@ -47,12 +47,14 @@ func runLocal(args []string) error {
 	input := ""
 	addr := "127.0.0.1:8080"
 	metrics := false
+	deliveryInput := ""
 	var authorities proxyAuthorityFlags
 	switch action {
 	case "init":
 		flags.StringVar(&input, "snapshot", "", "explicit validated snapshot input")
 		flags.StringVar(&addr, "addr", addr, "fixed loopback listen address")
 		flags.BoolVar(&metrics, "system-metrics", false, "opt in to local aggregate metrics")
+		flags.StringVar(&deliveryInput, "delivery-evidence", "", "explicit delivery evidence aggregates file")
 		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
 	case "replace":
 		flags.StringVar(&input, "snapshot", "", "explicit replacement snapshot")
@@ -81,8 +83,12 @@ func runLocal(args []string) error {
 		if err != nil {
 			return err
 		}
+		deliveryPath, err := deliveryEvidencePath(deliveryInput)
+		if err != nil {
+			return err
+		}
 		rev, mod := localRevision()
-		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics}
+		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics, DeliveryEvidencePath: deliveryPath}
 		if err := initializeLocal(root, input, exe, cfg); err != nil {
 			return err
 		}
@@ -343,6 +349,7 @@ func runLocalWorker(root string, cfg localConfig) error {
 		return err
 	}
 	defer listener.Close()
+	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
 	socket := filepath.Join(root, localSocketFile)
 	if info, err := os.Lstat(socket); err == nil {
 		if info.Mode()&os.ModeSocket == 0 {
