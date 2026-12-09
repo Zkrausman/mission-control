@@ -7,7 +7,7 @@ function harness(){
  let network=async()=>({ok:true,type:"network"});
  const cache={addAll:async requests=>stored.push(...requests.map(r=>new URL(r.url).pathname)),match:async p=>p==="/offline.html"?offline:undefined};
  const context={URL,Request:class {constructor(p,options){this.url=new URL(p,origin).href;this.options=options}},Response:{error:()=>({error:true})},
-  fetch:(...args)=>network(...args),caches:{open:async()=>cache,keys:async()=>["mission-control-offline-old","mission-control-offline-v1","unrelated-cache"],delete:async name=>deleted.push(name)},
+  fetch:(...args)=>network(...args),caches:{open:async()=>cache,keys:async()=>["mission-control-offline-old","mission-control-offline-v1","mission-control-offline-v2","unrelated-cache"],delete:async name=>deleted.push(name)},
   self:{location:{origin},addEventListener:(name,f)=>listeners[name]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}}};
  vm.runInNewContext(worker,context);
  function dispatch(type,req){let result;listeners[type]({request:req,waitUntil:p=>result=p,respondWith:p=>result=p});return result}
@@ -16,7 +16,7 @@ function harness(){
 test("worker installs only data-free fallback assets and removes own obsolete cache",async()=>{
  const h=harness();await h.dispatch("install");await h.dispatch("activate");
  assert.deepEqual(h.stored.sort(),["/icons/icon-192.png","/offline.css","/offline.html"]);
- assert.deepEqual(h.deleted,["mission-control-offline-old","mission-control-offline-v1"]);
+ assert.deepEqual(h.deleted,["mission-control-offline-old","mission-control-offline-v1","mission-control-offline-v2"]);
 });
 test("only known dashboard navigations get offline fallback; APIs are never intercepted",async()=>{
  const h=harness(),req=(p,mode="navigate",method="GET")=>({url:new URL(p,origin).href,method,mode});

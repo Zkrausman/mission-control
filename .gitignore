@@ -6,3 +6,6 @@
 
 # Explicitly staged production-only React preview bundle (never committed).
 /internal/dashboard/static/react-preview/
+
+# Owner-supplied design originals are local reference inputs.
+/.owner-approved-reference/

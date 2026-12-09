@@ -27,7 +27,7 @@ func cspNonce(w *httptest.ResponseRecorder) string {
 }
 func TestReactPreviewRoute(t *testing.T) {
 	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte(previewIndexTest)}, "assets/index-example.js": &fstest.MapFile{Data: []byte("export {};")}, "preview-manifest.webmanifest": &fstest.MapFile{Data: []byte("{}")}, "preview-sw.js": &fstest.MapFile{Data: []byte("// generic worker")}, "preview-offline.html": &fstest.MapFile{Data: []byte("<p>Unavailable</p>")}, "assets/inter-example.woff2": &fstest.MapFile{Data: []byte("generic font fixture")}, "preview-font-licenses/inter.txt": &fstest.MapFile{Data: []byte("generic license fixture")}}
-	files["preview-icons/mission-control.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)}
+	files["preview-icons/icon-192.png"] = &fstest.MapFile{Data: []byte{137, 80, 78, 71}}
 	files["preview-icons/favicon.ico"] = &fstest.MapFile{Data: []byte{0, 0, 1, 0}}
 	h := securityHeaders(reactPreviewHandler(files))
 	w := requestPreview(h, http.MethodGet, reactPreviewPrefix)
@@ -45,9 +45,9 @@ func TestReactPreviewRoute(t *testing.T) {
 			t.Fatalf("asset serving failed: %s", path)
 		}
 	}
-	svg := requestPreview(h, http.MethodGet, reactPreviewPrefix+"preview-icons/mission-control.svg")
+	icon := requestPreview(h, http.MethodGet, reactPreviewPrefix+"preview-icons/icon-192.png")
 	ico := requestPreview(h, http.MethodGet, reactPreviewPrefix+"preview-icons/favicon.ico")
-	if svg.Code != 200 || svg.Header().Get("Content-Type") != "image/svg+xml" || ico.Code != 200 || ico.Header().Get("Content-Type") != "image/vnd.microsoft.icon" {
+	if icon.Code != 200 || icon.Header().Get("Content-Type") != "image/png" || ico.Code != 200 || ico.Header().Get("Content-Type") != "image/vnd.microsoft.icon" {
 		t.Fatal("preview icon types unavailable")
 	}
 	font := requestPreview(h, http.MethodGet, reactPreviewPrefix+"assets/inter-example.woff2")
@@ -58,7 +58,7 @@ func TestReactPreviewRoute(t *testing.T) {
 	if w.Code != 200 || w.Body.Len() != 0 {
 		t.Fatal("HEAD returned content")
 	}
-	for _, path := range []string{"assets/", "preview-icons/", "unknown.html", "missing.js"} {
+	for _, path := range []string{"assets/", "preview-icons/", "unknown.html", "missing.js", "preview-icons/mission-control.svg", "preview-icons/icon-192-maskable.png", "preview-icons/icon-512-maskable.png"} {
 		if w := requestPreview(h, http.MethodGet, reactPreviewPrefix+path); w.Code != 404 {
 			t.Fatal("unexpected preview resource")
 		}

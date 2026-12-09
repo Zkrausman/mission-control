@@ -104,19 +104,15 @@ func TestPWAResourcesAndNoStore(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.Display != "standalone" || manifest.StartURL != "/" || manifest.Scope != "/" || manifest.ThemeColor == "" || len(manifest.Icons) != 5 {
+	if manifest.Display != "standalone" || manifest.StartURL != "/" || manifest.Scope != "/" || manifest.ThemeColor == "" || len(manifest.Icons) != 2 {
 		t.Fatalf("bad manifest %+v", manifest)
 	}
 	purposes := map[string]bool{}
 	for _, icon := range manifest.Icons {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, icon.Src, nil))
-		if icon.Sizes == "any" {
-			if rec.Code != http.StatusOK || icon.Purpose != "any" || !strings.Contains(rec.Header().Get("Content-Type"), "svg+xml") || !strings.Contains(rec.Body.String(), `viewBox="0 0 512 512"`) {
-				t.Fatal("invalid SVG icon")
-			}
-			purposes["any:any"] = true
-			continue
+		if icon.Purpose != "any" || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "no-cache" {
+			t.Fatal("expected normal PNG icon")
 		}
 		data := append([]byte(nil), rec.Body.Bytes()...)
 		cfg, err := png.DecodeConfig(bytes.NewReader(data))
@@ -124,38 +120,20 @@ func TestPWAResourcesAndNoStore(t *testing.T) {
 			t.Fatalf("bad icon %s: %v %v", icon.Src, cfg, err)
 		}
 		purposes[icon.Purpose+":"+icon.Sizes] = true
-		img, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if icon.Purpose == "maskable" {
-			center := float64(cfg.Width) / 2
-			radius := float64(cfg.Width) * .4
-			for y := 0; y < cfg.Height; y++ {
-				for x := 0; x < cfg.Width; x++ {
-					rr, gg, bb, aa := img.At(x, y).RGBA()
-					if aa != 0xffff {
-						t.Fatal("maskable image is not opaque")
-					}
-					dx, dy := float64(x)+.5-center, float64(y)+.5-center
-					if dx*dx+dy*dy > radius*radius && (rr != 32*257 || gg != 31*257 || bb != 33*257) {
-						t.Fatal("maskable foreground outside safe circle")
-					}
-				}
-			}
-		} else {
-			_, _, _, a := img.At(0, 0).RGBA()
-			if a != 0 {
-				t.Fatal("normal rounded icon corner is not transparent")
-			}
-		}
-
 	}
-	for _, p := range []string{"any:192x192", "any:512x512", "maskable:192x192", "maskable:512x512", "any:any"} {
+	for _, p := range []string{"any:192x192", "any:512x512"} {
 		if !purposes[p] {
 			t.Fatal("missing " + p)
 		}
 	}
+	for _, path := range []string{"/icons/mission-control.svg", "/icons/icon-192-maskable.png", "/icons/icon-512-maskable.png"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("obsolete icon still served: %s", path)
+		}
+	}
+
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/icons/apple-touch-icon.png", nil))
 	cfg, err := png.DecodeConfig(rec.Body)

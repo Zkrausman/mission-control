@@ -42,7 +42,7 @@ public exposure.
 | Desktop cockpit, mobile phone | Screenshots at large and small widths; no viewport overflow except intentional scrollable tables; safe-area layout; readable contrast |
 | Keyboard / accessibility | Tab and focus order, skip link, navigation to hidden/revealed section, search, project drilldown, acknowledgement, screen-reader names, reduced motion |
 | Resource and knowledge | Disabled, partial, stale, fresh, zero and unknown fixtures; explicit refresh transitions; compare typed server output with panels |
-| Device installation | Manifest fetched, 192/512 maskable icons, standalone launch, mobile viewport, Android/iOS install guidance; actual handset installation reported separately |
+| Device installation | Manifest fetched, normal 192/512 icons, standalone launch, mobile viewport, Android/iOS install guidance; actual handset installation reported separately |
 | Offline and re-entry | Generic shell only; no private model rendered on offline/hide/pagehide/failed health; recover only on fresh authorized read; inspect allowed cache contents as ordinary functional verification |
 | PWA transition | Scoped preview worker and legacy root worker do not interfere; integrated root scope retains private launch URL, metadata and offline-safe semantics |
 | Delivery parity | Walk every legacy section and named view, attention filter, milestone dependency, decision and timeline workflow; resolve ordinary user-visible regressions |

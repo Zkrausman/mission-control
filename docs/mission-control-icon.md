@@ -1,25 +1,24 @@
 # Mission Control identity
 
-The original **mission-signal** mark forms an angular M from two mission
-gates connected by an inward vector. A single light diamond represents a
-returned signal. Relay Carbon's gold accent on an opaque dark tile gives
-the mark a clear silhouette at favicon sizes and on both dark and light
-surfaces. No third-party artwork is used.
+The owner-approved square artwork is retained without changes to its
+composition, colors or geometry. Both dashboards share the [512px normal
+PNG](../internal/dashboard/static/icons/icon-512.png), proportional 192px
+normal PNG, 180px Apple touch icon and multi-resolution ICO (16, 32 and
+48px). Header and offline marks use the same 192px image. The source
+artwork's entire square frame is preserved, including its background;
+no maskable, cropped, padded, traced or recolored variants are supplied.
 
-The [SVG master](../internal/dashboard/static/icons/mission-control.svg)
-is the shared vector identity. The root and scoped React PWA each use
-the same generated SVG, 192/512 normal PNGs, 192/512 opaque maskable
-PNGs and 180px Apple touch icon. The multi-resolution ICO has 16, 32 and
-48px entries. The normal tile has transparent rounded corners, while
-the maskable/Apple variants are full-bleed and keep their foreground
-inside the central 80% safe circle. Header marks are the same SVG and
-decorative beside the product's accessible text name.
-
-Optional local reproduction (Pillow, not a runtime or Go dependency):
+Optional local reproduction (Pillow, not a runtime or Go dependency),
+with the original square RGB artwork explicitly supplied by the owner:
 
 ```sh
-python3 scripts/generate-mission-icon.py
+python3 scripts/generate-mission-icon.py /path/to/approved-logo.jpeg
 ```
+
+The generator verifies each output's decoded pixels against its direct
+proportional resize. The original reference is retained locally, not
+committed. Existing installed launcher icons may need an app/browser
+refresh or reinstall; physical handset behavior requires device acceptance.
 
 Both manifests retain their distinct existing IDs, start URLs and scopes.
 The offline cache revision changes only to replace the generic icon;
