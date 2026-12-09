@@ -52,3 +52,8 @@ test("opaque fingerprint normalization never stores raw record identity",async()
  const digest=await fingerprint("synthetic identity");
  assert.deepEqual(normalizeFingerprints([digest,digest,"synthetic identity"]),[digest]);
 });
+test("layout preferences persist only allowlisted display fields",async()=>{
+ const {normalizeLayout}=await import("../src/preferences.ts");
+ assert.deepEqual(normalizeLayout({dense:true,hidden:["map","analytics","map","private project"],query:"private search",name:"private name"}),{dense:true,hidden:["map","analytics"]});
+ assert.deepEqual(normalizeLayout(null),{dense:false,hidden:[]});
+});

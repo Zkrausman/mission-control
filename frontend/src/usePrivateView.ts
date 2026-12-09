@@ -23,7 +23,7 @@ export function usePrivateView(){
   if(!visible()){setState({kind:"unavailable"});return}
   const token=generation.current,controller=new AbortController();pending.current=controller;
   const timer=window.setTimeout(()=>controller.abort(),DEADLINE_MS);
-  setState({kind:"connecting"});
+  setState(s=>explicit&&s.kind==="ready"?s:{kind:"connecting"});
   try{
    const view=await readView(explicit,controller.signal);
    if(token!==generation.current)return;

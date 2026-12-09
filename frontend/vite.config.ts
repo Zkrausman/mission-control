@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // This preview is not served by the managed Go dashboard. No proxy,
-// public listener, or service-worker changes are made by this slice.
+// public listener, or legacy root service-worker changes are made by this slice.
 export default defineConfig({
   base: "./",
   plugins: [react()],

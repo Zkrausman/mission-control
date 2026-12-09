@@ -42,16 +42,17 @@ packages only, not paid components, services, fonts or CDNs.
 - Purposeful short Anime.js stat reveal, disabled/cancelled when reduced
   motion is preferred.
 
-The preview also includes:
+The preview also includes (see the [product bug-bash matrix](BUG-BASH.md)):
 
-- Attention inbox with reason/project filters and session-local acknowledgement,
+- Attention inbox with reason/project filters and bounded browser-local opaque acknowledgement,
   project drilldown, owner decision observations and history, dependency lanes,
   reported delivery analytics and chronological timeline.
 - Read-only optional metrics, cooperative reservations and job history, memory
   capacity and PSI, and generic knowledge aggregate slots. No provider is
   contacted and no reservation or approval is submitted.
-- Compact layout and up to ten named evidence-filter views in the visible
-  session. All private selections are discarded on disconnect or hide.
+- Compact layout and optional panel visibility persist as display preferences.
+  Up to ten named evidence-filter views stay in the visible session; all private
+  selections are discarded on disconnect or hide.
 - Installable preview shell with a separate `/react-preview/` manifest,
   scoped worker, safe-area layout, any/maskable icons and generic offline
   unavailable page. The worker never persists private observations.

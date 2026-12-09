@@ -12,6 +12,7 @@ import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshnes
 import {Operations,Knowledge} from "./Operations.tsx";
 import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline} from "./Portfolio.tsx";
 import {PreviewInstall} from "./PreviewInstall.tsx";
+import {LAYOUT_KEY,PANELS,normalizeLayout,readPreference,writeLayout,type Layout} from "./preferences.ts";
 import "./preview.css";
 
 const title=(value:string)=>value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
@@ -103,7 +104,12 @@ function EvidenceTable({view,now,filters,setFilters}:{view:View;now:number;filte
 }
 function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
- const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[dense,setDense]=useState(false),[saved,setSaved]=useState<{name:string;filters:Filters}[]>([]),[name,setName]=useState("");
+ const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[layout,setLayout]=useState<Layout>(()=>readPreference(LAYOUT_KEY,normalizeLayout)),[saved,setSaved]=useState<{name:string;filters:Filters;layout:Layout}[]>([]),[name,setName]=useState("");
+ useEffect(()=>{writeLayout(layout)},[layout]);
+ useEffect(()=>{
+  const reveal=()=>{const id=location.hash.slice(1);if(!PANELS.some(p=>p===id))return;setLayout(l=>l.hidden.includes(id as Layout["hidden"][number])?{...l,hidden:l.hidden.filter(p=>p!==id)}:l);requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}))};
+  window.addEventListener("hashchange",reveal);return()=>window.removeEventListener("hashchange",reveal);
+ },[]);
  const navigate=(id:string)=>{document.getElementById(id)?.scrollIntoView({block:"start"});document.getElementById(id+"-heading")?.focus({preventScroll:true})};
  const select=(id:string)=>{setProject(id);navigate("projects")},showEvidence=(id:string)=>{setFilters({...EMPTY_FILTERS,project:id});navigate("evidence")};
  const c=useMemo(()=>counts(view.evidence),[view.evidence]);
@@ -126,7 +132,7 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   };
   document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);
  },[]);
- return <Stack spacing={dense?1:2.5} className={dense?"compact-preview":""}>
+ return <Stack spacing={layout.dense?1:2.5} className={layout.dense?"compact-preview":""}>
   <Box id="overview" component="section" aria-labelledby="overview-heading" sx={{scrollMarginTop:"120px"}}>
    <Stack direction={{xs:"column",sm:"row"}} sx={{justifyContent:"space-between",gap:2,alignItems:{xs:"flex-start",sm:"center"}}}>
     <Box>
@@ -156,13 +162,13 @@ function ReadyDashboard({view,refresh}:{view:View;refresh:()=>void}){
   {age!=="fresh"&&<Alert severity="warning" variant="outlined">Last supplied observations only. Snapshot age or refresh state does not establish current readiness.</Alert>}
   <HealthMatrix view={view} age={age} select={select}/>
   <AttentionPanel view={view} now={now} select={select}/>
-  <Operations now={now}/>
-  <Knowledge/>
-  <MissionMap view={view} now={now} select={select}/>
+  <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
+  <div id="panel-knowledge" hidden={layout.hidden.includes("knowledge")}>{<Knowledge/>}</div>
+  <div id="panel-map" hidden={layout.hidden.includes("map")}>{<MissionMap view={view} now={now} select={select}/>}</div>
   <ProjectDetail view={view} now={now} id={project} select={select} showEvidence={showEvidence}/>
-  <Analytics view={view} now={now} select={select}/>
-  <FleetTimeline view={view} now={now} select={select}/>
-  <Paper variant="outlined" sx={{p:2}}><Typography component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Named filters and density are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={dense} onChange={e=>setDense(e.target.checked)}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10} onClick={()=>{setSaved(old=>[...old,{name:name.trim(),filters:{...filters}}]);setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setFilters(EMPTY_FILTERS);setDense(false);setName("")}}>Clear saved views</Button></div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters({...s.filters});navigate("evidence")}}>{s.name}</Button>)}</Paper>
+  <div id="panel-analytics" hidden={layout.hidden.includes("analytics")}>{<Analytics view={view} now={now} select={select}/>}</div>
+  <div id="panel-timeline" hidden={layout.hidden.includes("timeline")}>{<FleetTimeline view={view} now={now} select={select}/>}</div>
+  <Paper variant="outlined" sx={{p:2}}><Typography component="h2" variant="h3">Workspace views</Typography><Typography color="text.secondary" variant="caption">Only layout settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><label><input type="checkbox" checked={layout.dense} onChange={e=>setLayout(l=>({...l,dense:e.target.checked}))}/> Compact layout</label><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10} onClick={()=>{setSaved(old=>[...old,{name:name.trim(),filters:{...filters},layout:normalizeLayout(layout)}]);setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setFilters(EMPTY_FILTERS);setLayout(normalizeLayout(null));setName("")}}>Clear saved views</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters({...s.filters});setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
   <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters}/>
   <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1 overview · Alt+Shift+3 evidence · / search</Typography>
  </Stack>;
