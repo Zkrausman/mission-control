@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHandlerServesDashboardAndSnapshotWithSafetyHeaders(t *testing.T) {
@@ -135,5 +136,21 @@ func TestPWAResourcesAndNoStore(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/offline.html", nil))
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "No private snapshot, metrics or decisions are available offline") || strings.Contains(rec.Body.String(), "/api/") {
 		t.Fatal("offline document not data-free")
+	}
+}
+
+func TestHealthIsPassiveAndContainsNoObservations(t *testing.T) {
+	calls := 0
+	now := time.Now()
+	store := NewStore(Snapshot{Version: "1", Projects: []Project{{ID: "demo", Name: "Synthetic private observation"}}}, func() (Snapshot, error) { calls++; return Snapshot{}, nil }, func() time.Time { return now })
+	handler := NewStoreHandlerWithMetrics(store, func() localmetrics.Sample { calls++; return localmetrics.Disabled() })
+	now = now.Add(2 * time.Second)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || rec.Body.String() != "{\"status\":\"available\"}\n" || calls != 0 {
+		t.Fatalf("unexpected health response: %d %s, calls=%d", rec.Code, rec.Body.String(), calls)
+	}
+	if store.View().Snapshot.Projects[0].ID != "demo" {
+		t.Fatal("passive health changed snapshot")
 	}
 }

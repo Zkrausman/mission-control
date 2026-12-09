@@ -3,6 +3,7 @@
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const state = { animation: null, view: null, snapshot: null, query: "", project: "", status: "" };
 let dashboardEpoch=0,dashboardLocked=false;
+const connection=MissionConnectivity.create();
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle:"medium",timeStyle:"short"});
 const $ = (id) => document.getElementById(id);
@@ -127,25 +128,33 @@ function renderMatrix(projects) {
   }
 }
 
+const browserStorage=(()=>{try{return window.localStorage}catch{return null}})();
 const ACK_KEY="mission-control.attention.v2",LEGACY_ACK_KEY="mission-control.attention.v1";
-let acknowledgementStorage=true,ackWriteToken=0,ackHydrated=false;
+let acknowledgementStorage=true,ackWriteToken=0,ackHydrated=false,legacyPrivacyWarning=false,preferenceGeneration=0;
 let acknowledged=[],storedFingerprints=[];
-try {
-  acknowledged=MissionAttention.normalise(JSON.parse(localStorage.getItem(LEGACY_ACK_KEY)||"[]"));
-  storedFingerprints=MissionAttention.normaliseFingerprints(JSON.parse(localStorage.getItem(ACK_KEY)||"[]"));
-} catch { acknowledgementStorage=false; }
+const acknowledgementMigration=(async()=>{
+ const legacy=MissionViews.consumeLegacy(browserStorage,LEGACY_ACK_KEY,MissionAttention.normalise);
+ if(!legacy.available)acknowledgementStorage=false;
+ if(!legacy.cleared)legacyPrivacyWarning=true;
+ try {
+  storedFingerprints=MissionAttention.normaliseFingerprints(JSON.parse(browserStorage.getItem(ACK_KEY)||"[]"));
+  if(legacy.value.length){
+   const hashes=await Promise.all(legacy.value.map(MissionAttention.fingerprint));
+   storedFingerprints=MissionAttention.normaliseFingerprints([...storedFingerprints,...hashes]);
+   MissionAttention.storeFingerprints(browserStorage,ACK_KEY,storedFingerprints);
+  }
+ }catch{acknowledgementStorage=false}
+})();
 async function hydrateAcknowledgements(view,epoch){
   if(ackHydrated)return true;
+  await acknowledgementMigration;
+  if(epoch!==dashboardEpoch)return false;
   try{
     const queue=MissionAttention.derive(view.snapshot,view.revision_evidence,Date.now());
-    const stored=new Set(storedFingerprints),legacy=new Set(acknowledged);
-    const [hashes,legacyHashes]=await Promise.all([Promise.all(queue.map(item=>MissionAttention.fingerprint(item.key))),Promise.all([...legacy].map(MissionAttention.fingerprint))]);
+    const stored=new Set(storedFingerprints);
+    const hashes=await Promise.all(queue.map(item=>MissionAttention.fingerprint(item.key)));
     if(epoch!==dashboardEpoch)return false;
-    if(legacyHashes.length){
-      storedFingerprints=MissionAttention.normaliseFingerprints([...storedFingerprints,...legacyHashes]);
-      localStorage.setItem(ACK_KEY,JSON.stringify(storedFingerprints));localStorage.removeItem(LEGACY_ACK_KEY);
-    }
-    acknowledged=MissionAttention.normalise(queue.filter((item,i)=>legacy.has(item.key)||stored.has(hashes[i])).map(item=>item.key));
+    acknowledged=MissionAttention.normalise(queue.filter((item,i)=>stored.has(hashes[i])).map(item=>item.key));
   }catch{acknowledgementStorage=false}
   if(epoch!==dashboardEpoch)return false;
   ackHydrated=true;return true;
@@ -155,8 +164,8 @@ async function persistAcknowledgements() {
   try {
     const hashes=MissionAttention.normaliseFingerprints(await Promise.all(keys.map(MissionAttention.fingerprint)));
     if(token!==ackWriteToken)return;
-    localStorage.setItem(ACK_KEY,JSON.stringify(hashes));
-    localStorage.removeItem(LEGACY_ACK_KEY);
+    MissionAttention.storeFingerprints(browserStorage,ACK_KEY,hashes);
+    browserStorage.removeItem(LEGACY_ACK_KEY);
     storedFingerprints=hashes;
   } catch { acknowledgementStorage=false; }
 }
@@ -843,9 +852,7 @@ async function loadMetrics(initial=false) {
   metricsLoading=true;
   const button=$("metrics-refresh");button.disabled=true; $("pressure-refresh").disabled=true;
   try{
-    const result=await fetch("/api/system-metrics",{cache:"no-store"});
-    if(!result.ok)throw Error("metrics unavailable");
-    const sample=await result.json();
+    const sample=await connection.readJSON("/api/system-metrics");
     if(epoch!==dashboardEpoch)return;
     const root=$("pressure-cards");root.replaceChildren();
     $("metrics-state").textContent=sample.enabled
@@ -868,7 +875,7 @@ async function loadMetrics(initial=false) {
     if(initial&&sample.enabled&&sample.cpu?.percent===null) setTimeout(()=>loadMetrics(false),2100);
   }catch(error){
     if(epoch!==dashboardEpoch)return;
-    if(error instanceof TypeError||navigator.onLine===false){lockDashboard();return}
+    if(error instanceof TypeError||error?.name==="AbortError"||navigator.onLine===false){lockDashboard();return}
     $("metrics-state").textContent="Local metrics unavailable; no previous readings are displayed.";
     $("pressure-cards").replaceChildren();renderCapacityCards(null);$("stall-trends").replaceChildren();$("paging-deltas").replaceChildren();$("paging-source").textContent="Unknown source";
     lastPressureSample=null;pressureRequestFailed=true;updatePressureAge();
@@ -881,8 +888,8 @@ $("metrics-refresh").addEventListener("click",()=>loadMetrics(false));
 // model, invalidate in-flight reads, and require a new online navigation.
 function lockDashboard(message="Check your connection and Tailscale, then try again."){
   if(dashboardLocked)return;
-  dashboardLocked=true;dashboardEpoch++;
-  state.view=null;state.snapshot=null;lastPressureSample=null;missionMapSelection=null;acknowledged=[];
+  dashboardLocked=true;dashboardEpoch++;connection.stop();
+  state.view=null;state.snapshot=null;lastPressureSample=null;missionMapSelection=null;acknowledged=[];savedViews=[];state.query="";state.project="";state.status="";fleetQuery="";fleetProject="";analyticsScope="";
   for(const animation of state.animation||[])animation.cancel();state.animation=null;
   for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
   if(fleetAnimation){fleetAnimation.cancel();fleetAnimation=null}
@@ -906,14 +913,12 @@ document.addEventListener("visibilitychange",()=>{
 
 async function init(refresh = false) {
   if(dashboardLocked)return;
-  const epoch=dashboardEpoch;
+  const epoch=dashboardEpoch,preferencesBeforeRefresh=preferenceGeneration;
   const button = $("refresh");
   if (button.disabled) return;
   button.disabled = true;
   try {
-    const response = await fetch("/api/view"+(refresh ? "?refresh=1" : ""), { headers: { Accept: "application/json" }, cache: "no-store" });
-    if (!response.ok) throw new Error(`Snapshot request returned ${response.status}`);
-    const view=await response.json();
+    const view=await connection.readJSON("/api/view"+(refresh ? "?refresh=1" : ""), { headers: { Accept: "application/json" }});
     if(epoch!==dashboardEpoch)return;
     if(navigator.onLine===false){lockDashboard();return}
     if(!await hydrateAcknowledgements(view,epoch)||epoch!==dashboardEpoch)return;
@@ -921,7 +926,7 @@ async function init(refresh = false) {
     refreshSavedViews();
     if(state.view.refresh_state==="ready"){
       acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));
-      persistAcknowledgements();
+      if(preferencesBeforeRefresh===preferenceGeneration)persistAcknowledgements();
     }
     fillProjectFilter(state.snapshot.projects || []);
     fillStatusFilter(state.snapshot);
@@ -938,6 +943,7 @@ async function init(refresh = false) {
     performance.clearMarks("mc-render-start");performance.clearMarks("mc-render-end");
     $("availability-screen").hidden=true;$("dashboard-shell").hidden=false;
     animateSnapshot();
+    connection.start(()=>document.visibilityState==="visible"&&!dashboardLocked,()=>lockDashboard("Private server connection could not be confirmed."));
     if(!refresh)loadMetrics(true);
   } catch (error) {
     if(epoch!==dashboardEpoch)return;
@@ -966,14 +972,24 @@ for(const id of ["attention-reason","attention-project","attention-show-ack"]) $
 $("refresh").addEventListener("click", () => init(true));
 const VIEW_KEY="mission-control.views.v1",LAYOUT_KEY="mission-control.layout.v1";
 let layout=MissionViews.settings(null),savedViews=[],viewStorage=true;
-try{
-  layout=MissionViews.settings(JSON.parse(localStorage.getItem(LAYOUT_KEY)||"null"));
-  savedViews=MissionViews.normalise(JSON.parse(localStorage.getItem(VIEW_KEY)||"[]"));
-}catch{viewStorage=false;}
+{
+ const legacyViews=MissionViews.consumeLegacy(browserStorage,VIEW_KEY,MissionViews.normalise);
+ savedViews=legacyViews.value;
+ if(!legacyViews.available)viewStorage=false;
+ if(!legacyViews.cleared)legacyPrivacyWarning=true;
+}
+try{layout=MissionViews.settings(JSON.parse(browserStorage.getItem(LAYOUT_KEY)||"null"))}
+catch{viewStorage=false}
+function describeViewStorage(){
+  $("views-storage").textContent=legacyPrivacyWarning
+   ?"Browser storage could not be fully cleared. Use Clear local data or your browser site-data settings."
+   :viewStorage?"Only display layout and opaque acknowledgement fingerprints persist. Named filter views stay in this connected session."
+   :"Storage unavailable; all preferences apply to this connected session.";
+}
 function saveViewPreferences(){
-  try{localStorage.setItem(LAYOUT_KEY,JSON.stringify(layout));localStorage.setItem(VIEW_KEY,JSON.stringify(savedViews))}
+  try{browserStorage.setItem(LAYOUT_KEY,JSON.stringify(layout))}
   catch{viewStorage=false}
-  $("views-storage").textContent=viewStorage?"Saved on this browser only.":"Storage unavailable; settings apply to this session.";
+  describeViewStorage();
 }
 function applyLayout(){
   document.body.classList.toggle("density-compact",layout.density==="compact");
@@ -1028,7 +1044,7 @@ $("save-view").addEventListener("click",()=>{
   if(!result.ok){$("view-message").textContent="Enter a view name or delete an older view (limit 10).";return}
   savedViews=result.views;saveViewPreferences();refreshSavedViews();
   $("saved-view-select").value=name.trim().slice(0,40);refreshSavedViews();
-  $("view-message").textContent="View saved on this browser.";
+  $("view-message").textContent="View saved for this connected session.";
 });
 $("load-view").addEventListener("click",()=>{
   const item=savedViews.find(v=>v.name===$("saved-view-select").value);
@@ -1037,9 +1053,22 @@ $("load-view").addEventListener("click",()=>{
 $("delete-view").addEventListener("click",()=>{
   const name=$("saved-view-select").value;
   savedViews=savedViews.filter(v=>v.name!==name);saveViewPreferences();refreshSavedViews();
-  $("view-message").textContent="Saved view deleted locally.";
+  $("view-message").textContent="Session view deleted.";
 });
 $("reset-layout").addEventListener("click",()=>{layout=MissionViews.settings(null);applyLayout();saveViewPreferences();$("view-message").textContent="Layout reset."});
+$("clear-local-data").addEventListener("click",()=>{
+  // Invalidate pending preference writes before clearing only this app's keys.
+  preferenceGeneration++;ackWriteToken++;acknowledged=[];storedFingerprints=[];savedViews=[];
+  const cleared=MissionViews.clearKnown(browserStorage,[ACK_KEY,LEGACY_ACK_KEY,VIEW_KEY,LAYOUT_KEY]);
+  acknowledgementStorage=cleared;viewStorage=cleared;legacyPrivacyWarning=!cleared;
+  layout=MissionViews.settings(null);applyLayout();
+  $("view-name").value="";$("search").value="";$("project-filter").value="";$("status-filter").value="";
+  $("attention-project").value="";$("attention-reason").value="";$("attention-show-ack").checked=false;
+  state.query="";state.project="";state.status="";
+  refreshSavedViews();describeViewStorage();
+  if(state.snapshot){renderFiltered();renderAttention(projectMap())}
+  $("view-message").textContent=cleared?"Local preferences cleared. No source observations were changed.":"Could not clear all browser storage. Use browser site-data settings.";
+});
 function goToSection(id){
   if(layout.hidden.includes(id)){
     layout=MissionViews.settings({...layout,hidden:layout.hidden.filter(p=>p!==id)});
