@@ -6,16 +6,32 @@
   interval=INTERVAL_MS,deadline=DEADLINE_MS}={}){
   const reads=new Set();
   let timer=null,generation=0,running=false;
-  async function readJSON(path,options={}){
+  async function readJSON(path,options={},maxBytes=7*1024*1024){
    const controller=new AbortController();
    reads.add(controller);
    const timeout=schedule(()=>controller.abort(),deadline);
    try {
     const response=await fetcher(path,{...options,cache:"no-store",redirect:"error",signal:controller.signal});
     if(!response.ok)throw Error("Private server response unavailable");
-    const data=await response.json();
-    if(controller.signal.aborted)throw new DOMException("Private server request cancelled","AbortError");
-    return data;
+    if(!response.body)throw Error("Private server response unavailable");
+    const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+    let size=0,text="",bodyEnded=false;
+    try{
+     while(true){
+      const {done,value}=await reader.read();
+      if(controller.signal.aborted)throw new DOMException("Private server request cancelled","AbortError");
+      if(done){bodyEnded=true;break}
+      size+=value.byteLength;
+      if(size>maxBytes)throw Error("Private server response exceeds bound");
+      text+=decoder.decode(value,{stream:true});
+     }
+     text+=decoder.decode();
+     if(controller.signal.aborted)throw new DOMException("Private server request cancelled","AbortError");
+     return JSON.parse(text);
+    }finally{
+     if(!bodyEnded){try{await reader.cancel()}catch{}}
+     reader.releaseLock();
+    }
    }finally{
     cancel(timeout);reads.delete(controller);
    }
@@ -30,7 +46,7 @@
     if(!running||token!==generation)return;
     if(!isVisible()){stop();return}
     try{
-     const health=await readJSON("/api/health");
+     const health=await readJSON("/api/health",{},1024);
      if(!running||token!==generation)return;
      if(health?.status!=="available")throw Error("Private server unavailable");
      if(!isVisible()){stop();return}
