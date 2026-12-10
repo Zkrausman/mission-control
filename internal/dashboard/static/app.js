@@ -872,7 +872,7 @@ async function loadMetrics(initial=false) {
   metricsLoading=true;
   const button=$("metrics-refresh");button.disabled=true; $("pressure-refresh").disabled=true;
   try{
-    const sample=await connection.readJSON("/api/system-metrics");
+    const sample=await connection.readJSON("/api/system-metrics",{},64*1024);
     if(epoch!==dashboardEpoch)return;
     const root=$("pressure-cards");root.replaceChildren();
     $("metrics-state").textContent=sample.enabled
