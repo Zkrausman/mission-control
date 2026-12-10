@@ -1,5 +1,7 @@
 # Third-party browser asset
 
+Original Mission Control code is licensed under the MIT License in [`LICENSE`](LICENSE). The third-party assets listed here retain their own license terms and notices.
+
 Anime.js 4.2.2, MIT license, copyright 2025 Julian Garnier. The original license is included at [internal/dashboard/static/vendor/anime-4.2.2.LICENSE.md](internal/dashboard/static/vendor/anime-4.2.2.LICENSE.md).
 
 Official release: [npm animejs@4.2.2](https://www.npmjs.com/package/animejs/v/4.2.2), source repository [juliangarnier/anime](https://github.com/juliangarnier/anime).
