@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mission-control.local/schemas/gelt-health-v1.schema.json",
+  "title": "Sanitized Gelt health summary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "generated_at", "provenance", "control", "journal"],
+  "properties": {
+    "schema": {"const": "gelt-health/v1"},
+    "synthetic": {"type": "boolean"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "provenance": {"$ref": "#/$defs/provenance"},
+    "control": {"$ref": "#/$defs/control"},
+    "journal": {"$ref": "#/$defs/journal"}
+  },
+  "$defs": {
+    "timestamp": {"type": ["string", "null"], "format": "date-time"},
+    "count": {"type": ["integer", "null"], "minimum": 0, "maximum": 1000000},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_source", "journal_source"],
+      "properties": {
+        "control_source": {"const": "caller_supplied_recorded_local_control"},
+        "journal_source": {"const": "caller_supplied_analytical_aggregates"}
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "breaker", "lockout", "reconciliation"],
+      "properties": {
+        "state": {"enum": ["available", "unavailable"]},
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "initialized": {"type": ["boolean", "null"]},
+        "breaker": {"enum": ["clear", "halted", "unknown"]},
+        "lockout": {"enum": ["clear", "active", "unknown"]},
+        "reconciliation": {"enum": ["clear", "pending", "unknown"]},
+        "consistent": {"type": ["boolean", "null"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"state": {"const": "available"}}, "required": ["state"]},
+          "then": {"required": ["observed_at"], "properties": {"observed_at": {"type": "string", "format": "date-time"}}}
+        },
+        {
+          "if": {"properties": {"state": {"const": "unavailable"}}, "required": ["state"]},
+          "then": {"properties": {
+            "observed_at": {"type": "null"}, "initialized": {"type": "null"}, "consistent": {"type": "null"},
+            "breaker": {"const": "unknown"}, "lockout": {"const": "unknown"}, "reconciliation": {"const": "unknown"}
+          }}
+        }
+      ]
+    },
+    "journal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": {"enum": ["available", "missing", "invalid", "unavailable"]},
+        "observed_at": {"$ref": "#/$defs/timestamp"},
+        "entries": {"$ref": "#/$defs/count"},
+        "observations": {"$ref": "#/$defs/count"},
+        "risk_within_limits": {"$ref": "#/$defs/count"},
+        "risk_limit_exceeded": {"$ref": "#/$defs/count"},
+        "risk_unavailable": {"$ref": "#/$defs/count"},
+        "breaker_clear": {"$ref": "#/$defs/count"},
+        "breaker_halted": {"$ref": "#/$defs/count"},
+        "breaker_unavailable": {"$ref": "#/$defs/count"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"state": {"const": "available"}}, "required": ["state"]},
+          "then": {"required": ["observed_at"], "properties": {"observed_at": {"type": "string", "format": "date-time"}}}
+        },
+        {
+          "if": {"properties": {"state": {"enum": ["missing", "invalid", "unavailable"]}}, "required": ["state"]},
+          "then": {"properties": {
+            "observed_at": {"type": "null"}, "entries": {"type": "null"}, "observations": {"type": "null"},
+            "risk_within_limits": {"type": "null"}, "risk_limit_exceeded": {"type": "null"}, "risk_unavailable": {"type": "null"},
+            "breaker_clear": {"type": "null"}, "breaker_halted": {"type": "null"}, "breaker_unavailable": {"type": "null"}
+          }}
+        }
+      ]
+    }
+  }
+}

@@ -59,6 +59,7 @@ func run(args []string) error {
 		enableMetrics := flags.Bool("system-metrics", false, "opt in to aggregate local OS pressure readings")
 		knowledgeInput := flags.String("knowledge-usage", "", "explicit aggregate knowledge-usage/v1 file (disabled by default)")
 		deliveryEvidenceInput := flags.String("delivery-evidence", "", "explicit delivery-evidence/v1 aggregates file (disabled by default)")
+		geltHealthInput := flags.String("gelt-health", "", "explicit sanitized Gelt health/v1 summary file (disabled by default)")
 		var proxyAuthorities proxyAuthorityFlags
 		flags.Var(&proxyAuthorities, "proxy-authority", "exact DNS hostname:port of a trusted local reverse proxy (repeat up to five times)")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -75,6 +76,10 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		geltPath, err := geltHealthPath(*geltHealthInput)
+		if err != nil {
+			return err
+		}
 		listener, server, err := newDashboardServer(paths, *addr, *enableMetrics, proxyAuthorities)
 		if err != nil {
 			return err
@@ -82,6 +87,7 @@ func run(args []string) error {
 		defer listener.Close()
 		server.Handler = knowledgeUsageHandler(server.Handler, knowledge, proxyAuthorities)
 		server.Handler = deliveryEvidenceHandler(server.Handler, deliveryPath, proxyAuthorities)
+		server.Handler = geltHealthHandler(server.Handler, geltPath, proxyAuthorities)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())

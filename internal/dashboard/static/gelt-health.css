@@ -1,0 +1,6 @@
+.gelt-health-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.gelt-health-grid .coordination-card{min-width:0}
+.gelt-health-values{margin:8px 0;display:grid;gap:0}
+.gelt-health-values>div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px solid var(--line);padding:7px 0}
+.gelt-health-values dt{color:var(--muted);font-size:12px}.gelt-health-values dd{margin:0;font-size:13px;font-weight:650;text-align:right;overflow-wrap:anywhere}
+@media(max-width:760px){.gelt-health-grid{grid-template-columns:1fr}}
