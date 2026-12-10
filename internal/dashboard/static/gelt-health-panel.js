@@ -10,9 +10,9 @@
  const visible=()=>shell.isConnected&&!shell.hidden&&section.isConnected&&!section.hidden&&document.visibilityState==="visible"&&!dashboardLocked;
  async function body(response,signal){
   if(!response.body)throw Error("Summary unavailable");
-  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,text="";
-  try{while(true){const result=await reader.read();if(signal.aborted)throw Error("Summary unavailable");if(result.done)break;size+=result.value.byteLength;if(size>32768){await reader.cancel();throw Error("Summary unavailable")}text+=decoder.decode(result.value,{stream:true})}return text+decoder.decode()}
-  finally{reader.releaseLock()}
+  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,text="",bodyEnded=false;
+  try{while(true){const result=await reader.read();if(signal.aborted)throw Error("Summary unavailable");if(result.done){bodyEnded=true;break}size+=result.value.byteLength;if(size>32768)throw Error("Summary unavailable");text+=decoder.decode(result.value,{stream:true})}return text+decoder.decode()}
+  finally{if(!bodyEnded){try{await reader.cancel()}catch{}}reader.releaseLock()}
  }
  function addRows(parent,rows){
   const list=node("dl","gelt-health-values");for(const [name,value] of rows){const row=node("div",""),term=node("dt","",name),desc=node("dd","",value);row.append(term,desc);list.append(row)}parent.append(list);

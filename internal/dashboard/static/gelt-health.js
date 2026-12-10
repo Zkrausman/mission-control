@@ -28,7 +28,7 @@
   const readAt=requiredTime(view.read_at),freshness=oneOf(view.freshness,["fresh","stale","unknown"],"freshness"),snapshot=obj(view.snapshot,fields.snapshot,"snapshot");
   if(snapshot.schema!=="gelt-health/v1"||snapshot.synthetic!==undefined&&typeof snapshot.synthetic!=="boolean")throw Error("Invalid Gelt health schema");
   const generatedAt=requiredTime(snapshot.generated_at);
-  if(Date.parse(generatedAt)>Date.parse(readAt))throw Error("Gelt health export follows its read time");
+  if(Date.parse(generatedAt)>Date.parse(readAt)+5*60*1000)throw Error("Gelt health export exceeds allowed clock skew");
   const provenance=obj(snapshot.provenance,fields.provenance,"provenance");
   if(provenance.control_source!=="caller_supplied_recorded_local_control"||provenance.journal_source!=="caller_supplied_analytical_aggregates")throw Error("Unsupported Gelt health provenance");
   const c=obj(snapshot.control,fields.control,"control status"),controlState=oneOf(c.state,["available","unavailable"],"control state");

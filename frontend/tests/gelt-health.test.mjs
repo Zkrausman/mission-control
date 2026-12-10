@@ -31,6 +31,13 @@ test("unknown counts remain distinct from zero and stale observations make the f
  assert.equal(geltHealthFreshness(parseGeltHealth(old),0),"stale");
 });
 
+test("small future clock skew remains visible with unknown freshness",()=>{
+ const skewed=structuredClone(base);skewed.snapshot.generated_at=new Date(Date.parse(skewed.read_at)+60_000).toISOString();skewed.freshness="unknown";
+ const view=parseGeltHealth(skewed);assert.equal(geltHealthFreshness(view,0),"unknown");
+ const excessive=structuredClone(base);excessive.snapshot.generated_at=new Date(Date.parse(excessive.read_at)+6*60_000).toISOString();
+ assert.throws(()=>parseGeltHealth(excessive));
+});
+
 test("unsupported raw fields, status values, provenance and inconsistent totals fail closed",()=>{
  for(const mutate of [r=>r.snapshot.control.position="private sentinel",r=>r.snapshot.journal.pnl_usd=1,r=>r.snapshot.journal.raw_journal=[],r=>r.snapshot.control.breaker="start-trading",r=>r.snapshot.provenance.journal_source="unverified",r=>r.snapshot.journal.risk_within_limits=4]){
   const raw=structuredClone(base);mutate(raw);assert.throws(()=>parseGeltHealth(raw),error=>!error.message.includes("private sentinel"));
