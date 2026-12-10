@@ -1,24 +1,28 @@
 # Mission Control identity
 
-The owner-approved square artwork is retained without changes to its
-composition, colors or geometry. Both dashboards share the [512px normal
-PNG](../internal/dashboard/static/icons/icon-512.png), proportional 192px
-normal PNG, 180px Apple touch icon and multi-resolution ICO (16, 32 and
-48px). Header and offline marks use the same 192px image. The source
-artwork's entire square frame is preserved, including its background;
-no maskable, cropped, padded, traced or recolored variants are supplied.
+The owner-approved modern radar/compass artwork uses a transparent,
+wide source frame. Both dashboards share a [512px normal
+PNG](../internal/dashboard/static/icons/icon-512.png), 192px normal PNG,
+180px Apple touch icon and multi-resolution ICO (16, 32 and 48px).
+All use proportional full-frame resampling centered on a transparent
+square canvas; no crop, distortion, tracing, recoloring or PWA maskable
+variant. Native icons and generic offline screens retain the original
+gold artwork. The decorative live header marks use the same image's
+alpha silhouette, with the active theme accent as their fill, retaining
+the established larger desktop/phone sizes.
 
 Optional local reproduction (Pillow, not a runtime or Go dependency),
-with the original square RGB artwork explicitly supplied by the owner:
+with the original RGB/RGBA artwork explicitly supplied by the owner:
 
 ```sh
-python3 scripts/generate-mission-icon.py /path/to/approved-logo.jpeg
+python3 scripts/generate-mission-icon.py /path/to/approved-logo.png
 ```
 
-The generator verifies each output's decoded pixels against its direct
-proportional resize. The original reference is retained locally, not
-committed. Existing installed launcher icons may need an app/browser
-refresh or reinstall; physical handset behavior requires device acceptance.
+The generator verifies all decoded RGBA output pixels against their
+direct proportional resize and transparent letterboxing. The original
+reference is retained locally, not committed. Existing installed
+launcher icons may require an app/browser refresh or reinstall;
+physical handset behavior requires device acceptance.
 
 Both manifests retain their distinct existing IDs, start URLs and scopes.
 The offline cache revision changes only to replace the generic icon;

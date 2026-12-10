@@ -195,7 +195,7 @@ function PreviewContent({appearance,layout,setLayout}:{appearance:AppearanceProp
  return <>
   <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
   <Paper component="header" square elevation={0} className="relay-header" sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
-   <div className="relay-header-inner"><div className="relay-wordmark"><img className="relay-mark" src="./preview-icons/icon-192.png" alt="" aria-hidden="true" width={46} height={46}/><div><Typography component="span" className="relay-brand-name">Mission Control</Typography><Typography component="span" variant="caption" className="relay-meta relay-brand-tag" color="text.secondary">RELAY · PRIVATE OPERATIONS</Typography></div></div><HeaderAppearance {...appearance}/></div>
+   <div className="relay-header-inner"><div className="relay-wordmark"><span className="relay-mark" aria-hidden="true"/><div><Typography component="span" className="relay-brand-name">Mission Control</Typography><Typography component="span" variant="caption" className="relay-meta relay-brand-tag" color="text.secondary">RELAY · PRIVATE OPERATIONS</Typography></div></div><HeaderAppearance {...appearance}/></div>
   </Paper>
   <div className="relay-shell">
    {state.kind==="ready"&&<nav ref={navRef} aria-label="Mission Control navigation" className="relay-nav">{DESTINATIONS.map(([id,label,icon])=><a key={id} href={"#"+id} aria-current={active===id?"location":undefined} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(id)}}><span aria-hidden="true">{icon}</span><span>{label}</span></a>)}</nav>}
