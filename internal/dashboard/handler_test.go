@@ -119,6 +119,16 @@ func TestPWAResourcesAndNoStore(t *testing.T) {
 		if rec.Code != http.StatusOK || err != nil || cfg.Width != cfg.Height || fmt.Sprintf("%dx%d", cfg.Width, cfg.Height) != icon.Sizes {
 			t.Fatalf("bad icon %s: %v %v", icon.Src, cfg, err)
 		}
+		image, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The square icon preserves the transparent wide source frame.
+		_, _, _, cornerAlpha := image.At(0, 0).RGBA()
+		_, _, _, bottomAlpha := image.At(cfg.Width/2, cfg.Height-1).RGBA()
+		if cornerAlpha != 0 || bottomAlpha != 0 {
+			t.Fatal("normal icon lost transparent letterboxing")
+		}
 		purposes[icon.Purpose+":"+icon.Sizes] = true
 	}
 	for _, p := range []string{"any:192x192", "any:512x512"} {
