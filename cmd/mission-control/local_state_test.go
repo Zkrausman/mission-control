@@ -23,7 +23,8 @@ func TestLocalStatePinReplaceAndRollback(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("synthetic binary bytes"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	cfg := localConfig{Version: 1, Revision: "unknown", Addr: "127.0.0.1:8080"}
+	geltPath := filepath.Join(temp, "gelt-health.json")
+	cfg := localConfig{Version: 1, Revision: "unknown", Addr: "127.0.0.1:8080", GeltHealthPath: geltPath}
 	if err := initializeLocal(root, input, exe, cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +34,9 @@ func TestLocalStatePinReplaceAndRollback(t *testing.T) {
 	}
 	if err := verifyLocalBinary(root, cfg); err != nil {
 		t.Fatal(err)
+	}
+	if cfg.GeltHealthPath != geltPath {
+		t.Fatal("managed configuration lost the explicit Gelt health path")
 	}
 	for name, want := range map[string]os.FileMode{localBinaryFile: 0o700, localSnapshotFile: 0o600, localConfigFile: 0o600} {
 		info, err := os.Stat(filepath.Join(root, name))

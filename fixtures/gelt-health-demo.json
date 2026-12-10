@@ -1,0 +1,30 @@
+{
+  "schema": "gelt-health/v1",
+  "synthetic": true,
+  "generated_at": "2026-12-09T09:05:00Z",
+  "provenance": {
+    "control_source": "recorded_local_control",
+    "journal_source": "caller_supplied_analytical_aggregates"
+  },
+  "control": {
+    "state": "available",
+    "observed_at": "2026-12-09T09:04:00Z",
+    "initialized": true,
+    "breaker": "clear",
+    "lockout": "clear",
+    "reconciliation": "clear",
+    "consistent": true
+  },
+  "journal": {
+    "state": "available",
+    "observed_at": "2026-12-09T09:03:00Z",
+    "entries": 0,
+    "observations": 3,
+    "risk_within_limits": 3,
+    "risk_limit_exceeded": 0,
+    "risk_unavailable": 0,
+    "breaker_clear": 3,
+    "breaker_halted": 0,
+    "breaker_unavailable": 0
+  }
+}

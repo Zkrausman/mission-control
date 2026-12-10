@@ -23,7 +23,7 @@ test("only known dashboard navigations get offline fallback; APIs are never inte
  assert.equal((await h.dispatch("fetch",req("/"))).type,"network");
  h.failNetwork();
  assert.equal(await h.dispatch("fetch",req("/")),h.offline);
- for(const p of ["/api/health","/api/view","/api/view?refresh=1","/api/snapshot","/api/system-metrics","/unrelated","https://other.example/"]){
+ for(const p of ["/api/health","/api/view","/api/view?refresh=1","/api/snapshot","/api/system-metrics","/api/gelt-health","/unrelated","https://other.example/"]){
   assert.equal(h.dispatch("fetch",req(p)),undefined);
   assert.equal(h.dispatch("fetch",req(p,"cors")),undefined);
  }
