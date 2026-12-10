@@ -21,6 +21,15 @@ test("synthetic project flow declares roles, ordered prerequisites, artifacts an
  assert.deepEqual([...new Set(fixture.stages.map(stage=>stage.evidence.freshness))].sort(),["fresh","stale","unknown"]);
  assert.ok(fixture.stages.some(stage=>stage.gate?.state==="pending"));
  assert.ok(fixture.stages.some(stage=>stage.gate?.state==="not_ready"));
+ assert.deepEqual([...new Set(fixture.cases.map(item=>item.evidence_state))].sort(),["fresh","stale","unavailable","unknown"]);
+ const ci=fixture.cases.find(item=>item.id==="ci-green-acceptance-pending");
+ assert.equal(ci.observed,"CI result · green");assert.equal(ci.desired,"CI result · green");assert.equal(ci.gate.state,"pending");
+ const mismatch=fixture.cases.find(item=>item.id==="stale-outcome-mismatch-held");
+ assert.notEqual(mismatch.observed,mismatch.desired);assert.equal(mismatch.evidence_state,"stale");assert.equal(mismatch.gate.state,"held");
+ const blocked=fixture.cases.find(item=>item.id==="missing-evidence-blocked");
+ assert.equal(blocked.evidence,null);assert.equal(blocked.evidence_state,"unknown");assert.equal(blocked.gate.state,"blocked");
+ const assignment=fixture.cases.find(item=>item.id==="assignment-not-started");
+ assert.equal(assignment.assignment.state,"assigned");assert.equal(assignment.work_start.state,"unknown");
 });
 
 test("prototype is read-only, accessible, responsive and isolated from live sources",()=>{
@@ -44,6 +53,8 @@ test("narrow layouts keep long supplied labels inside the flow cards",()=>{
  const smallScreen=page.slice(page.indexOf("@media(max-width:520px)"),page.indexOf("@media(prefers-reduced-motion"));
  assert.match(smallScreen,/\.stage-head\{flex-direction:column/);
  assert.match(smallScreen,/\.stage-section\{grid-template-columns:1fr/);
+ assert.match(smallScreen,/\.case-grid\{grid-template-columns:1fr/);
+ assert.match(page,/@media\(max-width:1000px\)\{\.case-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
 });
 
 test("prototype text and state colors meet static contrast checks",()=>{
@@ -90,6 +101,21 @@ test("synthetic renderer presents evidence states and review gates as text",()=>
  assert.match(text(nodes.get("gate-list")),/Owner approval/);
  assert.match(text(nodes.get("evidence-list")),/Fresh · example/);
  assert.match(text(nodes.get("evidence-list")),/Stale · example/);
- assert.match(text(nodes.get("evidence-list")),/Unknown · no evidence/);
+ assert.match(text(nodes.get("evidence-list")),/Unknown · missing evidence/);
+ assert.match(text(nodes.get("case-count")),/5 cases/);
+ assert.match(text(nodes.get("case-grid")),/CI green; acceptance pending/);
+ assert.match(text(nodes.get("case-grid")),/Fresh · example/);
+ assert.match(text(nodes.get("case-grid")),/Stale · example/);
+ assert.match(text(nodes.get("case-grid")),/Unavailable · source did not respond/);
+ assert.match(text(nodes.get("case-grid")),/Unavailable represents a failed read/);
+ assert.match(text(nodes.get("case-grid")),/Unknown · missing evidence/);
+ assert.match(text(nodes.get("case-grid")),/No evidence record is present/);
+ assert.match(text(nodes.get("case-grid")),/Human acceptance · Pending · human/);
+ assert.match(text(nodes.get("case-grid")),/Human review · Held · human pause/);
+ assert.match(text(nodes.get("case-grid")),/Approval prerequisite · Blocked · unmet prerequisite/);
+ assert.match(text(nodes.get("case-grid")),/Assignment · Implementer/);
+ assert.match(text(nodes.get("case-grid")),/Work start/);
+ assert.match(text(nodes.get("case-grid")),/Unknown · no start evidence/);
+ assert.match(text(nodes.get("case-grid")),/Assignment is not proof of work started/);
  assert.equal(nodes.get("flow-status").textContent,"Synthetic example displayed; no live source is connected.");
 });

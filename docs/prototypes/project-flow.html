@@ -25,16 +25,18 @@
     .stage-mark{position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;border:1px solid #42647a;background:#102735;color:var(--accent);border-radius:50%;font-size:11px;font-weight:800}
     .stage-mark:before{content:counter(stage,decimal-leading-zero)}
     .stage-body{min-width:0}.stage-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.stage-head h3{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}.role{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
-    .pill.complete{color:var(--green);background:#183226;border-color:#315943}.pill.active{color:var(--blue);background:#182b3d;border-color:#355674}.pill.waiting{color:var(--amber);background:#302718;border-color:#665538}.pill.blocked{color:var(--red);background:#35232b;border-color:#65404b}.pill.unknown{color:#d3dbe6;background:#242c39}
+    .pill.complete{color:var(--green);background:#183226;border-color:#315943}.pill.active{color:var(--blue);background:#182b3d;border-color:#355674}.pill.waiting,.pill.held{color:var(--amber);background:#302718;border-color:#665538}.pill.blocked{color:var(--red);background:#35232b;border-color:#65404b}.pill.unknown{color:#d3dbe6;background:#242c39}
     .stage-summary{margin:9px 0;color:#d5deea;font-size:12px;overflow-wrap:anywhere}.stage-section{display:grid;grid-template-columns:95px minmax(0,1fr);gap:8px;margin-top:8px;font-size:11px}.stage-label{color:var(--muted);font-weight:700}.stage-value{min-width:0;overflow-wrap:anywhere}.chips{gap:6px}.artifact{color:#d9e5f0;background:#111b28;font-weight:600;letter-spacing:0}.artifact.expected{border-style:dashed;color:var(--muted)}.pill,.artifact{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-    .freshness{padding:3px 8px;letter-spacing:0}.freshness.fresh{color:var(--green);background:#183226;border-color:#315943}.freshness.stale{color:var(--amber);background:#302718;border-color:#665538}.freshness.unknown{color:#d3dbe6;background:#242c39}
+    .freshness{padding:3px 8px;letter-spacing:0}.freshness.fresh{color:var(--green);background:#183226;border-color:#315943}.freshness.stale{color:var(--amber);background:#302718;border-color:#665538}.freshness.unavailable{color:var(--red);background:#35232b;border-color:#65404b}.freshness.unknown{color:#d3dbe6;background:#242c39}
     .side-stack{display:grid;gap:16px}.gate-list,.evidence-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}.gate-row,.evidence-row{border-top:1px solid #29384a;padding-top:9px}.gate-title,.evidence-title{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:12px;font-weight:700}.gate-owner,.evidence-source{font-size:11px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.gate-title span,.evidence-title span,.gate-note{min-width:0;overflow-wrap:anywhere}.gate-note{font-size:11px;color:#d3deea;margin:5px 0 0}
-    .state-key{display:grid;gap:8px;margin:12px 0 0}.state-key div{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.state-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.state-dot.fresh{color:var(--green)}.state-dot.stale{color:var(--amber)}.state-dot.unknown{color:#bdc8d6}
+    .state-key{display:grid;gap:8px;margin:12px 0 0}.state-key div{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.state-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.state-dot.fresh{color:var(--green)}.state-dot.stale{color:var(--amber)}.state-dot.unavailable{color:var(--red)}.state-dot.unknown{color:#bdc8d6}
+    .case-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.case-card{min-width:0;padding:13px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}.case-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.case-head h3{font-size:13px;margin:0;overflow-wrap:anywhere}.case-facts{display:grid;gap:7px;margin:12px 0 8px}.case-facts div{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:11px}.case-facts dt{color:var(--muted);font-weight:700}.case-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}.case-note{margin:8px 0 0;color:#d3deea;font-size:11px;overflow-wrap:anywhere}
     .boundary{margin:16px 0 0;padding:12px 14px;border-left:2px solid var(--accent);background:#101a27;color:var(--muted);font-size:12px}footer{padding:18px 2px 4px;color:var(--muted);font-size:11px}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    @media(max-width:1000px){.case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:800px){main{padding:18px 14px}.layout{grid-template-columns:1fr}.project-head{padding:14px}.sample-count strong{font-size:18px}}
-    @media(max-width:520px){.topline{align-items:flex-start;flex-direction:column}.project-head{display:block}.sample-count{text-align:left;margin-top:14px}.stage{grid-template-columns:30px minmax(0,1fr);gap:8px;padding:11px}.stage-mark{width:28px;height:28px}.stage:not(:last-child):after{left:24px;top:45px}.stage-head{flex-direction:column;gap:7px}.stage-section{grid-template-columns:1fr;gap:3px}.panel{padding:13px}}
+    @media(max-width:520px){.topline{align-items:flex-start;flex-direction:column}.project-head{display:block}.sample-count{text-align:left;margin-top:14px}.stage{grid-template-columns:30px minmax(0,1fr);gap:8px;padding:11px}.stage-mark{width:28px;height:28px}.stage:not(:last-child):after{left:24px;top:45px}.stage-head{flex-direction:column;gap:7px}.stage-section{grid-template-columns:1fr;gap:3px}.case-grid{grid-template-columns:1fr}.case-facts div{grid-template-columns:68px minmax(0,1fr)}.panel{padding:13px}}
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
 </head>
@@ -49,9 +51,10 @@
       <section class="panel" aria-labelledby="stages-title"><div class="panel-head"><h2 id="stages-title">Declared stages</h2><span id="flow-count" class="flag"></span></div><p class="section-note">Order and prerequisites are shown as supplied. A stage does not advance automatically when another stage changes.</p><ol id="stage-list" class="flow-list"></ol></section>
       <aside class="side-stack" aria-label="Review and evidence summary">
         <section class="panel" aria-labelledby="gates-title"><div class="panel-head"><h2 id="gates-title">Human review gates</h2><span id="gate-count" class="flag"></span></div><p class="section-note">These entries describe where human review is required. There are no approval controls in this view.</p><ul id="gate-list" class="gate-list"></ul></section>
-        <section class="panel" aria-labelledby="evidence-title"><div class="panel-head"><h2 id="evidence-title">Evidence freshness</h2><span id="evidence-count" class="flag"></span></div><p class="section-note">Missing evidence remains unknown. A stale record does not establish current completion.</p><ul id="evidence-list" class="evidence-list"></ul><div class="state-key" aria-label="Freshness meanings"><div><span class="state-dot fresh" aria-hidden="true"></span>Fresh · within the example freshness window</div><div><span class="state-dot stale" aria-hidden="true"></span>Stale · supplied, outside that window</div><div><span class="state-dot unknown" aria-hidden="true"></span>Unknown · no usable evidence supplied</div></div></section>
+        <section class="panel" aria-labelledby="evidence-title"><div class="panel-head"><h2 id="evidence-title">Evidence freshness</h2><span id="evidence-count" class="flag"></span></div><p class="section-note">Missing evidence remains unknown. Unavailable means the source was checked but did not respond. Stale evidence does not establish current completion.</p><ul id="evidence-list" class="evidence-list"></ul><div class="state-key" aria-label="Freshness meanings"><div><span class="state-dot fresh" aria-hidden="true"></span>Fresh · within the example freshness window</div><div><span class="state-dot stale" aria-hidden="true"></span>Stale · supplied, outside that window</div><div><span class="state-dot unavailable" aria-hidden="true"></span>Unavailable · source did not respond</div><div><span class="state-dot unknown" aria-hidden="true"></span>Unknown · no evidence record supplied</div></div></section>
       </aside>
     </div>
+    <section class="panel matrix-panel" aria-labelledby="matrix-title"><div class="panel-head"><h2 id="matrix-title">Synthetic evidence and gate cases</h2><span id="case-count" class="flag"></span></div><p class="section-note">Each case is independent. Observed outcomes, desired outcomes, evidence freshness, and human gate state remain separate facts.</p><div id="case-grid" class="case-grid"></div></section>
     <p class="boundary">Design prototype only. It uses synthetic records and is not loaded by the dashboard. The installed view remains unchanged while the owning source’s sanitized projection contract is reviewed.</p>
     <footer>Static prototype · no private records, network reads, approval actions, assignment, dispatch, or automatic gate advancement.</footer>
   </main>
@@ -64,6 +67,13 @@
       {"id":"build","name":"Prepare the deliverable","role":"Implementer","state":"active","summary":"Work is represented as a stage observation; the view does not start or assign work.","prerequisites":["brief"],"artifacts":[{"name":"Draft deliverable","state":"expected"}],"evidence":{"freshness":"stale","label":"Progress note","source":"Synthetic record · example only","age":"Example age · 2 days"},"gate":null},
       {"id":"review","name":"Review the deliverable","role":"Human reviewer","state":"waiting","summary":"A person records whether the expected artifact was reviewed.","prerequisites":["build"],"artifacts":[{"name":"Review notes","state":"expected"}],"evidence":{"freshness":"unknown","label":"Review evidence","source":"No usable example evidence supplied","age":"Unknown"},"gate":{"name":"Human review","owner":"Human reviewer","state":"pending","note":"A human outcome is required before the next declared stage."}},
       {"id":"approval","name":"Record owner approval","role":"Project owner","state":"blocked","summary":"The sample keeps approval visible as a human gate; it cannot be completed from this view.","prerequisites":["review"],"artifacts":[{"name":"Completion note","state":"expected"}],"evidence":{"freshness":"unknown","label":"Approval evidence","source":"No usable example evidence supplied","age":"Unknown"},"gate":{"name":"Owner approval","owner":"Project owner","state":"not_ready","note":"Wait for review evidence; approval remains a separate human decision."}}
+    ],
+    "cases":[
+      {"id":"ci-green-acceptance-pending","title":"CI green; acceptance pending","observed":"CI result · green","desired":"CI result · green","evidence_state":"fresh","evidence_detail":"Current synthetic CI receipt is supplied.","gate":{"label":"Human acceptance","state":"pending"},"interpretation":"Green CI meets its own target; a separate human acceptance gate is still pending."},
+      {"id":"stale-outcome-mismatch-held","title":"Stale outcome differs from target","observed":"Review outcome · draft","desired":"Review outcome · approved","evidence_state":"stale","evidence_detail":"The synthetic review observation is outside its freshness window.","gate":{"label":"Human review","state":"held"},"interpretation":"A stale mismatch does not clear an explicit human hold."},
+      {"id":"unavailable-source","title":"Evidence source unavailable","observed":"No value observed","desired":"Fresh evidence available","evidence_state":"unavailable","evidence_detail":"Example state · source read did not respond.","gate":{"label":"Review outcome","state":"unknown"},"interpretation":"Unavailable represents a failed read; it does not mean the result was empty or successful."},
+      {"id":"missing-evidence-blocked","title":"Required evidence is missing","observed":"Unknown · no record","desired":"Review notes supplied","evidence_state":"unknown","evidence_detail":"No evidence record is present in this example.","evidence":null,"gate":{"label":"Approval prerequisite","state":"blocked"},"interpretation":"Missing evidence stays unknown, and the prerequisite remains blocked."},
+      {"id":"assignment-not-started","title":"Assignment does not show work started","observed":"Assignment · Implementer","desired":"Work state · started","evidence_state":"unknown","evidence_detail":"No work-start observation is supplied.","evidence":null,"assignment":{"state":"assigned","role":"Implementer"},"work_start":{"state":"unknown"},"gate":null,"interpretation":"Assignment is not proof of work started."}
     ]
   }
   </script>
@@ -73,12 +83,12 @@
     const byId=new Map(fixture.stages.map(stage=>[stage.id,stage]));
     const $=id=>document.getElementById(id);
     const element=(tag,className,text)=>{const item=document.createElement(tag);if(className)item.className=className;if(text!==undefined)item.textContent=text;return item};
-    const statusLabel={complete:"Complete · example",active:"In progress · example",waiting:"Waiting for human review",blocked:"Blocked by prerequisite",unknown:"Unknown"};
-    const stageClass={complete:"complete",active:"active",waiting:"waiting",blocked:"blocked"};
-    const freshnessLabel={fresh:"Fresh · example",stale:"Stale · example",unknown:"Unknown · no evidence"};
-    const freshnessClass={fresh:"fresh",stale:"stale",unknown:"unknown"};
-    const gateLabel={pending:"Pending · human",not_ready:"Waiting on prerequisite",approved:"Approved · supplied",rejected:"Rejected · supplied",unknown:"Unknown"};
-    const gateClass={pending:"waiting",not_ready:"blocked",approved:"complete",rejected:"blocked",unknown:"unknown"};
+    const statusLabel={complete:"Complete · example",active:"In progress · example",waiting:"Waiting for human review",held:"Held · human pause",blocked:"Blocked · unmet prerequisite",unknown:"Unknown"};
+    const stageClass={complete:"complete",active:"active",waiting:"waiting",held:"held",blocked:"blocked"};
+    const freshnessLabel={fresh:"Fresh · example",stale:"Stale · example",unavailable:"Unavailable · source did not respond",unknown:"Unknown · missing evidence"};
+    const freshnessClass={fresh:"fresh",stale:"stale",unavailable:"unavailable",unknown:"unknown"};
+    const gateLabel={pending:"Pending · human",held:"Held · human pause",blocked:"Blocked · unmet prerequisite",not_ready:"Waiting on prerequisite",approved:"Approved · supplied",rejected:"Rejected · supplied",unknown:"Unknown · no outcome supplied"};
+    const gateClass={pending:"waiting",held:"held",blocked:"blocked",not_ready:"blocked",approved:"complete",rejected:"blocked",unknown:"unknown"};
     function stageSection(parent,label){const row=element("div","stage-section"),key=element("span","stage-label",label),value=element("div","stage-value");row.append(key,value);parent.append(row);return value}
     $("project-title").textContent=fixture.project.name;
     $("project-summary").textContent=fixture.project.summary;
@@ -105,6 +115,20 @@
     }
     $("gate-count").textContent=fixture.stages.filter(stage=>stage.gate).length+" declared";
     $("evidence-count").textContent=fixture.stages.length+" stage records";
+    const caseGrid=$("case-grid");
+    function caseFact(list,label,value){const row=element("div"),term=element("dt","",label),detail=element("dd");if(typeof value==="string")detail.textContent=value;else detail.append(value);row.append(term,detail);list.append(row)}
+    for(const item of fixture.cases){
+      const card=element("article","case-card"),head=element("div","case-head");
+      head.append(element("h3","",item.title),element("span","freshness "+(freshnessClass[item.evidence_state]||"unknown"),freshnessLabel[item.evidence_state]||freshnessLabel.unknown));
+      const facts=element("dl","case-facts");
+      caseFact(facts,"Observed",item.observed);caseFact(facts,"Desired",item.desired);
+      caseFact(facts,"Gate",item.gate?item.gate.label+" · "+(gateLabel[item.gate.state]||gateLabel.unknown):"No human gate declared");
+      if(item.assignment)caseFact(facts,"Assignment",item.assignment.state+" · "+item.assignment.role);
+      if(item.work_start)caseFact(facts,"Work start",item.work_start.state==="unknown"?"Unknown · no start evidence":"Observed");
+      card.append(head,facts,element("p","case-note","Evidence · "+item.evidence_detail),element("p","case-note",item.interpretation));
+      caseGrid.append(card);
+    }
+    $("case-count").textContent=fixture.cases.length+" cases";
     $("flow-status").textContent="Synthetic example displayed; no live source is connected.";
   </script>
   <noscript><p>Enable JavaScript to render this synthetic prototype. No live project data is used.</p></noscript>
