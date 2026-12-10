@@ -1,5 +1,6 @@
 const {test}=require("node:test"),assert=require("node:assert/strict");
-const {create,INTERVAL_MS,DEADLINE_MS}=require("../internal/dashboard/static/connectivity.js");
+const fs=require("node:fs");
+const {create,INTERVAL_MS,DEADLINE_MS,shouldLockDashboardOnMetricsFailure}=require("../internal/dashboard/static/connectivity.js");
 function scheduler(){
  let next=0;const tasks=new Map();
  return {schedule:(callback,ms)=>{const id=++next;tasks.set(id,{callback,ms});return id},
@@ -29,7 +30,7 @@ test("invalid UTF-8 cancels the remaining response body",async()=>{
  const timers=scheduler();let cancelled=0;
  const body=new ReadableStream({start(controller){controller.enqueue(new Uint8Array([0xc3,0x28]))},cancel(){cancelled++}});
  const monitor=create({...timers,fetcher:async()=>({ok:true,body})});
- await assert.rejects(monitor.readJSON("/api/view"));
+ await assert.rejects(monitor.readJSON("/api/view"),{name:"TypeError"});
  assert.equal(cancelled,1);assert.equal(timers.tasks.size,0);
 });
 test("deadline aborts unfinished reads and stop invalidates pending work",async()=>{
@@ -40,4 +41,22 @@ test("deadline aborts unfinished reads and stop invalidates pending work",async(
  const reading=monitor.readJSON("/api/view");const rejected=assert.rejects(reading,{name:"AbortError"});
  await timers.fire(DEADLINE_MS);await rejected;assert(signal.aborted);assert.equal(timers.tasks.size,0);
  const second=monitor.readJSON("/api/system-metrics");const secondRejected=assert.rejects(second,{name:"AbortError"});monitor.stop();await secondRejected;assert.equal(timers.tasks.size,0);
+});
+test("fetch transport rejection has a distinct error from timeout and bad response data",async()=>{
+ const timers=scheduler();
+ const monitor=create({...timers,fetcher:async()=>{throw new TypeError("Failed to fetch")}});
+ await assert.rejects(monitor.readJSON("/api/system-metrics"),{name:"ConnectionError"});
+ const body=new ReadableStream({start(controller){controller.error(new TypeError("connection reset"))}});
+ const interrupted=create({...timers,fetcher:async()=>({ok:true,body})});
+ await assert.rejects(interrupted.readJSON("/api/system-metrics"),{name:"ConnectionError"});
+ assert.equal(shouldLockDashboardOnMetricsFailure({name:"ConnectionError"},true),true);
+ assert.equal(shouldLockDashboardOnMetricsFailure(new TypeError("invalid UTF-8"),true),false);
+});
+test("optional metrics timeout does not clear a connected dashboard",()=>{
+ assert.equal(shouldLockDashboardOnMetricsFailure(new DOMException("deadline","AbortError"),true),false);
+ assert.equal(shouldLockDashboardOnMetricsFailure(new DOMException("deadline","AbortError"),false),true);
+ assert.equal(shouldLockDashboardOnMetricsFailure({name:"ConnectionError"},true),true);
+ assert.equal(shouldLockDashboardOnMetricsFailure(new Error("HTTP unavailable"),true),false);
+ const app=fs.readFileSync("internal/dashboard/static/app.js","utf8");
+ assert.match(app,/connection\.shouldLockDashboardOnMetricsFailure\(error,navigator\.onLine\)/);
 });
