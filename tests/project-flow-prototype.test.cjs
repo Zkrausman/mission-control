@@ -37,6 +37,35 @@ test("prototype is read-only, accessible, responsive and isolated from live sour
  assert.doesNotMatch(page,/<button\b|<form\b|\bfetch\s*\(|XMLHttpRequest|\.innerHTML\s*=/i);
 });
 
+test("narrow layouts keep long supplied labels inside the flow cards",()=>{
+ assert.match(page,/\.stage-head h3\{[^}]*overflow-wrap:anywhere/);
+ assert.match(page,/\.pill,\.artifact\{[^}]*overflow-wrap:anywhere/);
+ assert.match(page,/\.layout\{grid-template-columns:1fr\}/);
+ const smallScreen=page.slice(page.indexOf("@media(max-width:520px)"),page.indexOf("@media(prefers-reduced-motion"));
+ assert.match(smallScreen,/\.stage-head\{flex-direction:column/);
+ assert.match(smallScreen,/\.stage-section\{grid-template-columns:1fr/);
+});
+
+test("prototype text and state colors meet static contrast checks",()=>{
+ const root=page.match(/:root\{([^}]+)\}/);
+ assert.ok(root,"prototype declares a local color palette");
+ const colors=Object.fromEntries([...root[1].matchAll(/--([\w-]+):(#[0-9a-f]{6})/gi)].map(([,name,value])=>[name,value]));
+ const luminance=hex=>{
+  const channels=hex.slice(1).match(/../g).map(value=>parseInt(value,16)/255).map(value=>value<=0.04045?value/12.92:((value+0.055)/1.055)**2.4);
+  return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+ };
+ const ratio=(foreground,background)=>{
+  const values=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);
+  return (values[0]+0.05)/(values[1]+0.05);
+ };
+ const pairs=[
+  [colors.text,colors.bg],[colors.muted,"#142334"],[colors.accent,"#102735"],
+  [colors.green,"#183226"],[colors.amber,"#302718"],[colors.red,"#35232b"],
+  [colors.blue,"#182b3d"],["#d3dbe6","#242c39"]
+ ];
+ for(const [foreground,background] of pairs)assert.ok(ratio(foreground,background)>=4.5,`${foreground} on ${background} meets 4.5:1`);
+});
+
 test("synthetic renderer presents evidence states and review gates as text",()=>{
  const script=page.match(/<script>([\s\S]*?)<\/script>/);
  assert.ok(script,"prototype has an inline renderer");
