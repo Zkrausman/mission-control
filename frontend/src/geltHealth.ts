@@ -38,7 +38,7 @@ export function parseGeltHealth(raw:unknown):GeltHealthView{
  const generatedAt=requiredTime(snapshot.generated_at),generated=Date.parse(generatedAt),read=Date.parse(readAt);
  if(generated>read)throw Error("Gelt health export follows its read time");
  const provenance=allowed(snapshot.provenance,["control_source","journal_source"],"provenance");
- if(provenance.control_source!=="recorded_local_control"||provenance.journal_source!=="caller_supplied_analytical_aggregates")throw Error("Unsupported Gelt health provenance");
+ if(provenance.control_source!=="caller_supplied_recorded_local_control"||provenance.journal_source!=="caller_supplied_analytical_aggregates")throw Error("Unsupported Gelt health provenance");
  const rawControl=allowed(snapshot.control,["state","observed_at","initialized","breaker","lockout","reconciliation","consistent"],"control status");
  const controlState=status(rawControl.state,["available","unavailable"],"control state") as GeltControl["state"];
  const observedAt=optionalTime(rawControl.observed_at),initialized=optionalBool(rawControl.initialized),consistent=optionalBool(rawControl.consistent);

@@ -172,7 +172,7 @@
       "synthetic": true,
       "generated_at": "2026-12-09T09:05:00Z",
       "provenance": {
-        "control_source": "recorded_local_control",
+        "control_source": "caller_supplied_recorded_local_control",
         "journal_source": "caller_supplied_analytical_aggregates"
       },
       "control": {

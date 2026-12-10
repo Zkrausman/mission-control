@@ -24,10 +24,10 @@
   const age=MissionGeltHealth.freshness(view,performance.now()-readStart);
   status.textContent=(view.synthetic?"Synthetic demo · ":"")+title(age)+" summary";
   const grid=node("div","gelt-health-grid"),control=node("section","coordination-card"),journal=node("section","coordination-card"),c=view.control,j=view.journal;
-  control.append(node("h3","","Recorded control"));journal.append(node("h3","","Caller supplied journal aggregates"));
+  control.append(node("h3","","Caller-supplied recorded control"));journal.append(node("h3","","Caller supplied journal aggregates"));
   addRows(control,[["State",title(c.state)],["Initialized",c.initialized===null?"Unknown":c.initialized?"Yes":"No"],["Breaker",title(c.breaker)],["Lockout",title(c.lockout)],["Reconciliation",title(c.reconciliation)],["Consistent",c.consistent===null?"Unknown":c.consistent?"Yes":"No"],["Observed",date(c.observedAt)]]);
   addRows(journal,[["Journal summary",title(j.state)],["Entries",count(j.entries)],["Observations",count(j.observations)],["Risk within limits",count(j.riskWithinLimits)],["Risk limit exceeded",count(j.riskLimitExceeded)],["Risk unavailable",count(j.riskUnavailable)],["Breaker clear",count(j.breakerClear)],["Breaker halted",count(j.breakerHalted)],["Breaker unavailable",count(j.breakerUnavailable)],["Observed",date(j.observedAt)]]);
-  grid.append(control,journal);content.append(grid,node("p","section-note","Generated "+date(view.generatedAt)+" · read "+date(view.readAt)+" · "+age+" · control: recorded local control · journal: caller supplied analytical aggregates."));
+  grid.append(control,journal);content.append(grid,node("p","section-note","Generated "+date(view.generatedAt)+" · read "+date(view.readAt)+" · "+age+" · control: caller supplied recorded local control · journal: caller supplied analytical aggregates."));
  }
  async function load(){
   if(!visible()||controller)return;

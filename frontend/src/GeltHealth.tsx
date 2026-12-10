@@ -13,10 +13,10 @@ function Details({view,age}:{view:GeltHealthView;age:"fresh"|"stale"|"unknown"})
  const c=view.control!,j=view.journal!;
  return <>
   <Box className="gelt-health-grid">
-   <Paper variant="outlined" className="gelt-health-card"><Typography component="h3" variant="h3">Recorded control</Typography><Values rows={[["State",title(c.state)],["Initialized",c.initialized===null?"Unknown":c.initialized?"Yes":"No"],["Breaker",title(c.breaker)],["Lockout",title(c.lockout)],["Reconciliation",title(c.reconciliation)],["Consistent",c.consistent===null?"Unknown":c.consistent?"Yes":"No"],["Observed",date(c.observedAt)]]}/></Paper>
+   <Paper variant="outlined" className="gelt-health-card"><Typography component="h3" variant="h3">Caller-supplied recorded control</Typography><Values rows={[["State",title(c.state)],["Initialized",c.initialized===null?"Unknown":c.initialized?"Yes":"No"],["Breaker",title(c.breaker)],["Lockout",title(c.lockout)],["Reconciliation",title(c.reconciliation)],["Consistent",c.consistent===null?"Unknown":c.consistent?"Yes":"No"],["Observed",date(c.observedAt)]]}/></Paper>
    <Paper variant="outlined" className="gelt-health-card"><Typography component="h3" variant="h3">Caller supplied journal aggregates</Typography><Values rows={[["Journal summary",title(j.state)],["Entries",count(j.entries)],["Observations",count(j.observations)],["Risk within limits",count(j.riskWithinLimits)],["Risk limit exceeded",count(j.riskLimitExceeded)],["Risk unavailable",count(j.riskUnavailable)],["Breaker clear",count(j.breakerClear)],["Breaker halted",count(j.breakerHalted)],["Breaker unavailable",count(j.breakerUnavailable)],["Observed",date(j.observedAt)]]}/></Paper>
   </Box>
-  <Typography variant="caption" color="text.secondary">Generated {date(view.generatedAt)} · read {date(view.readAt)} · {age} · control: recorded local control · journal: caller supplied analytical aggregates.</Typography>
+  <Typography variant="caption" color="text.secondary">Generated {date(view.generatedAt)} · read {date(view.readAt)} · {age} · control: caller supplied recorded local control · journal: caller supplied analytical aggregates.</Typography>
  </>;
 }
 export function GeltHealth(){

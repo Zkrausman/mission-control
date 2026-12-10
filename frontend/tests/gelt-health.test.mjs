@@ -12,6 +12,17 @@ test("Gelt health parser preserves fixed provenance and measured zero",()=>{
  assert.equal(view.journal?.observations,3);assert.equal(view.control?.breaker,"clear");assert.equal(geltHealthFreshness(view,0),"fresh");
 });
 
+test("control provenance explicitly identifies its caller-supplied origin",()=>{
+ const supplied=structuredClone(base);
+ supplied.snapshot.provenance.control_source="caller_supplied_recorded_local_control";
+ assert.doesNotThrow(()=>parseGeltHealth(supplied));
+ const ambiguous=structuredClone(supplied);
+ ambiguous.snapshot.provenance.control_source="recorded_local_control";
+ assert.throws(()=>parseGeltHealth(ambiguous));
+ const component=readFileSync(new URL("../src/GeltHealth.tsx",import.meta.url),"utf8");
+ assert.match(component,/Caller-supplied recorded control/);
+});
+
 test("unknown counts remain distinct from zero and stale observations make the feed stale",()=>{
  const raw=structuredClone(base);raw.snapshot.journal.entries=null;
  const view=parseGeltHealth(raw);assert.equal(view.journal?.entries,null);assert.equal(parseGeltHealth(base).journal?.entries,0);

@@ -11,8 +11,9 @@ must supply the sanitized summary.
 
 The contract allows only recorded control status, journal health and fixed
 aggregate counts. Provenance is explicit and fixed: the control values are a
-recorded local control snapshot; journal status counts are caller-supplied
-analytical aggregates. These observations do not establish live account,
+caller-supplied recorded local control snapshot; journal status counts are
+caller-supplied analytical aggregates. Mission Control does not authenticate
+either source or its author. These observations do not establish live account,
 broker, risk, or trading readiness.
 
 The summary contains no P&L, positions, plan or symbol names, row IDs, hashes,
