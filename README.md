@@ -48,3 +48,7 @@ The optional GitHub importer makes bounded public read requests only for the rep
 | [Delivery-evidence contract](docs/delivery-evidence.md) | Optional Linux aggregate reader/API; dashboard presentation is not included |
 | [React migration preview](frontend/README.md) | Isolated candidate; not the installed dashboard |
 | [Third-party notices](THIRD_PARTY.md) | Bundled asset notices |
+
+## License
+
+Original Mission Control code is licensed under the [MIT License](LICENSE). Bundled third-party assets retain their own license terms and notices; see [third-party notices](THIRD_PARTY.md).
