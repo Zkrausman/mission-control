@@ -31,6 +31,7 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}body{min-height
 .ops-values{margin:8px 0;display:grid;gap:0}
 .ops-values>div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px solid color-mix(in srgb,currentColor 13%,transparent);padding:7px 0}
 .ops-values dt{font-size:.8rem;opacity:.8}.ops-values dd{margin:0;font-size:.87rem;font-weight:650;text-align:right}
+.gelt-health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:12px 0}.gelt-health-card{min-width:0;padding:12px}.gelt-health-values{margin:8px 0;display:grid;gap:0}.gelt-health-values>div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px solid color-mix(in srgb,currentColor 13%,transparent);padding:7px 0}.gelt-health-values dt{font-size:.8rem;opacity:.8}.gelt-health-values dd{margin:0;font-size:.87rem;font-weight:650;text-align:right;overflow-wrap:anywhere}
 .ops-inline-metrics,.ops-capacity-grid,.ops-pressure-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:14px 0}
 .ops-inline-metrics>div,.ops-resource-line,.ops-psi{min-width:0;border-left:2px solid var(--accent);padding-left:12px}
 .ops-capacity-grid,.ops-pressure-grid{grid-template-columns:repeat(3,minmax(0,1fr))}

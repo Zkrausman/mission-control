@@ -254,6 +254,27 @@ connected session only. Use **Clear local preferences** to remove this app’s
 local preferences, or browser site-data settings if storage is unavailable. This is not a native app, store
 publication, offline data product, or new authorization surface.
 
+## M18 · Optional sanitized Gelt health
+
+An explicitly selected `gelt-health/v1` summary can display recorded local
+control state and caller-supplied analytical journal aggregates. Mission
+Control reads only the selected bounded summary file; it does not find Gelt
+files, inspect raw journals, run Gelt commands, or initiate an operational
+action. The feed is disabled by default and uses fixed provenance labels.
+It omits P&amp;L, positions, identifiers, raw journal content and free-form
+values. Missing counts remain unknown; zero is shown as a measured zero.
+Exports or available control/journal observations older than 24 hours are
+shown as stale.
+
+For direct serve, pass `--gelt-health FILE`; for a managed Linux installation,
+pass `--gelt-health FILE` to `mission-control local init`. The file must be
+produced outside Mission Control using the documented
+[schema](docs/gelt-health-v1.schema.json). Details and a synthetic-only
+example are in [the Gelt health feed guide](docs/gelt-health.md). The
+no-store endpoint and both dashboard views discard observations when the
+private dashboard is hidden or disconnected; the service worker never caches
+the endpoint.
+
 ## Workstation resource visibility
 
 When local metrics are explicitly enabled, the system-pressure section shows

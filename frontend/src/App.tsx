@@ -174,7 +174,7 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance,navigate}:{vie
   <HealthMatrix view={view} age={age} select={select}/>
   <AttentionPanel view={view} now={now} select={select} filters={attentionFilters} setFilters={setAttentionFilters}/>
   <OwnerDecisions view={view} now={now} select={select}/>
-  <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
+  <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now} showGelt={!layout.hidden.includes("operations")}/>}</div>
   <div id="panel-knowledge" hidden={layout.hidden.includes("knowledge")}>{<Knowledge/>}</div>
   <div id="panel-map" hidden={layout.hidden.includes("map")}>{<MissionMap view={view} now={now} select={select}/>}</div>
   <div id="panel-projects" hidden={layout.hidden.includes("projects")}><ProjectDetail view={view} now={now} id={project} evidenceID={selectedEvidence} select={select} choose={choose} showEvidence={showEvidence}/></div>

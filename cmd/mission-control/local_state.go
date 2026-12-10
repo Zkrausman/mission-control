@@ -31,6 +31,7 @@ type localConfig struct {
 	SystemMetrics        bool     `json:"system_metrics"`
 	KnowledgeUsagePath   string   `json:"knowledge_usage_path,omitempty"`
 	DeliveryEvidencePath string   `json:"delivery_evidence_path,omitempty"`
+	GeltHealthPath       string   `json:"gelt_health_path,omitempty"`
 }
 
 func localRevision() (string, bool) {
@@ -51,6 +52,9 @@ func localRevision() (string, bool) {
 func validateLocalConfig(c localConfig) error {
 	if !configuredDeliveryEvidencePathValid(c.DeliveryEvidencePath) {
 		return fmt.Errorf("invalid delivery evidence input configuration")
+	}
+	if !configuredGeltHealthPathValid(c.GeltHealthPath) {
+		return fmt.Errorf("invalid Gelt health input configuration")
 	}
 	if c.Version != 1 {
 		return fmt.Errorf("unsupported local config version")

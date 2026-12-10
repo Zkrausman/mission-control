@@ -49,6 +49,7 @@ func runLocal(args []string) error {
 	metrics := false
 	knowledgeInput := ""
 	deliveryInput := ""
+	geltHealthInput := ""
 	var authorities proxyAuthorityFlags
 	switch action {
 	case "init":
@@ -57,6 +58,7 @@ func runLocal(args []string) error {
 		flags.BoolVar(&metrics, "system-metrics", false, "opt in to local aggregate metrics")
 		flags.StringVar(&knowledgeInput, "knowledge-usage", "", "explicit aggregate knowledge-usage/v1 file (disabled by default)")
 		flags.StringVar(&deliveryInput, "delivery-evidence", "", "explicit delivery evidence aggregates file")
+		flags.StringVar(&geltHealthInput, "gelt-health", "", "explicit sanitized Gelt health/v1 summary file")
 		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
 	case "replace":
 		flags.StringVar(&input, "snapshot", "", "explicit replacement snapshot")
@@ -93,8 +95,12 @@ func runLocal(args []string) error {
 		if err != nil {
 			return err
 		}
+		geltPath, err := geltHealthPath(geltHealthInput)
+		if err != nil {
+			return err
+		}
 		rev, mod := localRevision()
-		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics, KnowledgeUsagePath: knowledge, DeliveryEvidencePath: deliveryPath}
+		cfg := localConfig{Version: 1, Revision: rev, Modified: mod, Addr: addr, ProxyAuthorities: authorities, SystemMetrics: metrics, KnowledgeUsagePath: knowledge, DeliveryEvidencePath: deliveryPath, GeltHealthPath: geltPath}
 		if err := initializeLocal(root, input, exe, cfg); err != nil {
 			return err
 		}
@@ -375,6 +381,7 @@ func runLocalWorker(root string, cfg localConfig) error {
 	}
 	server.Handler = knowledgeUsageHandler(server.Handler, cfg.KnowledgeUsagePath, cfg.ProxyAuthorities)
 	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
+	server.Handler = geltHealthHandler(server.Handler, cfg.GeltHealthPath, cfg.ProxyAuthorities)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}

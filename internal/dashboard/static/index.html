@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/knowledge.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/coordination.css">
+  <link rel="stylesheet" href="/gelt-health.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/knowledge-usage.js" defer></script>
   <script src="/knowledge-panel.js" defer></script>
@@ -30,6 +31,8 @@
   <script src="/app.js" defer></script>
   <script src="/coordination.js" defer></script>
   <script src="/coordination-panel.js" defer></script>
+  <script src="/gelt-health.js" defer></script>
+  <script src="/gelt-health-panel.js" defer></script>
 </head>
 <body>
   <main id="availability-screen" class="availability-screen" aria-live="polite">
@@ -62,6 +65,7 @@
         <a class="nav-link" href="#milestones" aria-keyshortcuts="Alt+Shift+6"><span class="nav-icon">◇</span>Milestones</a>
         <a class="nav-link" href="#system-pressure" aria-keyshortcuts="Alt+Shift+7"><span class="nav-icon">◈</span>System pressure</a>
         <a class="nav-link" href="#resource-coordination"><span class="nav-icon">◷</span>Resource coordination</a>
+        <a class="nav-link" href="#gelt-health"><span class="nav-icon">◈</span>Gelt health</a>
         <a class="nav-link" href="#view-settings" aria-keyshortcuts="Alt+Shift+8"><span class="nav-icon">⊞</span>Saved views</a>
         <a class="nav-link" href="#decisions" aria-keyshortcuts="Alt+Shift+9"><span class="nav-icon">◇</span>Decision inbox</a>
       </nav>
@@ -156,6 +160,12 @@
           <section class="coordination-card"><h3>FIFO pending requests</h3><p id="coordination-queue-count" class="secondary-cell">Unknown</p><ol id="coordination-queue" class="coordination-record-list"></ol></section>
           <section class="coordination-card"><h3>Persistent job history</h3><p id="coordination-history-count" class="secondary-cell">Unknown</p><div class="map-controls"><button id="coordination-newer" type="button" class="clear-button" disabled>Newer</button><button id="coordination-older" type="button" class="clear-button" disabled>Older</button></div><ol id="coordination-history" class="coordination-record-list"></ol></section>
         </div>
+      </section>
+      <section id="gelt-health" class="panel coordination-panel" aria-labelledby="gelt-health-heading">
+        <div class="panel-heading"><div><div class="eyebrow">OPTIONAL / EXPLICIT SANITIZED SUMMARY</div><h2 id="gelt-health-heading">Gelt health</h2></div></div>
+        <p class="section-note">Aggregate control, breaker and journal health only. No P&amp;L, positions, identifiers, raw journal content or action controls.</p>
+        <p id="gelt-health-status" class="section-note" role="status">Gelt health availability unknown</p>
+        <div id="gelt-health-content"></div>
       </section>
       <section id="delivery-analytics" class="panel analytics-panel" aria-labelledby="analytics-heading">
         <div class="panel-heading"><div><div class="eyebrow">EVIDENCE-BASED DELIVERY INTELLIGENCE</div><h2 id="analytics-heading">Delivery analytics</h2></div><span id="analytics-freshness" class="live-caption">Snapshot age unknown</span></div>
