@@ -1,12 +1,11 @@
-# Proposed next milestone · Delivery evidence and harness friction
+# Delivery evidence and harness friction aggregates
 
-**Status:** opt-in Linux file-reader and fixed no-store read-only API candidate. No installed PWA, coordination, or deployment change. The loader is disabled unless explicitly configured.
+**Status:** the opt-in Linux file reader and fixed no-store read-only API are implemented and disabled unless explicitly configured. Managed Linux deployments can store this explicit input path in private local configuration. The feature has no dashboard panel.
 
-Mission Control may eventually display **only explicitly supplied aggregate
-observations** about delivery progress and harness friction, alongside the
-existing cooperative reservation and measured resource-pressure panel.
-The aim is to reason about actual wait, repeated checks and evidence coverage,
-not to score people, infer productivity, or mandate a workflow.
+The optional endpoint exposes **only explicitly supplied aggregate
+observations** about delivery progress and harness friction. The aim is to
+reason about measured wait, repeated checks and evidence coverage, not to
+score people, infer productivity, or mandate a workflow.
 
 ## Local contract
 
@@ -105,8 +104,8 @@ A window ending more than 24 hours ago is stale regardless of re-export;
 a stale observation remains visible as historical with its window and coverage,
 never as current readiness.
 
-After integration acceptance, use a **single optional read-only resource
-control desk panel**, not a new coordination engine.
+If a dashboard panel is added later, it should be a **single optional
+read-only resource control desk panel**, not a new coordination engine.
 
 - Existing coordination status continues to show the recorded heavy-slot holder (active job and
   its supplied label, not a person identity), queue and lease expiry; a stale or expired lease remains
@@ -139,21 +138,22 @@ regular file. `GET /api/delivery-evidence` returns only `state`, `read_at`,
 `freshness`, validated `snapshot` if ready, and a generic reason otherwise.
 Invalid replacements never overwrite the fleet snapshot.
 
-## Integration / acceptance sequence
+## Future dashboard presentation
 
-1. Finish React parity, independent reviews and private browser/PWA acceptance.
-2. Add only an explicit optional file-loader path using bounded regular-file
-   reads and a typed no-store GET view, behind the existing exact authority
-   guard. No raw bytes/path in API output. Require atomic producer replacement;
-   invalid replacements return generic unavailable, not an invented zero or
-   silently mislabeled last-good. The endpoint and explicit opt-in file loader are now implemented in the runtime candidate; installation remains gated.
-3. Render the aggregate panel in the existing React resource desk; preserve
-   foreground privacy checks, reduced motion, mobile layout and read-only
-   boundaries. Explicit refresh only; no telemetry polling.
-4. Run focused contract and presentation tests, independent delta review,
-   hosted exact-head CI, then verify the authorized private desktop/mobile
-   entry points in the exclusive slot. Keep optional private input local and
-   never include it in fixtures, logs, public source, or artifacts.
+The current implementation ends at the opt-in file reader and no-store API.
+Any dashboard panel is separate work and must keep the aggregate's window,
+coverage, freshness, and unknown fields explicit.
+
+Before adding a panel:
+
+1. Complete design, privacy review, and authorized desktop/mobile acceptance
+   for the intended dashboard surface.
+2. Render validated aggregates only; do not expose raw bytes, input paths, or
+   unvalidated file contents. Keep refresh explicit and avoid telemetry
+   polling.
+3. Run focused contract and presentation checks, independent review, hosted
+   exact-head CI, and the required browser acceptance. Keep optional private
+   input local and out of fixtures, logs, public source, and artifacts.
 
 The milestone explicitly excludes raw evidence collection, workflow mandates,
 automatic scheduling, approval submissions, remote commands, and publication
