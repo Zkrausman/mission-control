@@ -44,6 +44,26 @@ func TestDecodeSanitizedSummaryAndFreshness(t *testing.T) {
 	}
 }
 
+func TestControlProvenanceRequiresCallerSuppliedOrigin(t *testing.T) {
+	original := string(fixture(t))
+	callerSupplied := original
+	if !strings.Contains(callerSupplied, `"caller_supplied_recorded_local_control"`) {
+		t.Fatal("fixture control provenance was not found")
+	}
+	if _, err := Decode([]byte(callerSupplied), healthNow); err != nil {
+		t.Fatalf("caller-supplied control provenance rejected: %v", err)
+	}
+	legacyClaim := strings.Replace(
+		callerSupplied,
+		`"caller_supplied_recorded_local_control"`,
+		`"recorded_local_control"`,
+		1,
+	)
+	if _, err := Decode([]byte(legacyClaim), healthNow); err == nil {
+		t.Fatal("control provenance omitted caller-supplied origin")
+	}
+}
+
 func TestStrictSchemaRejectsPrivateFieldsAndInconsistentCounts(t *testing.T) {
 	original := string(fixture(t))
 	cases := map[string]string{

@@ -21,7 +21,7 @@
       "additionalProperties": false,
       "required": ["control_source", "journal_source"],
       "properties": {
-        "control_source": {"const": "recorded_local_control"},
+        "control_source": {"const": "caller_supplied_recorded_local_control"},
         "journal_source": {"const": "caller_supplied_analytical_aggregates"}
       }
     },

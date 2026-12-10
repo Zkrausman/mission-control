@@ -256,10 +256,10 @@ publication, offline data product, or new authorization surface.
 
 ## M18 · Optional sanitized Gelt health
 
-An explicitly selected `gelt-health/v1` summary can display recorded local
-control state and caller-supplied analytical journal aggregates. Mission
-Control reads only the selected bounded summary file; it does not find Gelt
-files, inspect raw journals, run Gelt commands, or initiate an operational
+An explicitly selected `gelt-health/v1` summary can display caller-supplied
+recorded local control state and caller-supplied analytical journal aggregates.
+Mission Control reads only the selected bounded summary file; it does not find
+Gelt files, inspect raw journals, run Gelt commands, or initiate an operational
 action. The feed is disabled by default and uses fixed provenance labels.
 It omits P&amp;L, positions, identifiers, raw journal content and free-form
 values. Missing counts remain unknown; zero is shown as a measured zero.

@@ -30,7 +30,7 @@
   const generatedAt=requiredTime(snapshot.generated_at);
   if(Date.parse(generatedAt)>Date.parse(readAt))throw Error("Gelt health export follows its read time");
   const provenance=obj(snapshot.provenance,fields.provenance,"provenance");
-  if(provenance.control_source!=="recorded_local_control"||provenance.journal_source!=="caller_supplied_analytical_aggregates")throw Error("Unsupported Gelt health provenance");
+  if(provenance.control_source!=="caller_supplied_recorded_local_control"||provenance.journal_source!=="caller_supplied_analytical_aggregates")throw Error("Unsupported Gelt health provenance");
   const c=obj(snapshot.control,fields.control,"control status"),controlState=oneOf(c.state,["available","unavailable"],"control state");
   const controlAt=optionalTime(c.observed_at),initialized=bool(c.initialized),consistent=bool(c.consistent),breaker=oneOf(c.breaker,["clear","halted","unknown"],"breaker"),lockout=oneOf(c.lockout,["clear","active","unknown"],"lockout"),reconciliation=oneOf(c.reconciliation,["clear","pending","unknown"],"reconciliation");
   if(controlState==="available"?(!controlAt||Date.parse(controlAt)>Date.parse(generatedAt)):controlAt!==undefined||initialized!==null||consistent!==null||breaker!=="unknown"||lockout!=="unknown"||reconciliation!=="unknown")throw Error("Inconsistent Gelt control status");

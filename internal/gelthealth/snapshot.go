@@ -16,7 +16,7 @@ const MaxBytes = 32 << 10
 const MaxCount = 1_000_000
 const StaleAfter = 24 * time.Hour
 
-const controlProvenance = "recorded_local_control"
+const controlProvenance = "caller_supplied_recorded_local_control"
 const journalProvenance = "caller_supplied_analytical_aggregates"
 
 type Provenance struct {
