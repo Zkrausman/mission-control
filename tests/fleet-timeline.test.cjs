@@ -18,6 +18,12 @@ test("orders supplied sub-millisecond timestamps without inventing dates",()=>{
  const s={decisions:[{id:"a",observed_at:"2026-12-08T13:00:00.000000001Z"},{id:"z",observed_at:"2026-12-08T13:00:00.000000002Z"}]};
  assert.deepEqual(M.collect(s,{}).map(e=>e.key),["decision:z:0","decision:a:0"]);
 });
+test("does not pass non-GitHub decision links to the renderer",()=>{
+ const s={decisions:[{id:"d",project_id:"p",approval_url:"https://evil.example/acme/atlas/pull/1"}]};
+ assert.equal(M.approvalLink("https://github.com/acme/atlas/pull/1"),"https://github.com/acme/atlas/pull/1");
+ assert.equal(M.approvalLink("https://evil.example/acme/atlas/pull/1"),"");
+ assert.equal(M.collect(s,{})[0].approval_url,"");
+});
 test("maximum record-count histories keep the rendered page bounded",()=>{
  const history=Array.from({length:25},(_,i)=>({timestamp:new Date(Date.UTC(2026,11,1,0,i)).toISOString(),status:"open"}));
  const make=(n,prefix)=>Array.from({length:n},(_,i)=>({id:prefix+i,project_id:"p",title:"Synthetic observation",history}));
