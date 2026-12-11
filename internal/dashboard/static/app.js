@@ -1,9 +1,10 @@
 "use strict";
 
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const state = { animation: null, view: null, snapshot: null, query: "", project: "", status: "" };
 let dashboardEpoch=0,dashboardLocked=false;
 const connection=MissionConnectivity.create();
+const freshness=MissionSnapshotAge.freshness;
+const snapshotFreshness=MissionSnapshotAge.snapshotAge;
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle:"medium",timeStyle:"short"});
 const $ = (id) => document.getElementById(id);
@@ -25,33 +26,15 @@ function cell(row, content, className) {
   return td;
 }
 
-function freshness(timestamp) {
-  if (!timestamp) return { label: "Unknown", className: "unknown" };
-  const age = Date.now() - Date.parse(timestamp);
-  if (!Number.isFinite(age) || age < 0) return { label: "Unknown", className: "unknown" };
-  if (age > STALE_AFTER_MS) return { label: "Stale", className: "stale" };
-  return { label: "Fresh", className: "fresh" };
-}
-
-// Both the observed timestamp and the last-good refresh state qualify age.
-function snapshotFreshness(view) {
-  const age = freshness(view.snapshot.generated_at);
-  return age.className === "fresh" && (view.stale || view.refresh_state !== "ready")
-    ? { label: "Stale", className: "stale" } : age;
-}
-
 function updateSnapshotAge() {
   if (dashboardLocked || !state.view || !state.snapshot) return;
   const age = snapshotFreshness(state.view);
   const prefix = state.snapshot.synthetic ? "Synthetic demo · " : "";
-  const text = age.className === "unknown" ? "Snapshot age unknown" : age.label + " snapshot";
-  const mapText = age.className === "unknown" && state.view.refresh_state !== "ready"
-    ? "Last-good snapshot · age unknown" : text;
   const labels = {
-    "snapshot-label": age.className === "unknown" ? "SNAPSHOT AGE UNKNOWN" : text.toUpperCase(),
-    "map-freshness": prefix + mapText + " · " + dateLabel(state.snapshot.generated_at),
-    "analytics-freshness": prefix + text + " · supplied history",
-    "fleet-freshness": prefix + text
+    "snapshot-label": age.badge,
+    "map-freshness": prefix + age.mapText + " · " + dateLabel(state.snapshot.generated_at),
+    "analytics-freshness": prefix + age.text + " · supplied history",
+    "fleet-freshness": prefix + age.text
   };
   for (const [id,value] of Object.entries(labels)) {
     const node = $(id);
