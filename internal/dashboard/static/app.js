@@ -872,7 +872,7 @@ async function loadMetrics(initial=false) {
   metricsLoading=true;
   const button=$("metrics-refresh");button.disabled=true; $("pressure-refresh").disabled=true;
   try{
-    const sample=await connection.readJSON("/api/system-metrics");
+    const sample=await connection.readJSON("/api/system-metrics",{},64*1024);
     if(epoch!==dashboardEpoch)return;
     const root=$("pressure-cards");root.replaceChildren();
     $("metrics-state").textContent=sample.enabled
@@ -895,7 +895,7 @@ async function loadMetrics(initial=false) {
     if(initial&&sample.enabled&&sample.cpu?.percent===null) setTimeout(()=>loadMetrics(false),2100);
   }catch(error){
     if(epoch!==dashboardEpoch)return;
-    if(error instanceof TypeError||error?.name==="AbortError"||navigator.onLine===false){lockDashboard();return}
+    if(connection.shouldLockDashboardOnMetricsFailure(error,navigator.onLine)){lockDashboard();return}
     $("metrics-state").textContent="Local metrics unavailable; no previous readings are displayed.";
     $("pressure-cards").replaceChildren();renderCapacityCards(null);$("stall-trends").replaceChildren();$("paging-deltas").replaceChildren();$("paging-source").textContent="Unknown source";
     lastPressureSample=null;pressureRequestFailed=true;updatePressureAge();
