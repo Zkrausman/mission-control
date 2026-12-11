@@ -17,7 +17,10 @@
     let response;
     try{response=await fetcher(path,{...options,cache:"no-store",redirect:"error",signal:controller.signal})}
     catch(error){if(error?.name==="AbortError")throw error;throw connectionError()}
-    if(!response.ok)throw Error("Private server response unavailable");
+    if(!response.ok){
+     if(response.body){try{await response.body.cancel()}catch{}}
+     throw Error("Private server response unavailable");
+    }
     if(!response.body)throw Error("Private server response unavailable");
     const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
     let size=0,text="",bodyEnded=false;
