@@ -26,7 +26,7 @@
     .stage-mark:before{content:counter(stage,decimal-leading-zero)}
     .stage-body{min-width:0}.stage-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.stage-head h3{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}.role{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
     .pill.complete{color:var(--green);background:#183226;border-color:#315943}.pill.active{color:var(--blue);background:#182b3d;border-color:#355674}.pill.waiting,.pill.held{color:var(--amber);background:#302718;border-color:#665538}.pill.blocked{color:var(--red);background:#35232b;border-color:#65404b}.pill.unknown{color:#d3dbe6;background:#242c39}
-    .stage-summary{margin:9px 0;color:#d5deea;font-size:12px;overflow-wrap:anywhere}.stage-section{display:grid;grid-template-columns:95px minmax(0,1fr);gap:8px;margin-top:8px;font-size:11px}.stage-label{color:var(--muted);font-weight:700}.stage-value{min-width:0;overflow-wrap:anywhere}.chips{gap:6px}.artifact{color:#d9e5f0;background:#111b28;font-weight:600;letter-spacing:0}.artifact.expected{border-style:dashed;color:var(--muted)}.pill,.artifact{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+    .stage-summary{margin:9px 0;color:#d5deea;font-size:12px;overflow-wrap:anywhere}.stage-section{display:grid;grid-template-columns:95px minmax(0,1fr);gap:8px;margin-top:8px;font-size:11px}.stage-label{color:var(--muted);font-weight:700}.stage-value{min-width:0;overflow-wrap:anywhere}.stage-outcome{display:grid;gap:4px;min-width:0}.chips{gap:6px}.artifact{color:#d9e5f0;background:#111b28;font-weight:600;letter-spacing:0}.artifact.expected{border-style:dashed;color:var(--muted)}.pill,.artifact{max-width:100%;white-space:normal;overflow-wrap:anywhere}
     .freshness{padding:3px 8px;letter-spacing:0}.freshness.fresh{color:var(--green);background:#183226;border-color:#315943}.freshness.stale{color:var(--amber);background:#302718;border-color:#665538}.freshness.unavailable{color:var(--red);background:#35232b;border-color:#65404b}.freshness.unknown{color:#d3dbe6;background:#242c39}
     .side-stack{display:grid;gap:16px}.gate-list,.evidence-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}.gate-row,.evidence-row{border-top:1px solid #29384a;padding-top:9px}.gate-title,.evidence-title{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:12px;font-weight:700}.gate-owner,.evidence-source{font-size:11px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.gate-title span,.evidence-title span,.gate-note{min-width:0;overflow-wrap:anywhere}.gate-note{font-size:11px;color:#d3deea;margin:5px 0 0}
     .state-key{display:grid;gap:8px;margin:12px 0 0}.state-key div{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.state-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.state-dot.fresh{color:var(--green)}.state-dot.stale{color:var(--amber)}.state-dot.unavailable{color:var(--red)}.state-dot.unknown{color:#bdc8d6}
@@ -185,6 +185,7 @@
       const stageList=$("stage-list"),gateList=$("gate-list"),evidenceList=$("evidence-list");
       for(const stage of fixture.stages){
         const item=element("li","stage"),marker=element("span","stage-mark");
+        item.setAttribute("data-work-item-id",stage.id);
         marker.setAttribute("aria-hidden","true");
         const body=element("div","stage-body"),head=element("div","stage-head"),title=element("div");
         const suppliedRole=stage.assignment.role?" · role "+stage.assignment.role:"";
@@ -194,6 +195,17 @@
         title.append(heading,role);
         head.append(title,element("span","pill "+stateClass,workStateLabel[stage.state]||"Unknown · reported"));
         body.append(head,element("p","stage-summary","Work stage · "+stateLabel(stage.stage)+" · Human review · "+stateLabel(stage.reviewState)+" · Verification report · "+stateLabel(stage.verificationState)+" · reported"));
+        const outcomeValue=stageSection(body,"Outcome evidence"),outcomeDetails=element("div","stage-outcome");
+        const evidenceLabel=stage.evidence.freshness==="stale"?"Stale · last-known outcome":freshnessLabel[stage.evidence.freshness]||freshnessLabel.unknown;
+        outcomeDetails.append(element("span","freshness "+(freshnessClass[stage.evidence.freshness]||"unknown"),evidenceLabel),
+          element("div","evidence-source","Observed · "+stage.evidence.observed),
+          element("div","evidence-source","Desired · "+stage.evidence.desired));
+        if(stage.evidence.freshness==="stale"){
+          outcomeDetails.append(
+            element("div","evidence-source","Projection as-of · "+fixture.projectionAsOf+" · item timestamp not supplied"),
+            element("div","evidence-source","This last-known outcome is stale; work status above is a separate reported field."));
+        }
+        outcomeValue.append(outcomeDetails);
         const prerequisiteValue=stageSection(body,"Prerequisites"),prerequisiteList=element("div","chips");
         if(stage.prerequisites.length){
           for(const id of stage.prerequisites){

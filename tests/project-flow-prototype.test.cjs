@@ -157,6 +157,12 @@ test("synthetic adapter renders distinct states and keeps as-of separate from it
  assert.match(nodes.get("project-constraints").textContent,/Paid spend · Not authorized/);
  assert.match(text(nodes.get("stage-list")),/CI green; acceptance pending/);
  assert.match(text(nodes.get("stage-list")),/Artifact recordsNot included in the v1 projection/);
+ const staleStage=nodes.get("stage-list").children.find(stage=>stage.attributes["data-work-item-id"]==="FLOW-103");
+ assert.ok(staleStage,"stale synthetic item is rendered as a stage card");
+ assert.match(text(staleStage),/Stale · last-known outcome/);
+ assert.match(text(staleStage),/Projection as-of · 2026-12-10T12:00:00Z · item timestamp not supplied/);
+ assert.match(text(staleStage),/Observed · Review outcome · draft/);
+ assert.doesNotMatch(text(staleStage),/\bRunning\b|\bIn progress\b/i);
  assert.match(text(nodes.get("gate-list")),/Human acceptance · Pending/);
  assert.match(text(nodes.get("case-grid")),/Fresh · example/);
  assert.match(text(nodes.get("case-grid")),/Stale · example/);
