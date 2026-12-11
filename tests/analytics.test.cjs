@@ -23,12 +23,13 @@ test("unknown inputs are not inferred as zero waits or recorded days",()=>{
 
 test("legacy freshness remains consistent across snapshot surfaces as time advances",()=>{
  const {readFileSync}=require("node:fs"),{runInNewContext}=require("node:vm");
+ const {freshness,snapshotAge}=require("../internal/dashboard/static/snapshot-age.js");
  const source=readFileSync("internal/dashboard/static/app.js","utf8");
- const start=source.indexOf("function freshness("),end=source.indexOf("\nfunction statusClass(",start);
+ const start=source.indexOf("function updateSnapshotAge()"),end=source.indexOf("\nfunction statusClass(",start);
  assert.ok(start>=0&&end>start);
  let clock=Date.parse("2026-12-09T12:00:00Z");
  const snapshot={generated_at:"2026-12-08T12:00:00Z"};
- const nodes={},context={STALE_AFTER_MS:86400000,Date:class extends Date{static now(){return clock}},state:{snapshot,view:{snapshot,stale:false,refresh_state:"ready"}},dashboardLocked:false,
+ const nodes={},context={Date:class extends Date{static now(){return clock}},freshness:timestamp=>freshness(timestamp,clock),snapshotFreshness:view=>snapshotAge(view,clock),state:{snapshot,view:{snapshot,stale:false,refresh_state:"ready"}},dashboardLocked:false,
   dateLabel:v=>v,$:id=>nodes[id]??={}};
  runInNewContext(source.slice(start,end),context);
  const evaluate=code=>runInNewContext(code,context);
