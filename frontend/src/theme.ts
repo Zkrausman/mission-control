@@ -1,8 +1,8 @@
 import {createTheme} from "@mui/material/styles";
-import {type Appearance,DEFAULT_APPEARANCE} from "./relay.ts";
+import {MODE_COLORS,type Appearance,DEFAULT_APPEARANCE} from "./relay.ts";
 export type Mode="dark"|"light";
 export function missionTheme(mode:Mode,p:Appearance=DEFAULT_APPEARANCE){
- const dark=mode==="dark",accent=p.accent,surface=p.surface,canvas=dark?"#0d100f":"#eef0ed";
+ const dark=mode==="dark",accent=p.accent,surface=p.surface,colors=MODE_COLORS[mode],canvas=colors.canvas;
  const rule="#"+[1,3,5].map(i=>Math.round(parseInt(surface.slice(i,i+2),16)*(dark?.82:.78)+(dark?255*.18:0)).toString(16).padStart(2,"0")).join("");
  return createTheme({
   palette:{
@@ -13,7 +13,7 @@ export function missionTheme(mode:Mode,p:Appearance=DEFAULT_APPEARANCE){
    warning:{main:dark?"#ffdc95":"#9a6100"},
    info:{main:dark?"#85d9f7":"#126cb0"},
    background:{default:canvas,paper:surface},
-   text:{primary:dark?"#f3f4ed":"#202420",secondary:dark?"#bcc3bb":"#505a53"},
+   text:{primary:colors.textPrimary,secondary:colors.textSecondary},
    divider:rule
   },
   shape:{borderRadius:6},

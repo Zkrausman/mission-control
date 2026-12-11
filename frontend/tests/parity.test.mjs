@@ -104,3 +104,17 @@ test("timeline groups actual instants by UTC date and preserves unknown",async()
  const groups=groupTimeline([offset,...rows,undated]);
  assert.equal(groups[0].day,"2026-12-08");assert.equal(groups.at(-1).day,"unknown");assert.equal(groups.at(-1).events[0].key,"undated");
 });
+
+test("removed project filters reconcile to all projects while valid scope remains stable",async()=>{
+ const {reconcileProjectFilter}=await import("../src/preferences.ts");
+ const v=parseView(fixture),removed={...v,projects:v.projects.filter(p=>p.id!=="alpha")};
+ for(const kind of ["evidence","reviews","tasks","milestones","decisions","pullRequests"])removed[kind]=v[kind].filter(r=>r.projectID!=="alpha");
+ assert.equal(reconcileProjectFilter("alpha",v),"alpha");
+ assert.equal(reconcileProjectFilter("alpha",removed),"");
+ assert.equal(reconcileProjectFilter("beta",removed),"beta");
+ assert.equal(reconcileProjectFilter("",removed),"");
+ assert.equal(reconcileProjectFilter("alpha",{...v,projects:[]}),"");
+ // Analytics uses the reconciled scope; an invisible removed selection
+ // cannot silently make all existing project records appear absent.
+ assert.deepEqual(analytics(removed,reconcileProjectFilter("alpha",removed)),analytics(removed,""));
+});

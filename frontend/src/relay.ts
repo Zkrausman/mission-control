@@ -8,6 +8,12 @@ export const PRESETS={
  Parchment:{surface:"#fffbef",accent:"#794600"},
  Porcelain:{surface:"#f5faff",accent:"#195794"}
 } as const;
+// Kept beside the approved surfaces so pure tests can qualify actual theme
+// text and canvas tokens without loading Material UI or launching a browser.
+export const MODE_COLORS={
+ dark:{canvas:"#0d100f",textPrimary:"#f3f4ed",textSecondary:"#bcc3bb"},
+ light:{canvas:"#eef0ed",textPrimary:"#202420",textSecondary:"#505a53"}
+} as const;
 export type Preset=keyof typeof PRESETS;
 export type Appearance={preset:Preset|"Custom";surface:string;accent:string;compact:boolean};
 export const DEFAULT_APPEARANCE:Appearance={preset:"Carbon",...PRESETS.Carbon,compact:false};

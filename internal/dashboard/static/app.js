@@ -1,9 +1,10 @@
 "use strict";
 
-const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const state = { animation: null, view: null, snapshot: null, query: "", project: "", status: "" };
 let dashboardEpoch=0,dashboardLocked=false;
 const connection=MissionConnectivity.create();
+const freshness=MissionSnapshotAge.freshness;
+const snapshotFreshness=MissionSnapshotAge.snapshotAge;
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle:"medium",timeStyle:"short"});
 const $ = (id) => document.getElementById(id);
@@ -25,12 +26,22 @@ function cell(row, content, className) {
   return td;
 }
 
-function freshness(timestamp) {
-  if (!timestamp) return { label: "Unknown", className: "unknown" };
-  const age = Date.now() - Date.parse(timestamp);
-  if (!Number.isFinite(age)) return { label: "Unknown", className: "unknown" };
-  if (age > STALE_AFTER_MS) return { label: "Stale", className: "stale" };
-  return { label: "Fresh", className: "fresh" };
+function updateSnapshotAge() {
+  if (dashboardLocked || !state.view || !state.snapshot) return;
+  const age = snapshotFreshness(state.view);
+  const prefix = state.snapshot.synthetic ? "Synthetic demo · " : "";
+  const labels = {
+    "snapshot-label": age.badge,
+    "map-freshness": prefix + age.mapText + " · " + dateLabel(state.snapshot.generated_at),
+    "analytics-freshness": prefix + age.text + " · supplied history",
+    "fleet-freshness": prefix + age.text
+  };
+  for (const [id,value] of Object.entries(labels)) {
+    const node = $(id);
+    if (node.textContent !== value) node.textContent = value;
+  }
+  const dot = $("snapshot-dot"), className = "state-dot " + age.className;
+  if (dot.className !== className) dot.className = className;
 }
 
 function statusClass(status) {
@@ -513,8 +524,6 @@ function renderMissionMap(){
  missionMapPage=model.page;
  $("map-page").textContent=`Page ${model.page+1} of ${model.pages} · ${model.lanes.length} / ${model.projectTotal} projects`;
  $("map-previous").disabled=model.page===0;$("map-next").disabled=model.page+1>=model.pages;
- const age=freshness(state.snapshot.generated_at);
- $("map-freshness").textContent=(state.snapshot.synthetic?"Synthetic demo · ":"")+(age.className==="unknown"?(state.view.refresh_state!=="ready"?"Last-good snapshot · age unknown":"Snapshot age unknown"):state.view.stale?"Stale snapshot":age.label+" snapshot")+" · "+dateLabel(state.snapshot.generated_at);
  const canvas=$("map-canvas");canvas.replaceChildren();
  for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
  if(!model.lanes.length){missionMapSelection=null;canvas.append(emptyState("No mapped projects","Supply explicitly observed projects."));$("map-coverage").textContent="No declared dependencies";mapSelectionDetail();return}
@@ -598,7 +607,6 @@ function renderDeliveryAnalytics(){
  for(const project of projects.values()){const option=el("option","",project.name);option.value=project.id;select.append(option)}
  select.value=analyticsScope;
  const a=MissionAnalytics.build(snapshot,analyticsScope);
- $("analytics-freshness").textContent=(snapshot.synthetic?"Synthetic demo · ":"")+(freshness(snapshot.generated_at).className==="unknown"?"Snapshot age unknown · supplied history":state.view.stale?"Stale snapshot · supplied history":"Fresh snapshot · supplied history");
  const cards=$("analytics-cards");cards.replaceChildren();
  function card(label,value,desc){const c=el("article","analytics-card");c.append(el("h3","",label),el("strong","analytics-value",value),el("p","secondary-cell",desc));cards.append(c)}
  card("Dated PR merges",a.prCount?String(a.mergedCount):"Unknown",a.prCount+" supplied PR records · "+a.undatedMerged+" merged without date");
@@ -649,8 +657,6 @@ function renderFleetTimeline(animate=false){
  select.value=fleetProject;
  const model=MissionTimeline.build(snapshot,state.view.revision_evidence,{project:fleetProject,type:fleetType,query:fleetQuery,page:fleetPage});
  fleetPage=model.page;
- const age=freshness(snapshot.generated_at);
- $("fleet-freshness").textContent=(snapshot.synthetic?"Synthetic demo · ":"")+(age.className==="unknown"?"Snapshot age unknown":state.view.stale?"Stale snapshot":age.label+" snapshot");
  $("fleet-count").textContent=model.matched+" / "+model.total+" supplied events · "+model.undated+" with unknown date · page "+(model.page+1)+" of "+model.pages;
  $("fleet-previous").disabled=model.page===0;$("fleet-next").disabled=model.page===model.pages-1;
  if(fleetAnimation){fleetAnimation.cancel();fleetAnimation=null}
@@ -692,10 +698,7 @@ function render() {
   renderMissionMap();renderDeliveryAnalytics();renderFleetTimeline(true);renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
   const timestamp = snapshot.generated_at;
   $("generated-at").textContent = dateLabel(timestamp);
-  const snapshotAge = freshness(timestamp);
-  if (state.view.stale && snapshotAge.className === "fresh") { snapshotAge.label="Stale";snapshotAge.className="stale"; }
-  $("snapshot-label").textContent = snapshotAge.className === "unknown" ? "SNAPSHOT AGE UNKNOWN" : `${snapshotAge.label.toUpperCase()} SNAPSHOT`;
-  $("snapshot-dot").className = `state-dot ${snapshotAge.className}`;
+  updateSnapshotAge();
   $("project-count").textContent = String((snapshot.projects || []).length);
   $("evidence-count").textContent = String((snapshot.evidence || []).length);
   $("review-count").textContent = String((snapshot.reviews || []).length);
@@ -828,7 +831,7 @@ function renderPressure(sample){
   updatePressureAge();
 }
 $("pressure-refresh").addEventListener("click",()=>loadMetrics(false));
-setInterval(updatePressureAge,5000);
+setInterval(()=>{updateSnapshotAge();updatePressureAge()},5000);
 
 function renderCapacityCards(sample){
  const resources=sample?.resources||{},memory=sample?.pressure?.memory;
