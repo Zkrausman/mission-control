@@ -93,3 +93,13 @@ only, no observation cache, and connected-document invalidation and reload.
 Implemented: measured Linux available RAM, swap occupancy and RAM-backed
 temporary-filesystem capacity with explicit unavailable/non-applicable
 states, memory PSI and fresh-only conservative headroom warnings.
+
+## Queued · Cross-fleet correctness and reliability bug bash
+
+Queued after the current milestones; not started. Review read-only dashboard
+state, UI and data correctness across the supplied fleet. Use focused
+deterministic regressions, safe fixes, independent review and exact
+verification receipts. No deployment, vulnerability exploitation or
+reproduction, offensive testing, paid spend or dependency changes. Coordinate
+an exclusive supervisor slot before any heavy check. Report completed areas
+and unresolved items.
