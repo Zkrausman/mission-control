@@ -33,6 +33,13 @@ test("invalid UTF-8 cancels the remaining response body",async()=>{
  await assert.rejects(monitor.readJSON("/api/view"),{name:"TypeError"});
  assert.equal(cancelled,1);assert.equal(timers.tasks.size,0);
 });
+test("non-OK responses cancel their unread body",async()=>{
+ const timers=scheduler();let cancelled=0;
+ const body=new ReadableStream({start(controller){controller.enqueue(new Uint8Array([123]))},cancel(){cancelled++}});
+ const monitor=create({...timers,fetcher:async()=>({ok:false,body})});
+ await assert.rejects(monitor.readJSON("/api/system-metrics"),/Private server response unavailable/);
+ assert.equal(cancelled,1);assert.equal(timers.tasks.size,0);
+});
 test("deadline aborts unfinished reads and stop invalidates pending work",async()=>{
  const timers=scheduler();let signal;
  const monitor=create({...timers,fetcher:async(_path,options)=>{
