@@ -9,6 +9,7 @@ Use the [README](../README.md) for the product summary and synthetic quickstart.
 | [Knowledge-usage aggregates](knowledge-usage.md) | Implemented optional local input; disabled by default |
 | [Resource coordination](resource-coordination.md) | Implemented managed Linux ledger and read-only dashboard view; records manual observations and never dispatches jobs |
 | [Delivery evidence](delivery-evidence.md) | Implemented optional Linux file reader and no-store API; no dashboard panel is included |
+| [Project visibility observations](project-visibility.md) | Optional source-backed public/private/unknown state and freshness semantics |
 | [React migration preview](../frontend/README.md) | Isolated preview candidate; the installed Go dashboard remains in use |
 | [Approved icon asset](mission-control-icon.md) | Existing compass/radar artwork and asset references |
 | [Third-party notices](../THIRD_PARTY.md) | Licenses for bundled third-party assets |

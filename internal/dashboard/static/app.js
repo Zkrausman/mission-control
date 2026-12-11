@@ -28,7 +28,7 @@ function cell(row, content, className) {
 function freshness(timestamp) {
   if (!timestamp) return { label: "Unknown", className: "unknown" };
   const age = Date.now() - Date.parse(timestamp);
-  if (!Number.isFinite(age)) return { label: "Unknown", className: "unknown" };
+  if (!Number.isFinite(age) || age < 0) return { label: "Unknown", className: "unknown" };
   if (age > STALE_AFTER_MS) return { label: "Stale", className: "stale" };
   return { label: "Fresh", className: "fresh" };
 }
@@ -238,6 +238,7 @@ function renderDrilldown(projects) {
   if(!project)return;
   const observed=freshness(project.observed_at);
   root.append(el("p",`freshness ${observed.className}`,`Head observation · ${observed.label} · ${dateLabel(project.observed_at)}`),provenance(project.provenance));
+  root.append(projectVisibility(project));
   const data=summarise(project);
   const rows=[...data.records.map(r=>({title:r.name,status:state.view.revision_evidence[r.id]?.current_status||"unknown",at:r.observed_at,provenance:r.provenance,detail:state.view.revision_evidence[r.id]?.relation})),
     ...data.reviews.map(r=>({title:r.title,status:r.status,at:r.observed_at,provenance:r.provenance,detail:"review"})),
@@ -344,6 +345,7 @@ function renderProjects() {
     card.append(el("p","secondary-cell", project.head_sha ? "Head · "+project.head_sha : "Head unknown"));
     const observed=freshness(project.observed_at);
     card.append(el("p",`freshness ${observed.className}`,`Project observation · ${observed.label} · ${dateLabel(project.observed_at)}`));
+    card.append(projectVisibility(project));
     card.append(provenance(project.provenance));
     const signals = el("div", "project-signals");
       const reviewCount = (state.snapshot.reviews || []).filter((item) => item.project_id === project.id).length;
@@ -353,6 +355,19 @@ function renderProjects() {
     card.append(signals);
     root.append(card);
   }
+}
+
+function projectVisibility(project) {
+  const visibility=MissionProjectVisibility.describe(project);
+  const observed=visibility.observedAt
+    ? `${visibility.freshness.label} · as of ${dateLabel(visibility.observedAt)}`
+    : "Observation unknown";
+  const detail=el("div","project-visibility");
+  detail.append(
+    el("p",`freshness ${visibility.freshness.className}`,`Repository visibility · ${visibility.label} · ${observed}`),
+    el("p","secondary-cell",`Visibility source · ${visibility.sourceLabel}`)
+  );
+  return detail;
 }
 
 function recordMatches(record, project, type, extra) {
@@ -470,6 +485,7 @@ function mapSelectionDetail(){
  const details=el("div","map-detail-body");
  if(selected.type==="project"){
   details.append(el("p","secondary-cell",project.head_sha?"Head · "+project.head_sha:"Head unknown"),provenance(project.provenance));
+  details.append(projectVisibility(project));
   const age=freshness(project.observed_at);
   details.append(el("p","freshness "+age.className,age.label+" · "+dateLabel(project.observed_at)));
   const items=MissionMap.latestEvidence((snapshot.evidence||[]).filter(e=>e.project_id===project.id));

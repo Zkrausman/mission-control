@@ -17,6 +17,13 @@ const (
 	MaxProjects   = 50
 	MaxRecords    = 250
 	MaxHistory    = 25
+
+	VisibilityPublic  = "public"
+	VisibilityPrivate = "private"
+	VisibilityUnknown = "unknown"
+
+	VisibilitySourceGitHubPublicAPI = "github_public_api"
+	VisibilitySourceOwnerSupplied   = "owner_supplied"
 )
 
 var (
@@ -42,12 +49,15 @@ type Snapshot struct {
 }
 
 type Project struct {
-	ID          string      `json:"id"`
-	Name        string      `json:"name"`
-	Description string      `json:"description,omitempty"`
-	HeadSHA     string      `json:"head_sha,omitempty"`
-	ObservedAt  string      `json:"observed_at,omitempty"`
-	Provenance  *Provenance `json:"provenance,omitempty"`
+	ID                   string      `json:"id"`
+	Name                 string      `json:"name"`
+	Description          string      `json:"description,omitempty"`
+	HeadSHA              string      `json:"head_sha,omitempty"`
+	ObservedAt           string      `json:"observed_at,omitempty"`
+	Visibility           string      `json:"visibility,omitempty"`
+	VisibilityObservedAt string      `json:"visibility_observed_at,omitempty"`
+	VisibilitySource     string      `json:"visibility_source,omitempty"`
+	Provenance           *Provenance `json:"provenance,omitempty"`
 }
 
 type Provenance struct {
@@ -180,6 +190,9 @@ func (s Snapshot) Validate(now time.Time) error {
 		if err := validateOptionalTimestamp(fmt.Sprintf("projects[%d].observed_at", i), project.ObservedAt, now); err != nil {
 			return err
 		}
+		if err := validateProjectVisibility(i, project, now); err != nil {
+			return err
+		}
 		if project.Provenance != nil {
 			if err := validateText(fmt.Sprintf("projects[%d].provenance.source", i), project.Provenance.Source, 80, true); err != nil {
 				return err
@@ -305,6 +318,32 @@ func (s Snapshot) Validate(now time.Time) error {
 		return err
 	}
 	return validatePullRequests(s, projectIDs, seen, now)
+}
+
+func validateProjectVisibility(index int, project Project, now time.Time) error {
+	prefix := fmt.Sprintf("projects[%d]", index)
+	if project.Visibility == "" {
+		if project.VisibilityObservedAt != "" || project.VisibilitySource != "" {
+			return fmt.Errorf("%s visibility metadata requires an explicit visibility state", prefix)
+		}
+		return nil // Older snapshots have no visibility observation and remain unknown.
+	}
+	if !oneOf(project.Visibility, VisibilityPublic, VisibilityPrivate, VisibilityUnknown) {
+		return fmt.Errorf("%s.visibility is invalid", prefix)
+	}
+	if err := validateTimestamp(prefix+".visibility_observed_at", project.VisibilityObservedAt, now); err != nil {
+		return err
+	}
+	if !oneOf(project.VisibilitySource, VisibilitySourceGitHubPublicAPI, VisibilitySourceOwnerSupplied) {
+		return fmt.Errorf("%s.visibility_source is invalid", prefix)
+	}
+	if project.VisibilitySource == VisibilitySourceGitHubPublicAPI && project.Visibility != VisibilityPublic {
+		return fmt.Errorf("%s GitHub public API visibility must be public", prefix)
+	}
+	if project.Visibility == VisibilityPrivate && project.VisibilitySource != VisibilitySourceOwnerSupplied {
+		return fmt.Errorf("%s private visibility must come from owner-supplied metadata", prefix)
+	}
+	return nil
 }
 
 func validateRecordBase(prefix, id, projectID string, projectIDs map[string]struct{}, provenance Provenance, seen map[string]struct{}) error {

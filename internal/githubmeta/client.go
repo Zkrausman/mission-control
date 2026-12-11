@@ -123,7 +123,14 @@ func (c *Client) fetchOne(ctx context.Context, owner, name string) (dashboard.Pr
 		return dashboard.Project{}, nil, nil, fmt.Errorf("GitHub returned metadata for an unexpected repository")
 	}
 	projectID := makeProjectID(owner, name)
-	project := dashboard.Project{ID: projectID, Name: repository.FullName, Provenance: &dashboard.Provenance{Source: "GitHub public API", Reference: "https://github.com/" + repository.FullName}}
+	project := dashboard.Project{
+		ID:                   projectID,
+		Name:                 repository.FullName,
+		Visibility:           dashboard.VisibilityPublic,
+		VisibilityObservedAt: time.Now().UTC().Format(time.RFC3339),
+		VisibilitySource:     dashboard.VisibilitySourceGitHubPublicAPI,
+		Provenance:           &dashboard.Provenance{Source: "GitHub public API", Reference: "https://github.com/" + repository.FullName},
+	}
 	// The default branch reference identifies the head independently from workflow results.
 	if repository.DefaultBranch != "" {
 		var ref struct {

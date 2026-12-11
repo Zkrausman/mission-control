@@ -2,12 +2,15 @@ package githubmeta
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"mission-control/internal/dashboard"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -98,6 +101,24 @@ func TestFetchReadsOnlyBoundedPublicMetadataWithoutAuthentication(t *testing.T) 
 	if len(snapshot.Projects) != 1 || snapshot.Projects[0].Name != "example/atlas-service" {
 		t.Fatalf("unexpected projects: %#v", snapshot.Projects)
 	}
+	project := snapshot.Projects[0]
+	if project.Visibility != dashboard.VisibilityPublic || project.VisibilitySource != dashboard.VisibilitySourceGitHubPublicAPI {
+		t.Fatalf("public repository visibility lacks explicit source: %#v", project)
+	}
+	if _, err := time.Parse(time.RFC3339, project.VisibilityObservedAt); err != nil {
+		t.Fatalf("visibility observation timestamp is invalid: %q", project.VisibilityObservedAt)
+	}
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatalf("marshal fetched snapshot: %v", err)
+	}
+	decoded, err := dashboard.DecodeSnapshot(encoded)
+	if err != nil {
+		t.Fatalf("decode fetched snapshot: %v", err)
+	}
+	if decoded.Projects[0].Visibility != dashboard.VisibilityPublic || decoded.Projects[0].VisibilitySource != dashboard.VisibilitySourceGitHubPublicAPI {
+		t.Fatalf("visibility metadata was not preserved by snapshot decoding: %#v", decoded.Projects[0])
+	}
 	if len(snapshot.Evidence) != 2 || snapshot.Evidence[0].Status != "passed" || snapshot.Evidence[1].Status != "running" {
 		t.Fatalf("unexpected workflow evidence: %#v", snapshot.Evidence)
 	}
@@ -124,6 +145,12 @@ func TestFetchRefusesPrivateOrUnspecifiedRepositories(t *testing.T) {
 	if requestCount != 1 {
 		t.Fatalf("made %d requests after private metadata, want exactly one", requestCount)
 	}
+	unspecified := mockClient(func(request *http.Request) (*http.Response, error) {
+		return mockResponse(request, http.StatusOK, `{"full_name":"example/unverified-repo"}`), nil
+	})
+	if _, err := unspecified.Fetch(context.Background(), []string{"example/unverified-repo"}); err == nil || !strings.Contains(err.Error(), "private or unavailable") {
+		t.Fatalf("Fetch() error = %v, want missing-visibility rejection", err)
+	}
 	for _, repositories := range [][]string{nil, {"a/b", "c/d", "e/f", "g/h", "i/j", "k/l"}, {"https://github.com/example/repo"}, {"../example/repo"}, {"example/repo", "EXAMPLE/REPO"}} {
 		if _, err := client.Fetch(context.Background(), repositories); err == nil {
 			t.Errorf("Fetch(%q) accepted invalid repository selection", repositories)
@@ -131,6 +158,46 @@ func TestFetchRefusesPrivateOrUnspecifiedRepositories(t *testing.T) {
 	}
 	if requestCount != 1 {
 		t.Fatalf("invalid selections made additional requests: count=%d", requestCount)
+	}
+}
+
+func TestProjectVisibilityValidationKeepsLegacyUnknownAndRequiresProvenance(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	validTime := "2026-12-11T11:00:00Z"
+	tests := []struct {
+		name       string
+		visibility string
+		observedAt string
+		source     string
+		wantError  bool
+	}{
+		{name: "legacy omitted means unknown"},
+		{name: "public GitHub observation", visibility: dashboard.VisibilityPublic, observedAt: validTime, source: dashboard.VisibilitySourceGitHubPublicAPI},
+		{name: "owner supplied private observation", visibility: dashboard.VisibilityPrivate, observedAt: validTime, source: dashboard.VisibilitySourceOwnerSupplied},
+		{name: "explicit sourced unknown", visibility: dashboard.VisibilityUnknown, observedAt: validTime, source: dashboard.VisibilitySourceOwnerSupplied},
+		{name: "state without timestamp", visibility: dashboard.VisibilityPublic, source: dashboard.VisibilitySourceGitHubPublicAPI, wantError: true},
+		{name: "timestamp without state", observedAt: validTime, source: dashboard.VisibilitySourceOwnerSupplied, wantError: true},
+		{name: "private cannot be claimed by public API", visibility: dashboard.VisibilityPrivate, observedAt: validTime, source: dashboard.VisibilitySourceGitHubPublicAPI, wantError: true},
+		{name: "invalid source", visibility: dashboard.VisibilityPublic, observedAt: validTime, source: "untrusted detail", wantError: true},
+		{name: "invalid state", visibility: "restricted", observedAt: validTime, source: dashboard.VisibilitySourceOwnerSupplied, wantError: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			snapshot := dashboard.Snapshot{
+				Version: dashboard.SchemaVersion,
+				Projects: []dashboard.Project{{
+					ID: "synthetic", Name: "Synthetic Project", Visibility: test.visibility,
+					VisibilityObservedAt: test.observedAt, VisibilitySource: test.source,
+				}},
+			}
+			err := snapshot.Validate(now)
+			if test.wantError && err == nil {
+				t.Fatal("Validate() accepted invalid visibility metadata")
+			}
+			if !test.wantError && err != nil {
+				t.Fatalf("Validate() rejected valid visibility metadata: %v", err)
+			}
+		})
 	}
 }
 
