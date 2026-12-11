@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Project flow · Mission Control prototype</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090e17;--panel:#111a28;--panel2:#162131;--line:#2a3a4e;--text:#eef4fb;--muted:#a8b8ce;--accent:#6de5ff;--green:#7ae2af;--amber:#f7c879;--red:#ff9ca6;--blue:#8cc5ff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 0%,#142334 0%,var(--bg) 65%);color:var(--text)}
+    a{color:inherit}main{max-width:1320px;margin:auto;padding:clamp(18px,4vw,48px)}
+    .skip{position:absolute;top:-60px;left:12px;background:#142f40;padding:10px;border-radius:6px}.skip:focus{top:12px}
+    .topline{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #33475a;padding-bottom:14px;color:var(--muted);font-size:12px}
+    .brand{color:var(--text);font-weight:750;letter-spacing:.02em}.flags,.chips,.status-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+    .flag,.pill,.freshness,.artifact{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;letter-spacing:.025em}
+    .flag{color:var(--accent);background:#102735}.flag.sample{color:var(--amber);background:#302718;border-color:#665538}
+    .intro{padding:34px 0 22px}.eyebrow{color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.16em}.intro h1{font-size:clamp(34px,5vw,54px);line-height:1.03;letter-spacing:-.06em;margin:8px 0 10px}.lede{max-width:760px;color:var(--muted);margin:0}
+    .project-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:18px;background:linear-gradient(120deg,#17283a,#111a28 72%);border:1px solid #31475c;border-radius:12px}
+    .project-head h2{font-size:21px;line-height:1.2;margin:2px 0 6px;overflow-wrap:anywhere}.project-head p{margin:0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.project-head p.project-constraints{margin-top:6px}.sample-count{text-align:right;flex:none;color:var(--muted);font-size:11px}.sample-count strong{display:block;color:var(--text);font-size:21px}
+    .layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.8fr);gap:16px;margin-top:16px;align-items:start}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:18px;min-width:0}.panel h2{font-size:17px;margin:0}.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px}.section-note{color:var(--muted);font-size:12px;margin:4px 0 14px}
+    .flow-list{list-style:none;padding:0;margin:0;display:grid;gap:12px;counter-reset:stage}
+    .stage{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);gap:11px;padding:14px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;counter-increment:stage}
+    .stage:not(:last-child):after{content:"";position:absolute;z-index:0;left:31px;top:50px;bottom:-14px;width:1px;background:#3a526a}
+    .stage-mark{position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;border:1px solid #42647a;background:#102735;color:var(--accent);border-radius:50%;font-size:11px;font-weight:800}
+    .stage-mark:before{content:counter(stage,decimal-leading-zero)}
+    .stage-body{min-width:0}.stage-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.stage-head h3{font-size:15px;margin:0 0 4px;overflow-wrap:anywhere}.role{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+    .pill.complete{color:var(--green);background:#183226;border-color:#315943}.pill.active{color:var(--blue);background:#182b3d;border-color:#355674}.pill.waiting,.pill.held{color:var(--amber);background:#302718;border-color:#665538}.pill.blocked{color:var(--red);background:#35232b;border-color:#65404b}.pill.unknown{color:#d3dbe6;background:#242c39}
+    .stage-summary{margin:9px 0;color:#d5deea;font-size:12px;overflow-wrap:anywhere}.stage-section{display:grid;grid-template-columns:95px minmax(0,1fr);gap:8px;margin-top:8px;font-size:11px}.stage-label{color:var(--muted);font-weight:700}.stage-value{min-width:0;overflow-wrap:anywhere}.stage-outcome{display:grid;gap:4px;min-width:0}.chips{gap:6px}.artifact{color:#d9e5f0;background:#111b28;font-weight:600;letter-spacing:0}.artifact.expected{border-style:dashed;color:var(--muted)}.pill,.artifact{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+    .freshness{padding:3px 8px;letter-spacing:0}.freshness.fresh{color:var(--green);background:#183226;border-color:#315943}.freshness.stale{color:var(--amber);background:#302718;border-color:#665538}.freshness.unavailable{color:var(--red);background:#35232b;border-color:#65404b}.freshness.unknown{color:#d3dbe6;background:#242c39}
+    .side-stack{display:grid;gap:16px}.gate-list,.evidence-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}.gate-row,.evidence-row{border-top:1px solid #29384a;padding-top:9px}.gate-title,.evidence-title{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:12px;font-weight:700}.gate-owner,.evidence-source{font-size:11px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.gate-title span,.evidence-title span,.gate-note{min-width:0;overflow-wrap:anywhere}.gate-note{font-size:11px;color:#d3deea;margin:5px 0 0}
+    .state-key{display:grid;gap:8px;margin:12px 0 0}.state-key div{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.state-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}.state-dot.fresh{color:var(--green)}.state-dot.stale{color:var(--amber)}.state-dot.unavailable{color:var(--red)}.state-dot.unknown{color:#bdc8d6}
+    .case-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.case-card{min-width:0;padding:13px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}.case-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.case-head h3{font-size:13px;margin:0;overflow-wrap:anywhere}.case-facts{display:grid;gap:7px;margin:12px 0 8px}.case-facts div{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:11px}.case-facts dt{color:var(--muted);font-weight:700}.case-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}.case-note{margin:8px 0 0;color:#d3deea;font-size:11px;overflow-wrap:anywhere}
+    .boundary{margin:16px 0 0;padding:12px 14px;border-left:2px solid var(--accent);background:#101a27;color:var(--muted);font-size:12px}footer{padding:18px 2px 4px;color:var(--muted);font-size:11px}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    @media(max-width:1000px){.case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:800px){main{padding:18px 14px}.layout{grid-template-columns:1fr}.project-head{padding:14px}.sample-count strong{font-size:18px}}
+    @media(max-width:520px){.topline{align-items:flex-start;flex-direction:column}.project-head{display:block}.sample-count{text-align:left;margin-top:14px}.stage{grid-template-columns:30px minmax(0,1fr);gap:8px;padding:11px}.stage-mark{width:28px;height:28px}.stage:not(:last-child):after{left:24px;top:45px}.stage-head{flex-direction:column;gap:7px}.stage-section{grid-template-columns:1fr;gap:3px}.case-grid{grid-template-columns:1fr}.case-facts div{grid-template-columns:68px minmax(0,1fr)}.panel{padding:13px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to project flow</a>
+  <main id="main">
+    <div class="topline"><div class="brand">MISSION CONTROL <span aria-hidden="true">/</span> PROJECT FLOW</div><div class="flags"><span class="flag">READ ONLY</span><span class="flag sample">SYNTHETIC EXAMPLE</span></div></div>
+    <header class="intro"><div class="eyebrow">DECLARED WORK · HUMAN GATES · SUPPLIED EVIDENCE</div><h1>Project flow</h1><p class="lede">See the project owner, each work item's declared stage and prerequisites, and the reported evidence and human gate states. Artifact records appear only when supplied.</p></header>
+    <section class="project-head" aria-labelledby="project-title"><div><div class="eyebrow">SYNTHETIC FIXTURE · NO LIVE SOURCE</div><h2 id="project-title"></h2><p id="project-summary"></p><p id="project-constraints" class="project-constraints"></p><p id="projection-as-of" class="section-note"></p></div><div id="project-count" class="sample-count" aria-label="Declared work item count"></div></section>
+    <div id="flow-status" role="status" class="sr-only" aria-live="polite">Loading synthetic example</div>
+    <div class="layout">
+      <section class="panel" aria-labelledby="stages-title"><div class="panel-head"><h2 id="stages-title">Declared work items</h2><span id="flow-count" class="flag"></span></div><p class="section-note">Each item shows its declared stage and status. Prerequisites are listed as supplied; a status change does not advance any gate.</p><ol id="stage-list" class="flow-list"></ol></section>
+      <aside class="side-stack" aria-label="Review and evidence summary">
+        <section class="panel" aria-labelledby="gates-title"><div class="panel-head"><h2 id="gates-title">Human review gates</h2><span id="gate-count" class="flag"></span></div><p class="section-note">These entries describe where human review is required. There are no approval controls in this view.</p><ul id="gate-list" class="gate-list"></ul></section>
+        <section class="panel" aria-labelledby="evidence-title"><div class="panel-head"><h2 id="evidence-title">Evidence freshness</h2><span id="evidence-count" class="flag"></span></div><p class="section-note">Evidence state is shown as supplied. Projection as-of is separate; v1 provides no per-item timestamp or source provenance.</p><ul id="evidence-list" class="evidence-list"></ul><div class="state-key" aria-label="Freshness meanings"><div><span class="state-dot fresh" aria-hidden="true"></span>Fresh · state supplied by the projection</div><div><span class="state-dot stale" aria-hidden="true"></span>Stale · state supplied by the projection</div><div><span class="state-dot unavailable" aria-hidden="true"></span>Unavailable · state supplied by the projection</div><div><span class="state-dot unknown" aria-hidden="true"></span>Unknown · no evidence record reported</div></div></section>
+      </aside>
+    </div>
+    <section class="panel matrix-panel" aria-labelledby="matrix-title"><div class="panel-head"><h2 id="matrix-title">Synthetic evidence and gate cases</h2><span id="case-count" class="flag"></span></div><p class="section-note">These are synthetic work items from the v1 shape. Verification, review, evidence freshness, assignment, work start, and gate status remain separate reported fields.</p><div id="case-grid" class="case-grid"></div></section>
+    <p class="boundary">Design prototype only. It uses an embedded synthetic projection and is not loaded by the dashboard. The adapter has no live source connection.</p>
+    <footer>Static prototype · no private records, network reads, approval controls, assignment changes, dispatch, or automatic gate advancement.</footer>
+  </main>
+
+  <script type="application/json" id="projection-fixture">
+  {
+    "projection_version":"1.0",
+    "as_of":"2026-12-10T12:00:00Z",
+    "projects":[{
+      "project_key":"flow-demo",
+      "display_name":"Example Project",
+      "owner_role":"project-owner",
+      "current_stage":"verification",
+      "status":"in_progress",
+      "reconciliation":{"timezone":"UTC","times":["09:00","15:00"]},
+      "resource_summary":{"max_parallel_work":1,"paid_spend_state":"not_authorized"},
+      "work_items":[
+        {
+          "id":"FLOW-101",
+          "summary":"CI green; acceptance pending",
+          "stage":"verification",
+          "status":"in_progress",
+          "prerequisite_ids":[],
+          "approval_gate_states":[{"id":"human-acceptance","status":"pending"}],
+          "review_state":"pending",
+          "verification_state":"passed",
+          "outcome_check":{"observed":"CI result · green","desired":"CI result · green","evidence_state":"fresh"},
+          "assignment":{"state":"assigned","role":"implementer"},
+          "work_start":{"state":"started"}
+        },
+        {
+          "id":"FLOW-102",
+          "summary":"Missing evidence leaves a prerequisite blocked",
+          "stage":"verification",
+          "status":"blocked",
+          "prerequisite_ids":["FLOW-101"],
+          "approval_gate_states":[{"id":"approval-prerequisite","status":"blocked"}],
+          "review_state":"pending",
+          "verification_state":"not_run",
+          "outcome_check":{"observed":"Unknown · no record","desired":"Review notes supplied","evidence_state":"unknown"},
+          "assignment":{"state":"unknown"},
+          "work_start":{"state":"unknown"}
+        },
+        {
+          "id":"FLOW-103",
+          "summary":"Stale outcome remains held for review",
+          "stage":"review",
+          "status":"ready",
+          "prerequisite_ids":[],
+          "approval_gate_states":[{"id":"human-review","status":"held"}],
+          "review_state":"pending",
+          "verification_state":"partial",
+          "outcome_check":{"observed":"Review outcome · draft","desired":"Review outcome · approved","evidence_state":"stale"},
+          "assignment":{"state":"unassigned"},
+          "work_start":{"state":"unknown"}
+        },
+        {
+          "id":"FLOW-104",
+          "summary":"Unavailable source has no current result",
+          "stage":"verification",
+          "status":"ready",
+          "prerequisite_ids":[],
+          "approval_gate_states":[{"id":"review-outcome","status":"unknown"}],
+          "review_state":"pending",
+          "verification_state":"partial",
+          "outcome_check":{"observed":"No value observed","desired":"Fresh evidence available","evidence_state":"unavailable"},
+          "assignment":{"state":"unknown"},
+          "work_start":{"state":"unknown"}
+        },
+        {
+          "id":"FLOW-105",
+          "summary":"Assignment does not establish work started",
+          "stage":"implementation",
+          "status":"ready",
+          "prerequisite_ids":[],
+          "approval_gate_states":[],
+          "review_state":"not_required",
+          "verification_state":"not_run",
+          "outcome_check":{"observed":"Assignment · Implementer","desired":"Work state · started","evidence_state":"unknown"},
+          "assignment":{"state":"assigned","role":"implementer"},
+          "work_start":{"state":"unknown"}
+        }
+      ]
+    }]
+  }
+  </script>
+  <script src="project-flow-projection.js"></script>
+  <script>
+    "use strict";
+    const $=id=>document.getElementById(id);
+    const element=(tag,className,text)=>{
+      const item=document.createElement(tag);
+      if(className)item.className=className;
+      if(text!==undefined)item.textContent=text;
+      return item;
+    };
+    const flowStatus=$("flow-status");
+    const rawProjection=JSON.parse($("projection-fixture").textContent);
+    const adapted=MissionControlProjection.adaptProjection(rawProjection);
+    if(!adapted.valid||!adapted.view){
+      flowStatus.textContent="Synthetic projection could not be displayed.";
+    }else{
+      const fixture=adapted.view;
+      const byId=new Map(fixture.stages.map(stage=>[stage.id,stage]));
+      const freshnessLabel={fresh:"Fresh · example",stale:"Stale · example",unavailable:"Unavailable · source did not respond",unknown:"Unknown · missing evidence"};
+      const freshnessClass={fresh:"fresh",stale:"stale",unavailable:"unavailable",unknown:"unknown"};
+      const gateClass={pending:"waiting",held:"held",blocked:"blocked",not_ready:"blocked",approved:"complete",declined:"blocked",rejected:"blocked",unknown:"unknown"};
+      const workStateLabel=MissionControlProjection.statusLabel;
+      const gateStatusLabel=MissionControlProjection.gateLabel;
+      const stateLabel=value=>value.split("_").map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(" ");
+      function stageSection(parent,label){
+        const row=element("div","stage-section"),key=element("span","stage-label",label),value=element("div","stage-value");
+        row.append(key,value);parent.append(row);return value;
+      }
+      function gateText(gate){return gate.label+" · "+(gateStatusLabel[gate.status]||"Unknown · no outcome supplied")}
+      function caseFact(list,label,value){
+        const row=element("div"),term=element("dt","",label),detail=element("dd","",value);
+        row.append(term,detail);list.append(row);
+      }
+      $("project-title").textContent=fixture.project.name;
+      $("project-summary").textContent=fixture.project.summary;
+      const times=fixture.project.reconciliation.times.length?fixture.project.reconciliation.times.join(", "):"None supplied";
+      const paidSpendLabel=fixture.project.resourceSummary.paidSpendState==="not_authorized"?"Not authorized":"Separate human approval required";
+      $("project-constraints").textContent="Reconciliation · "+fixture.project.reconciliation.timezone+" · "+times+" · Parallel work limit · "+fixture.project.resourceSummary.maxParallelWork+" · Paid spend · "+paidSpendLabel;
+      $("projection-as-of").textContent="Projection created · "+fixture.projectionAsOf;
+      $("project-count").append(element("strong","",String(fixture.stages.length)),document.createTextNode(" declared work items"));
+      $("flow-count").textContent=fixture.stages.length+" work items · "+fixture.stages.reduce((n,item)=>n+item.prerequisites.length,0)+" prerequisite links";
+      const stageList=$("stage-list"),gateList=$("gate-list"),evidenceList=$("evidence-list");
+      for(const stage of fixture.stages){
+        const item=element("li","stage"),marker=element("span","stage-mark");
+        item.setAttribute("data-work-item-id",stage.id);
+        marker.setAttribute("aria-hidden","true");
+        const body=element("div","stage-body"),head=element("div","stage-head"),title=element("div");
+        const suppliedRole=stage.assignment.role?" · role "+stage.assignment.role:"";
+        const assignmentLabel=stage.assignment.state==="assigned"?"Assigned · "+stage.assignment.role:stage.assignment.state==="unassigned"?"Unassigned"+suppliedRole:"Unknown · assignment state"+suppliedRole;
+        const heading=element("h3","",stage.name),role=element("div","role","Work item · "+stage.id+" · Assignment · "+assignmentLabel);
+        const stateClass=stage.state==="complete"?"complete":stage.state==="blocked"?"blocked":stage.state==="in_progress"?"active":stage.state==="ready"?"active":"waiting";
+        title.append(heading,role);
+        head.append(title,element("span","pill "+stateClass,workStateLabel[stage.state]||"Unknown · reported"));
+        body.append(head,element("p","stage-summary","Work stage · "+stateLabel(stage.stage)+" · Human review · "+stateLabel(stage.reviewState)+" · Verification report · "+stateLabel(stage.verificationState)+" · reported"));
+        const outcomeValue=stageSection(body,"Outcome evidence"),outcomeDetails=element("div","stage-outcome");
+        const evidenceLabel=stage.evidence.freshness==="stale"?"Stale · last-known outcome":freshnessLabel[stage.evidence.freshness]||freshnessLabel.unknown;
+        outcomeDetails.append(element("span","freshness "+(freshnessClass[stage.evidence.freshness]||"unknown"),evidenceLabel),
+          element("div","evidence-source","Observed · "+stage.evidence.observed),
+          element("div","evidence-source","Desired · "+stage.evidence.desired));
+        if(stage.evidence.freshness==="stale"){
+          outcomeDetails.append(
+            element("div","evidence-source","Projection as-of · "+fixture.projectionAsOf+" · item timestamp not supplied"),
+            element("div","evidence-source","This last-known outcome is stale; work status above is a separate reported field."));
+        }
+        outcomeValue.append(outcomeDetails);
+        const prerequisiteValue=stageSection(body,"Prerequisites"),prerequisiteList=element("div","chips");
+        if(stage.prerequisites.length){
+          for(const id of stage.prerequisites){
+            const parent=byId.get(id);
+            prerequisiteList.append(element("span","artifact",parent?parent.id+" · "+parent.name:id+" · not in this projection"));
+          }
+        }else prerequisiteList.append(element("span","artifact","None declared"));
+        prerequisiteValue.append(prerequisiteList);
+        const artifactValue=stageSection(body,"Artifact records");
+        artifactValue.append(element("span","artifact expected","Not included in the v1 projection"));
+        if(stage.gates.length){
+          const gateValue=stageSection(body,"Approval gates"),gateChips=element("div","chips");
+          for(const gate of stage.gates){
+            gateChips.append(element("span","pill "+(gateClass[gate.status]||"unknown"),gateText(gate)));
+          }
+          gateValue.append(gateChips);
+        }
+        item.append(marker,body);stageList.append(item);
+        const evidence=element("li","evidence-row"),evidenceHeading=element("div","evidence-title");
+        evidenceHeading.append(element("span","",stage.id+" · "+stage.name),
+          element("span","freshness "+(freshnessClass[stage.evidence.freshness]||"unknown"),freshnessLabel[stage.evidence.freshness]||freshnessLabel.unknown));
+        evidence.append(evidenceHeading,
+          element("div","evidence-source",stage.evidence.label+" · "+stage.evidence.age),
+          element("div","evidence-source",stage.evidence.source));
+        evidenceList.append(evidence);
+        for(const gate of stage.gates){
+          const gateRow=element("li","gate-row"),gateTitle=element("div","gate-title");
+          gateTitle.append(element("span","",stage.id+" · "+gate.label),
+            element("span","sr-only"," · "),
+            element("span","pill "+(gateClass[gate.status]||"unknown"),gateStatusLabel[gate.status]||"Unknown · no outcome supplied"));
+          gateRow.append(gateTitle,element("div","gate-owner","Gate owner · not supplied"));
+          gateList.append(gateRow);
+        }
+      }
+      $("gate-count").textContent=fixture.stages.reduce((n,item)=>n+item.gates.length,0)+" reported";
+      $("evidence-count").textContent=fixture.stages.length+" item outcomes";
+      const caseGrid=$("case-grid");
+      for(const item of fixture.cases){
+        const card=element("article","case-card"),head=element("div","case-head");
+        head.append(element("h3","",item.title),
+          element("span","freshness "+(freshnessClass[item.evidence_state]||"unknown"),freshnessLabel[item.evidence_state]||freshnessLabel.unknown));
+        const facts=element("dl","case-facts");
+        caseFact(facts,"Observed",item.observed);
+        caseFact(facts,"Desired",item.desired);
+        caseFact(facts,"Human gate",item.gates.length?item.gates.map(gateText).join("; "):"No approval gate declared");
+        const suppliedRole=item.assignment.role?" · role "+item.assignment.role:"";
+        caseFact(facts,"Assignment",item.assignment.state==="assigned"?"Assigned · "+item.assignment.role:item.assignment.state==="unknown"?"Unknown · assignment state"+suppliedRole:"Unassigned"+suppliedRole);
+        caseFact(facts,"Work start",item.work_start.state==="unknown"?"Unknown · no start evidence supplied":stateLabel(item.work_start.state)+" · reported");
+        caseFact(facts,"Review",stateLabel(item.review_state)+" · reported");
+        caseFact(facts,"Verification report",stateLabel(item.verification_state)+" · reported");
+        card.append(head,facts,element("p","case-note","Evidence · "+item.evidence_detail),element("p","case-note",item.interpretation));
+        caseGrid.append(card);
+      }
+      $("case-count").textContent=fixture.cases.length+" synthetic work items";
+      flowStatus.textContent="Synthetic projection displayed; no live source is connected.";
+    }
+  </script>
+  <noscript><p>Enable JavaScript to render this synthetic prototype. No live project data is used.</p></noscript>
+</body>
+</html>
