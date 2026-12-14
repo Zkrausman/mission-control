@@ -82,6 +82,11 @@ func run(args []string) error {
 		defer listener.Close()
 		server.Handler = knowledgeUsageHandler(server.Handler, knowledge, proxyAuthorities)
 		server.Handler = deliveryEvidenceHandler(server.Handler, deliveryPath, proxyAuthorities)
+		ownerLogin := ""
+		if len(proxyAuthorities) > 0 {
+			ownerLogin = tailscaleOwnerLogin()
+		}
+		server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), proxyAuthorities, ownerLogin)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())
