@@ -121,11 +121,12 @@ function mobileTitleMayClamp(value) {
 function mobileCard(title, status) {
   const card=el("article","mobile-record-card");
   const heading=el("div","mobile-record-heading");
-  const titleNode=el("h3","mobile-record-title",title);
+  const expandable=mobileTitleMayClamp(title);
+  const titleNode=el("h3","mobile-record-title"+(expandable?" mobile-title-clamped":""),title);
   heading.append(titleNode);
   if(status)heading.append(statusPill(status));
   card.append(heading);
-  if(mobileTitleMayClamp(title))card.append(mobileDisclosure("title",title,"Show full title"));
+  if(expandable)card.append(mobileDisclosure("title",title,"Show full title"));
   return card;
 }
 

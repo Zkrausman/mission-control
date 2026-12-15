@@ -44,6 +44,7 @@ test("defaults to triage and renders sanitized owner fields as bounded plain tex
  assert.match(app.elements["friction-status"].textContent,/1 report needing triage/);
  const nodes=allNodes(app.elements["friction-reports"]);
  assert.ok(nodes.some(node=>node.tagName==="h3"&&node.textContent==="Signal: A < B & C"));
+ assert.ok(!nodes.some(node=>node.tagName==="h3"&&node.className.includes("friction-title-clamped")));
  assert.ok(nodes.some(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation"));
  assert.ok(nodes.some(node=>node.className==="friction-disposition"&&node.textContent==="Needs triage"));
  assert.ok(nodes.some(node=>node.className==="friction-severity has-workaround"&&node.textContent==="Workaround"));
@@ -85,6 +86,7 @@ test("long friction titles keep a keyboard-accessible full-text disclosure",asyn
  await app.inbox.refresh();
  const nodes=allNodes(app.elements["friction-reports"]);
  assert.ok(nodes.some(node=>node.className==="friction-title-details"));
+ assert.ok(nodes.some(node=>node.tagName==="h3"&&node.className==="friction-title-clamped"));
  assert.ok(nodes.some(node=>node.className==="friction-full-title"&&node.textContent===title));
  const fields=nodes.find(node=>node.className==="friction-report-fields");
  assert.equal(fields.tagName,"div","disclosures use a neutral container, not a malformed definition list");

@@ -48,9 +48,9 @@
   }
   function titleMayClamp(value){return Array.from(value).reduce((width,char)=>width+(char.codePointAt(0)>0x2ff?2:1),0)>35}
   function reportCard(report){
-   const item=node("li","friction-report"),heading=node("div","friction-report-heading"),title=node("h3","",report.title);
+   const expandable=titleMayClamp(report.title),item=node("li","friction-report"),heading=node("div","friction-report-heading"),title=node("h3",expandable?"friction-title-clamped":"",report.title);
    heading.append(title,node("span","friction-report-id",report.id));item.append(heading);
-   if(titleMayClamp(report.title)){const titleDetails=node("details","friction-title-details");titleDetails.append(node("summary","","Show full title"),node("p","friction-full-title",report.title));item.append(titleDetails)}
+   if(expandable){const titleDetails=node("details","friction-title-details");titleDetails.append(node("summary","","Show full title"),node("p","friction-full-title",report.title));item.append(titleDetails)}
    item.append(node("p","friction-report-meta",[report.service||"Service unknown","Source status: Open","Reported "+formatDate(report.created_at)].join(" · ")));
    item.append(node("p","friction-disposition",dispositionLabel(report)));
    const hasWorkaround=Boolean(report.workaround&&report.workaround.trim());

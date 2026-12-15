@@ -241,7 +241,8 @@ body.density-compact .panel{padding:11px;margin-bottom:10px}body.density-compact
 .mobile-card-list{display:none}
 .mobile-record-card{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:12px;overflow-wrap:anywhere}
 .mobile-record-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;min-width:0}
-.mobile-record-title{min-width:0;margin:0;font-size:15px;line-height:1.4;font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.mobile-record-title{min-width:0;margin:0;font-size:15px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.mobile-record-title.mobile-title-clamped{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .mobile-record-heading .status-pill{flex:none;font-size:11px}
 .mobile-record-field{display:grid;grid-template-columns:minmax(78px,auto) minmax(0,1fr);gap:8px;margin:8px 0 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .mobile-record-label{color:var(--muted);font-weight:650}
