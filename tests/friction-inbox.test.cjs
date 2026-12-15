@@ -6,76 +6,149 @@ const path=require("node:path");
 const {createFrictionInbox}=require("../internal/dashboard/static/friction-inbox.js");
 
 class Element{
- constructor(tag="div"){this.tagName=tag;this.children=[];this.handlers={};this.textContent="";this.className="";this.disabled=false;this.hidden=false;this.isConnected=true;this.innerHTMLWrites=0}
+ constructor(tag="div"){this.tagName=tag;this.children=[];this.handlers={};this.attributes={};this.textContent="";this.className="";this.disabled=false;this.hidden=false;this.isConnected=true;this.innerHTMLWrites=0}
  append(...children){this.children.push(...children)}
  replaceChildren(...children){this.children=[...children]}
  addEventListener(name,handler){this.handlers[name]=handler}
+ setAttribute(name,value){this.attributes[name]=String(value)}
+ getAttribute(name){return this.attributes[name]}
+ focus(options){this.focused=true;this.focusOptions=options}
  set innerHTML(value){this.innerHTMLWrites++;this._html=String(value)}
  get innerHTML(){return this._html||""}
 }
+const report=(id="fr-1234abcd",extra={})=>({id,created_at:"2026-12-14T16:30:00Z",status:"open",service:"Mission Control",title:"Synthetic report",intent:"Keep the dashboard read-only",details:"Fixture content",workaround:"Retry once",...extra});
+function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,dispositions_state="empty",has_more=false,next_cursor}={}){
+ return {state,view,count:reports.length,skipped,omitted,dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
+}
 function harness({fetcher,navigatorRef={onLine:true}}){
- const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh"];
+ const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-more"];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
  const documentHandlers={};
  const documentRef={visibilityState:"visible",getElementById:id=>elements[id],createElement:tag=>new Element(tag),addEventListener:(name,handler)=>{documentHandlers[name]=handler}};
  const handlers={};const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
  const inbox=createFrictionInbox({documentRef,windowRef,navigatorRef,fetcher,MutationObserverRef:null});
- return {elements,handlers,documentHandlers,documentRef,inbox};
+ return {elements,handlers,documentHandlers,documentRef,inbox,navigatorRef};
 }
 function allNodes(root){return [root,...root.children.flatMap(allNodes)]}
 
-test("renders owner report fields as bounded plain text without HTML parsing",async()=>{
- const payload={state:"ready",count:1,reports:[{id:"fr-1234abcd",created_at:"2026-12-14T16:30:00Z",status:"open",service:"Mission Control",title:"Signal: A < B & C",intent:"Keep the dashboard read-only",details:"Observed <brackets> and & punctuation",workaround:"Retry once"}]};
- const calls=[];
- const app=harness({fetcher:async(path,options)=>{calls.push([path,options.cache,options.redirect]);return {ok:true,json:async()=>payload}}});
+test("defaults to triage and renders sanitized owner fields as bounded plain text",async()=>{
+ const entry=report("fr-1234abcd",{title:"Signal: A < B & C",details:"Observed <brackets> and & punctuation"}),calls=[];
+ const app=harness({fetcher:async(url,options)=>{calls.push([url,options]);return {ok:true,json:async()=>payload([entry])}}});
  await app.inbox.refresh();
- assert.deepEqual(calls,[["/api/friction-reports","no-store","error"]]);
- assert.match(app.elements["friction-status"].textContent,/1 open report/);
+ assert.equal(calls[0][0],"/api/friction-reports?view=triage");
+ assert.equal(calls[0][1].method,"GET");assert.equal(calls[0][1].cache,"no-store");assert.equal(calls[0][1].redirect,"error");
+ assert.equal(app.elements["friction-view-triage"].getAttribute("aria-pressed"),"true");
+ assert.match(app.elements["friction-status"].textContent,/1 report needing triage/);
  const nodes=allNodes(app.elements["friction-reports"]);
  assert.ok(nodes.some(node=>node.tagName==="h3"&&node.textContent==="Signal: A < B & C"));
  assert.ok(nodes.some(node=>node.tagName==="dd"&&node.textContent==="Observed <brackets> and & punctuation"));
+ assert.ok(nodes.some(node=>node.className==="friction-disposition"&&node.textContent==="Needs triage"));
  assert.equal(nodes.reduce((total,node)=>total+node.innerHTMLWrites,0),0);
+});
+
+test("All / History labels dispositions separately from the still-open source status",async()=>{
+ const records=[
+  report("fr-00000001",{disposition:"tracked_in_linear",reference:"FLEET-999999",verified:true}),
+  report("fr-00000002",{disposition:"resolved",reference:"0123456789abcdef0123456789abcdef01234567",verified:true}),
+  report("fr-00000003",{disposition:"duplicate",reference:"fr-00000001"}),
+  report("fr-00000004",{disposition:"no_action_needed"})
+ ];
+ const calls=[],app=harness({fetcher:async(url,options)=>{calls.push([url,options.method]);const view=url.includes("view=all")?"all":"triage";return {ok:true,json:async()=>payload(view==="all"?records:[],{view,state:view==="all"?"ready":"empty"})}}});
+ await app.inbox.refresh();
+ assert.equal(app.elements["friction-status"].textContent,"No local friction reports need triage.");
+ await app.elements["friction-view-all"].handlers.click();
+ assert.deepEqual(calls.map(([url,method])=>[url,method]),[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=all","GET"]]);
+ assert.equal(app.elements["friction-view-all"].getAttribute("aria-pressed"),"true");
+ const cards=allNodes(app.elements["friction-reports"]);
+ for(const text of ["Tracked in Linear · still open · FLEET-999999","Resolved · verified fix · 0123456789abcdef0123456789abcdef01234567","Duplicate · fr-00000001","No action needed","Source status: Open"]){assert.ok(cards.some(node=>node.textContent.includes(text)),"missing "+text)}
+ assert.match(app.elements["friction-status"].textContent,/4 reports in history/);
+});
+
+test("history pagination uses the read-only cursor and appends the next bounded page",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0"))),last=report("fr-000000ff"),calls=[];
+ const app=harness({fetcher:async(url,options)=>{calls.push([url,options.method]);const second=url.includes("cursor=page_cursor");return {ok:true,json:async()=>second?payload([last],{view:"all"}):payload(first,{view:"all",has_more:true,next_cursor:"page_cursor"})}}});
+ await app.elements["friction-view-all"].handlers.click();
+ assert.equal(app.elements["friction-reports"].children.length,100);
+ assert.equal(app.elements["friction-more"].hidden,false);
+ app.documentRef.activeElement=app.elements["friction-more"];
+ await app.inbox.loadMore();
+ assert.equal(app.elements["friction-reports"].children.length,101);
+ assert.deepEqual(calls.map(([url,method])=>[url,method]),[["/api/friction-reports?view=all","GET"],["/api/friction-reports?view=all&cursor=page_cursor","GET"]]);
+ assert.equal(app.elements["friction-more"].hidden,true);
+ assert.equal(app.elements["friction-status"].focused,true,"focus should move to the completion status when the focused Load more button disappears");
+});
+
+test("an empty later page keeps accumulated rows and labels them as previously loaded",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0"))),calls=[];
+ const app=harness({fetcher:async(url,options)=>{
+  calls.push([url,options.method]);
+  const later=url.includes("cursor=page_cursor");
+  return {ok:true,json:async()=>later?payload([],{view:"triage",state:"empty"}):payload(first,{view:"triage",has_more:true,next_cursor:"page_cursor"})};
+ }});
+ await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,100,"first page did not render: "+app.elements["friction-status"].textContent+"; calls="+JSON.stringify(calls));
+ await app.inbox.loadMore();
+ assert.equal(app.elements["friction-reports"].children.length,100,"empty append must retain rows loaded from the earlier page");
+ assert.equal(app.elements["friction-status"].textContent,"Showing 100 previously loaded reports needing triage. End of results; refresh to update.");
+ assert.doesNotMatch(app.elements["friction-status"].textContent,/No local friction report/);
+ assert.deepEqual(calls,[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=triage&cursor=page_cursor","GET"]]);
+});
+
+test("an unavailable later page clears accumulated rows in triage and history",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ for(const view of ["triage","all"]){
+  const app=harness({fetcher:async(url)=>{
+   const requestedView=url.includes("view=all")?"all":"triage",later=url.includes("cursor=page_cursor");
+   const value=later?payload([],{view:requestedView,state:"unavailable"}):payload(first,{view:requestedView,has_more:true,next_cursor:"page_cursor"});
+   return {ok:true,json:async()=>value};
+  }});
+  if(view==="all")await app.elements["friction-view-all"].handlers.click();
+  else await app.inbox.refresh();
+  assert.equal(app.elements["friction-reports"].children.length,100,view+" first page should render before the unavailable response");
+  await app.inbox.loadMore();
+  assert.equal(app.elements["friction-reports"].children.length,0,view+" must clear earlier cards when the source becomes unavailable");
+  assert.equal(app.elements["friction-status"].textContent,"Report source unavailable; no reports are shown.");
+ }
+});
+
+test("partial or unavailable disposition data stays visible and never implies caught up",async()=>{
+ const row=report(),app=harness({fetcher:async()=>({ok:true,json:async()=>payload([row],{state:"partial",omitted:1,dispositions_state:"unavailable"})})});
+ await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,1);
+ assert.match(app.elements["friction-status"].textContent,/disposition ledger unavailable; no reports were filtered from triage/);
+ assert.match(app.elements["friction-status"].textContent,/view may be incomplete/);
+ assert.ok(allNodes(app.elements["friction-reports"]).some(node=>node.textContent==="Needs triage"));
+ const unavailable=harness({fetcher:async()=>({ok:true,json:async()=>payload([],{state:"unavailable"})})});
+ await unavailable.inbox.refresh();
+ assert.equal(unavailable.elements["friction-reports"].children.length,0);
+ assert.match(unavailable.elements["friction-status"].textContent,/source unavailable; no reports are shown/);
 });
 
 test("clears displayed reports on offline and failed refresh",async()=>{
  let fail=false;
- const payload={state:"ready",count:1,reports:[{id:"fr-1234abcd",created_at:"2026-12-14T16:30:00Z",status:"open",service:"Other",title:"Synthetic note",intent:"Test",details:"Fixture",workaround:""}]};
- const app=harness({fetcher:async()=>{if(fail)throw Error("offline");return {ok:true,json:async()=>payload}}});
- await app.inbox.refresh();
- assert.equal(app.elements["friction-reports"].children.length,1);
- app.handlers.offline();
- assert.equal(app.elements["friction-reports"].children.length,0);
+ const app=harness({fetcher:async()=>{if(fail)throw Error("offline");return {ok:true,json:async()=>payload([report()])}}});
+ await app.inbox.refresh();assert.equal(app.elements["friction-reports"].children.length,1);
+ app.handlers.offline();assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/No cached/);
- app.elements["dashboard-shell"].hidden=false;app.elements["dashboard-shell"].isConnected=true;
- fail=true;
- await app.inbox.refresh();
+ app.navigatorRef.onLine=true;app.elements["dashboard-shell"].hidden=false;app.elements["dashboard-shell"].isConnected=true;
+ fail=true;await app.inbox.refresh();
  assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/No cached entries/);
 });
 
-test("invalid or absent response state clears prior items",async()=>{
- let payload={state:"ready",count:1,reports:[{id:"fr-1234abcd",created_at:"2026-12-14T16:30:00Z",status:"open",title:"First",intent:"Test",details:"Fixture"}]};
- const app=harness({fetcher:async()=>({ok:true,json:async()=>payload})});
- await app.inbox.refresh();
- assert.equal(app.elements["friction-reports"].children.length,1);
- payload={state:"unexpected",reports:[]};
- await app.inbox.refresh();
+test("invalid responses clear prior items and malformed or over-limit entries are explicit",async()=>{
+ let value=payload([report()]);const app=harness({fetcher:async()=>({ok:true,json:async()=>value})});
+ await app.inbox.refresh();assert.equal(app.elements["friction-reports"].children.length,1);
+ value={...payload([]),state:"unexpected"};await app.inbox.refresh();
  assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/unavailable/);
-});
-
-test("labels malformed and over-limit omissions in text",async()=>{
- const payload={state:"partial",count:1,skipped:2,omitted:3,reports:[{id:"fr-1234abcd",created_at:"2026-12-14T16:30:00Z",status:"open",service:"Other",title:"Synthetic note",intent:"Test",details:"Fixture",workaround:""}]};
- const app=harness({fetcher:async()=>({ok:true,json:async()=>payload})});
- await app.inbox.refresh();
- assert.match(app.elements["friction-status"].textContent,/2 malformed entries were omitted/);
+ value=payload([report()],{state:"partial",skipped:2,omitted:3});await app.inbox.refresh();
+ assert.match(app.elements["friction-status"].textContent,/2 malformed entries were skipped/);
  assert.match(app.elements["friction-status"].textContent,/3 older or over-limit reports were omitted/);
 });
 
 test("accepts a maximum-length Unicode field by code point",async()=>{
- const title="🙂".repeat(512);
- const payload={state:"ready",count:1,reports:[{id:"fr-1234abcd",created_at:"2026-12-14T16:30:00Z",status:"open",service:"Other",title,intent:"Test",details:"Fixture",workaround:""}]};
- const app=harness({fetcher:async()=>({ok:true,json:async()=>payload})});
+ const title="🙂".repeat(512),app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report("fr-1234abcd",{title})])})});
  await app.inbox.refresh();
  assert.equal(app.elements["friction-reports"].children.length,1);
  assert.equal(allNodes(app.elements["friction-reports"]).some(node=>node.tagName==="h3"&&node.textContent===title),true);
@@ -84,22 +157,20 @@ test("accepts a maximum-length Unicode field by code point",async()=>{
 test("a late report response cannot refill the inbox after the page is hidden",async()=>{
  let resolveResponse;
  const app=harness({fetcher:()=>new Promise(resolve=>{resolveResponse=resolve})});
- const pending=app.inbox.refresh();
- await Promise.resolve();
- app.documentRef.visibilityState="hidden";
- app.documentHandlers.visibilitychange();
- resolveResponse({ok:true,json:async()=>({state:"ready",count:1,reports:[{id:"fr-1234abcd",created_at:"2026-12-14T16:30:00Z",status:"open",service:"Other",title:"Late fixture",intent:"Test",details:"Fixture",workaround:""}]})});
- await pending;
- assert.equal(app.elements["friction-reports"].children.length,0);
+ const pending=app.inbox.refresh();await Promise.resolve();
+ app.documentRef.visibilityState="hidden";app.documentHandlers.visibilitychange();
+ resolveResponse({ok:true,json:async()=>payload([report("fr-1234abcd",{title:"Late fixture"})])});
+ await pending;assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/No cached/);
 });
 
-test("dashboard entry links the panel without adding it to offline caches",()=>{
- const staticDir=path.join(__dirname,"../internal/dashboard/static");
- const html=fs.readFileSync(path.join(staticDir,"index.html"),"utf8");
- const worker=fs.readFileSync(path.join(staticDir,"sw.js"),"utf8");
+test("dashboard links the read-only panel without adding it to offline caches or write controls",()=>{
+ const staticDir=path.join(__dirname,"../internal/dashboard/static"),html=fs.readFileSync(path.join(staticDir,"index.html"),"utf8"),worker=fs.readFileSync(path.join(staticDir,"sw.js"),"utf8"),script=fs.readFileSync(path.join(staticDir,"friction-inbox.js"),"utf8"),css=fs.readFileSync(path.join(staticDir,"friction-inbox.css"),"utf8");
  assert.match(html,/<link rel="stylesheet" href="\/friction-inbox\.css">/);
  assert.match(html,/<script src="\/friction-inbox\.js" defer><\/script>/);
- assert.match(html,/id="friction-inbox"/);
- assert.doesNotMatch(worker,/friction-reports/);
+ assert.match(html,/id="friction-inbox"/);assert.match(html,/id="friction-view-triage"/);assert.match(html,/id="friction-view-all"/);
+ assert.doesNotMatch(html,/id="friction-(?:disposition-save|mark-resolved|mark-duplicate|mark-tracked)/);
+ assert.doesNotMatch(script,/method\s*:\s*["']POST/i);
+ assert.match(script,/method:"GET"/);assert.doesNotMatch(worker,/friction-reports/);
+ assert.match(html,/role="status" aria-live="polite" tabindex="-1"/);assert.match(css,/grid-template-columns:1fr 1fr/);assert.match(css,/\.friction-view-controls \.clear-button\{min-height:44px\}/);
 });

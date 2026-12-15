@@ -43,22 +43,29 @@ var (
 )
 
 type frictionReport struct {
-	ID         string    `json:"id"`
-	CreatedAt  time.Time `json:"created_at"`
-	Status     string    `json:"status"`
-	Service    string    `json:"service"`
-	Title      string    `json:"title"`
-	Intent     string    `json:"intent"`
-	Details    string    `json:"details"`
-	Workaround string    `json:"workaround"`
+	ID          string    `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	Status      string    `json:"status"`
+	Service     string    `json:"service"`
+	Title       string    `json:"title"`
+	Intent      string    `json:"intent"`
+	Details     string    `json:"details"`
+	Workaround  string    `json:"workaround"`
+	Disposition string    `json:"disposition,omitempty"`
+	Reference   string    `json:"reference,omitempty"`
+	Verified    bool      `json:"verified,omitempty"`
 }
 
 type frictionInboxView struct {
-	State   string           `json:"state"`
-	Count   int              `json:"count"`
-	Skipped int              `json:"skipped,omitempty"`
-	Omitted int              `json:"omitted,omitempty"`
-	Reports []frictionReport `json:"reports"`
+	State             string           `json:"state"`
+	View              string           `json:"view"`
+	Count             int              `json:"count"`
+	Skipped           int              `json:"skipped,omitempty"`
+	Omitted           int              `json:"omitted,omitempty"`
+	DispositionsState string           `json:"dispositions_state"`
+	HasMore           bool             `json:"has_more"`
+	NextCursor        string           `json:"next_cursor,omitempty"`
+	Reports           []frictionReport `json:"reports"`
 }
 
 // frictionReportSource includes only fields from the local writer that may be
@@ -84,7 +91,7 @@ func localFrictionReportsPath() string {
 	return filepath.Join(home, ".local", "state", "fleet-feedback", "reports.jsonl")
 }
 
-func frictionInboxHandler(next http.Handler, path string, authorities []string, ownerLogin string) http.Handler {
+func frictionInboxHandler(next http.Handler, path, dispositionsPath string, authorities []string, ownerLogin string) http.Handler {
 	allowed := make(map[string]struct{}, len(authorities))
 	for _, authority := range authorities {
 		if validTailscaleServeAuthority(authority) {
@@ -112,12 +119,12 @@ func frictionInboxHandler(next http.Handler, path string, authorities []string, 
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		if r.URL.RawQuery != "" {
-			http.Error(w, "query parameters are not supported", http.StatusBadRequest)
+		viewName, cursor, err := parseFrictionInboxQuery(r)
+		if err != nil {
+			http.Error(w, "invalid friction inbox query", http.StatusBadRequest)
 			return
 		}
-
-		view := readFrictionInbox(path)
+		view := readFrictionInboxView(path, dispositionsPath, viewName, cursor)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(view)
 	})
@@ -167,30 +174,41 @@ func validTailscaleLogin(login string) bool {
 }
 
 func readFrictionInbox(path string) frictionInboxView {
+	return buildFrictionInboxView(readFrictionReports(path), frictionDispositionRead{State: "empty", Records: map[string]frictionDisposition{}}, "triage", frictionCursor{})
+}
+
+type frictionReportRead struct {
+	State   string
+	Reports []frictionReport
+	Skipped int
+	Omitted int
+}
+
+func readFrictionReports(path string) frictionReportRead {
 	if path == "" || !safeFrictionPathParents(path) {
-		return frictionInboxView{State: "unavailable", Reports: []frictionReport{}}
+		return frictionReportRead{State: "unavailable", Reports: []frictionReport{}}
 	}
 	before, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return frictionInboxView{State: "empty", Reports: []frictionReport{}}
+		return frictionReportRead{State: "empty", Reports: []frictionReport{}}
 	}
 	if err != nil || !before.Mode().IsRegular() || before.Size() > frictionReportsMaxBytes {
-		return frictionInboxView{State: "unavailable", Reports: []frictionReport{}}
+		return frictionReportRead{State: "unavailable", Reports: []frictionReport{}}
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return frictionInboxView{State: "unavailable", Reports: []frictionReport{}}
+		return frictionReportRead{State: "unavailable", Reports: []frictionReport{}}
 	}
 	defer f.Close()
 	after, err := f.Stat()
 	if err != nil || !after.Mode().IsRegular() || !os.SameFile(before, after) || after.Size() > frictionReportsMaxBytes {
-		return frictionInboxView{State: "unavailable", Reports: []frictionReport{}}
+		return frictionReportRead{State: "unavailable", Reports: []frictionReport{}}
 	}
 	data, err := io.ReadAll(io.LimitReader(f, frictionReportsMaxBytes+1))
 	if err != nil || len(data) > frictionReportsMaxBytes {
-		return frictionInboxView{State: "unavailable", Reports: []frictionReport{}}
+		return frictionReportRead{State: "unavailable", Reports: []frictionReport{}}
 	}
-	return decodeFrictionInbox(data)
+	return decodeFrictionReports(data)
 }
 
 func safeFrictionPathParents(path string) bool {
@@ -214,8 +232,12 @@ func safeFrictionPathParents(path string) bool {
 }
 
 func decodeFrictionInbox(data []byte) frictionInboxView {
+	return buildFrictionInboxView(decodeFrictionReports(data), frictionDispositionRead{State: "empty", Records: map[string]frictionDisposition{}}, "triage", frictionCursor{})
+}
+
+func decodeFrictionReports(data []byte) frictionReportRead {
 	if len(bytes.TrimSpace(data)) == 0 {
-		return frictionInboxView{State: "empty", Reports: []frictionReport{}}
+		return frictionReportRead{State: "empty", Reports: []frictionReport{}}
 	}
 	text := strings.TrimSuffix(string(data), "\n")
 	lines := strings.Split(text, "\n")
@@ -224,7 +246,7 @@ func decodeFrictionInbox(data []byte) frictionInboxView {
 		omitted += len(lines) - frictionReportsMaxLines
 		lines = lines[len(lines)-frictionReportsMaxLines:]
 	}
-	reports := make([]frictionReport, 0, min(len(lines), frictionReportsMaxItems))
+	reportsByID := make(map[string]frictionReport, len(lines))
 	for _, line := range lines {
 		line = strings.TrimSuffix(line, "\r")
 		if strings.TrimSpace(line) == "" {
@@ -248,7 +270,7 @@ func decodeFrictionInbox(data []byte) frictionInboxView {
 			skipped++
 			continue
 		}
-		reports = append(reports, frictionReport{
+		report := frictionReport{
 			ID:         source.ID,
 			CreatedAt:  createdAt.UTC(),
 			Status:     "open",
@@ -257,20 +279,32 @@ func decodeFrictionInbox(data []byte) frictionInboxView {
 			Intent:     sanitizeFrictionText(source.Intent, frictionFieldMaxRunes),
 			Details:    sanitizeFrictionText(source.Details, frictionFieldMaxRunes),
 			Workaround: sanitizeFrictionText(source.Workaround, frictionFieldMaxRunes),
-		})
+		}
+		if _, exists := reportsByID[report.ID]; exists {
+			skipped++
+		}
+		// Repeated IDs in the append-only source join to one stable report. The
+		// newest valid occurrence wins, while the duplicate remains visible in
+		// the partial-source count.
+		reportsByID[report.ID] = report
 	}
-	sort.SliceStable(reports, func(i, j int) bool { return reports[i].CreatedAt.After(reports[j].CreatedAt) })
-	if len(reports) > frictionReportsMaxItems {
-		omitted += len(reports) - frictionReportsMaxItems
-		reports = reports[:frictionReportsMaxItems]
+	reports := make([]frictionReport, 0, len(reportsByID))
+	for _, report := range reportsByID {
+		reports = append(reports, report)
 	}
+	sort.SliceStable(reports, func(i, j int) bool {
+		if reports[i].CreatedAt.Equal(reports[j].CreatedAt) {
+			return reports[i].ID > reports[j].ID
+		}
+		return reports[i].CreatedAt.After(reports[j].CreatedAt)
+	})
 	state := "empty"
 	if skipped > 0 || omitted > 0 {
 		state = "partial"
 	} else if len(reports) > 0 {
 		state = "ready"
 	}
-	return frictionInboxView{State: state, Count: len(reports), Skipped: skipped, Omitted: omitted, Reports: reports}
+	return frictionReportRead{State: state, Skipped: skipped, Omitted: omitted, Reports: reports}
 }
 
 func sanitizeFrictionText(value string, maxRunes int) string {

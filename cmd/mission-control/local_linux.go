@@ -39,7 +39,7 @@ func defaultLocalState() string {
 
 func runLocal(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback>")
+		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|import-dispositions>")
 	}
 	action := args[0]
 	flags := flag.NewFlagSet("local "+action, flag.ContinueOnError)
@@ -49,6 +49,7 @@ func runLocal(args []string) error {
 	metrics := false
 	knowledgeInput := ""
 	deliveryInput := ""
+	dryRun := false
 	var authorities proxyAuthorityFlags
 	switch action {
 	case "init":
@@ -60,6 +61,9 @@ func runLocal(args []string) error {
 		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
 	case "replace":
 		flags.StringVar(&input, "snapshot", "", "explicit replacement snapshot")
+	case "import-dispositions":
+		flags.StringVar(&input, "file", "", "owner-private friction disposition import file")
+		flags.BoolVar(&dryRun, "dry-run", false, "preview import without writing the disposition store")
 	case "start", "status", "stop", "rollback", "worker":
 	default:
 		return fmt.Errorf("unknown local operation")
@@ -151,6 +155,18 @@ func runLocal(args []string) error {
 			return err
 		}
 		fmt.Println("Previous validated snapshot restored; refresh dashboard to read it")
+		return nil
+	case "import-dispositions":
+		if input == "" {
+			return fmt.Errorf("local import-dispositions requires --file")
+		}
+		// The management lock acquired above serializes sidecar read/merge/write
+		// across local importer invocations.
+		summary, err := importFrictionDispositions(root, input, dryRun)
+		if err != nil {
+			return err
+		}
+		writeFrictionDispositionImportSummary(os.Stdout, summary, dryRun)
 		return nil
 	}
 	return fmt.Errorf("unknown local operation")
@@ -379,7 +395,7 @@ func runLocalWorker(root string, cfg localConfig) error {
 	if len(cfg.ProxyAuthorities) > 0 {
 		ownerLogin = tailscaleOwnerLogin()
 	}
-	server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), cfg.ProxyAuthorities, ownerLogin)
+	server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), localFrictionDispositionsPath(root), cfg.ProxyAuthorities, ownerLogin)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}
