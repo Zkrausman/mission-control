@@ -28,6 +28,7 @@ Use sanitized, generic records; do not put credentials, private paths, or sensit
 
 - Shows reported outcomes alongside their source, timestamp, freshness, and relationship to the supplied project head. Missing or unverified evidence stays unknown.
 - Organizes supplied tasks, decisions, milestone history and declared prerequisites, and review/CI observations for human inspection.
+- When configured behind the owner-authorized local Tailscale Serve proxy, provides a private friction inbox with read-only triage and history views; reviewed dispositions live in a separate local sidecar.
 - Can import bounded metadata from explicitly named **public** GitHub repositories with the optional `github-snapshot` command. That command is unauthenticated and read-only; the dashboard itself does not contact GitHub.
 - Offers opt-in local features for aggregate system pressure, knowledge-usage data, and cooperative resource coordination. Each feature has a separate local setup and data boundary.
 
@@ -45,6 +46,7 @@ The optional GitHub importer makes bounded public read requests only for the rep
 | [Mission Control wiki](https://github.com/Zkrausman/mission-control/wiki) | Getting started, architecture, privacy, operations, and contributing |
 | [Knowledge-usage contract](docs/knowledge-usage.md) | Optional aggregate input, validation, freshness, and local setup |
 | [Resource coordination](docs/resource-coordination.md) | Managed Linux ledger and read-only dashboard view |
+| [Friction inbox triage](docs/friction-inbox-triage.md) | Private triage/history views and local disposition import |
 | [Delivery-evidence contract](docs/delivery-evidence.md) | Optional Linux aggregate reader/API; dashboard presentation is not included |
 | [React migration preview](frontend/README.md) | Isolated candidate; not the installed dashboard |
 | [Third-party notices](THIRD_PARTY.md) | Bundled asset notices |

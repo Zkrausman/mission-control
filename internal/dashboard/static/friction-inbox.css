@@ -1,13 +1,16 @@
 .friction-panel{min-width:0}.friction-panel>.panel-heading{align-items:flex-start;flex-wrap:wrap}.friction-panel>.panel-heading .clear-button{min-height:44px}
+.friction-view-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.friction-view-controls .clear-button{min-height:44px}.friction-view-controls .clear-button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--text)}
+.friction-more{margin-top:10px;min-height:44px}.friction-more[hidden]{display:none}
 .friction-reports{display:grid;gap:10px;list-style:none;margin:12px 0 0;padding:0}
 .friction-report{min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);padding:12px}
 .friction-report-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .friction-report-heading h3{font-size:15px;line-height:1.35;margin:0;min-width:0;overflow-wrap:anywhere}
 .friction-report-meta{color:var(--muted);font-size:12px;margin:6px 0 10px;overflow-wrap:anywhere}
+.friction-disposition{color:var(--text);font-size:12px;font-weight:700;margin:0 0 10px;overflow-wrap:anywhere}
 .friction-report-fields{display:grid;gap:9px;margin:0}
 .friction-report-fields>div{min-width:0;border-top:1px solid var(--line);padding-top:8px}
 .friction-report-fields dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .friction-report-fields dd{margin:3px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
 .friction-report-id{font:11px/1.4 ui-monospace,monospace;color:var(--muted)}
 .friction-state{color:var(--muted)}.friction-state.friction-warning{color:var(--amber)}
-@media(max-width:760px){.friction-panel{padding:14px}.friction-panel>.panel-heading .clear-button{width:100%}.friction-report{padding:10px}.friction-report-heading h3{font-size:14px}.friction-report-fields{gap:8px}}
+@media(max-width:760px){.friction-panel{padding:14px}.friction-panel>.panel-heading .clear-button{width:100%}.friction-view-controls{display:grid;grid-template-columns:1fr 1fr}.friction-view-controls .clear-button{width:100%;padding-inline:8px}.friction-more{width:100%}.friction-report{padding:10px}.friction-report-heading h3{font-size:14px}.friction-report-fields{gap:8px}}

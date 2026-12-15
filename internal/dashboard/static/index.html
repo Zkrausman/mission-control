@@ -130,8 +130,13 @@
         <section id="friction-inbox" class="panel friction-panel" aria-labelledby="friction-heading">
           <div class="panel-heading"><div><div class="eyebrow">LOCAL FLEET REPORTS</div><h2 id="friction-heading">Friction inbox</h2></div><button id="friction-refresh" type="button" class="clear-button">Refresh reports</button></div>
           <p class="section-note">Owner only · read only · the source file stays on this machine; the owner sees a bounded, sanitized summary. Machine metadata is omitted; displayed text is bounded and common secrets, local paths, addresses, and links are redacted.</p>
-          <p id="friction-status" class="section-note" role="status" aria-live="polite">Friction reports unavailable until the owner connection is verified.</p>
+          <div class="friction-view-controls" role="group" aria-label="Friction report view">
+            <button id="friction-view-triage" type="button" class="clear-button" aria-pressed="true">Needs triage</button>
+            <button id="friction-view-all" type="button" class="clear-button" aria-pressed="false">All / History</button>
+          </div>
+          <p id="friction-status" class="section-note" role="status" aria-live="polite" tabindex="-1">Friction reports unavailable until the owner connection is verified.</p>
           <ol id="friction-reports" class="friction-reports" aria-label="Local friction reports"></ol>
+          <button id="friction-more" type="button" class="clear-button friction-more" hidden>Load more reports</button>
         </section>
       <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
         <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>

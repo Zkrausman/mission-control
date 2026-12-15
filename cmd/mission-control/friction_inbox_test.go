@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -60,7 +61,7 @@ func TestDecodeFrictionInboxCapsVisibleReports(t *testing.T) {
 		lines.WriteString(`{"id":"` + id + `","created_at":"2026-12-14T16:30:00Z","status":"open","service":"Other","title":"Synthetic","intent":"Test","details":"Fixture"}`)
 	}
 	got := decodeFrictionInbox([]byte(lines.String()))
-	if got.State != "partial" || got.Count != frictionReportsMaxItems || got.Omitted != 1 || got.Skipped != 0 {
+	if got.State != "ready" || got.Count != frictionReportsMaxItems || !got.HasMore || got.NextCursor == "" || got.Omitted != 0 || got.Skipped != 0 {
 		t.Fatalf("bounded inbox = %#v", got)
 	}
 }
@@ -110,7 +111,11 @@ func TestBoundedBufferCapsWritesWithoutPromotedReadFrom(t *testing.T) {
 }
 
 func TestFrictionInboxRequiresExactOwnerThroughConfiguredLoopbackProxy(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "reports.jsonl")
+	root := t.TempDir()
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "reports.jsonl")
 	if err := os.WriteFile(path, []byte(syntheticFrictionRecord+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +124,8 @@ func TestFrictionInboxRequiresExactOwnerThroughConfiguredLoopbackProxy(t *testin
 		calledNext++
 		http.NotFound(w, r)
 	})
-	handler := frictionInboxHandler(next, path, []string{"dashboard.example.ts.net:8443"}, "owner@example.test")
+	dispositionsPath := filepath.Join(filepath.Dir(path), frictionDispositionFileName)
+	handler := frictionInboxHandler(next, path, dispositionsPath, []string{"dashboard.example.ts.net:8443"}, "owner@example.test")
 
 	request := func(host, remote, owner string, duplicate bool) *httptest.ResponseRecorder {
 		t.Helper()
@@ -159,7 +165,7 @@ func TestFrictionInboxRequiresExactOwnerThroughConfiguredLoopbackProxy(t *testin
 		t.Fatalf("friction route fell through %d times", calledNext)
 	}
 
-	noOwner := frictionInboxHandler(next, path, []string{"dashboard.example.ts.net:8443"}, "")
+	noOwner := frictionInboxHandler(next, path, dispositionsPath, []string{"dashboard.example.ts.net:8443"}, "")
 	req := httptest.NewRequest(http.MethodGet, "http://dashboard.example.ts.net:8443"+frictionReportsRoute, nil)
 	req.Host = "dashboard.example.ts.net:8443"
 	req.RemoteAddr = "127.0.0.1:9000"
@@ -173,7 +179,7 @@ func TestFrictionInboxRequiresExactOwnerThroughConfiguredLoopbackProxy(t *testin
 
 func TestFrictionInboxDoesNotReadForUnsupportedMethodOrQuery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.jsonl")
-	handler := frictionInboxHandler(http.NotFoundHandler(), path, []string{"dashboard.example.ts.net:8443"}, "owner@example.test")
+	handler := frictionInboxHandler(http.NotFoundHandler(), path, filepath.Join(filepath.Dir(path), frictionDispositionFileName), []string{"dashboard.example.ts.net:8443"}, "owner@example.test")
 	for _, tc := range []struct {
 		method string
 		query  string
@@ -194,6 +200,73 @@ func TestFrictionInboxDoesNotReadForUnsupportedMethodOrQuery(t *testing.T) {
 	}
 }
 
+func TestFrictionInboxReadOnlyViewsKeepSourceStatusSeparateFromDisposition(t *testing.T) {
+	root := privateFrictionTestDir(t)
+	reportsPath := filepath.Join(root, "reports.jsonl")
+	dispositionsPath := filepath.Join(root, frictionDispositionFileName)
+	if err := os.WriteFile(reportsPath, []byte(syntheticFrictionRecord+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFrictionDispositionFile(root, map[string]frictionDisposition{
+		"fr-1234abcd": {ReportID: "fr-1234abcd", Disposition: "tracked_in_linear", Reference: "FLEET-123", Verified: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sourceBefore, err := os.ReadFile(reportsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeBefore, err := os.ReadFile(dispositionsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := frictionInboxHandler(http.NotFoundHandler(), reportsPath, dispositionsPath, []string{"dashboard.example.ts.net:8443"}, "owner@example.test")
+	request := func(query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "http://dashboard.example.ts.net:8443"+frictionReportsRoute+query, nil)
+		req.Host = "dashboard.example.ts.net:8443"
+		req.RemoteAddr = "127.0.0.1:9000"
+		req.Header.Set("Tailscale-User-Login", "owner@example.test")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	triage := request("")
+	if triage.Code != http.StatusOK || !strings.Contains(triage.Body.String(), `"view":"triage"`) || !strings.Contains(triage.Body.String(), `"count":0`) {
+		t.Fatalf("default triage response = %d %q", triage.Code, triage.Body.String())
+	}
+	history := request("?view=all")
+	if history.Code != http.StatusOK || !strings.Contains(history.Body.String(), `"view":"all"`) || !strings.Contains(history.Body.String(), `"status":"open"`) || !strings.Contains(history.Body.String(), `"disposition":"tracked_in_linear"`) || !strings.Contains(history.Body.String(), `"reference":"FLEET-123"`) {
+		t.Fatalf("read-only history response = %d %q", history.Code, history.Body.String())
+	}
+	if strings.Contains(history.Body.String(), `"status":"tracked_in_linear"`) {
+		t.Fatal("triage disposition replaced the append-only report status")
+	}
+	if rec := request("?view=history"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown view = %d %q", rec.Code, rec.Body.String())
+	}
+	sourceAfter, err := os.ReadFile(reportsPath)
+	if err != nil || !bytes.Equal(sourceBefore, sourceAfter) {
+		t.Fatalf("GET view changed append-only source: %v", err)
+	}
+	storeAfter, err := os.ReadFile(dispositionsPath)
+	if err != nil || !bytes.Equal(storeBefore, storeAfter) {
+		t.Fatalf("GET view changed disposition sidecar: %v", err)
+	}
+}
+
+func TestMissingDispositionStoreDirectoryIsEmptyAndKeepsUnknownVisible(t *testing.T) {
+	root := privateFrictionTestDir(t)
+	reportsPath := filepath.Join(root, "reports.jsonl")
+	dispositionsPath := filepath.Join(root, "not-created", frictionDispositionFileName)
+	if err := os.WriteFile(reportsPath, []byte(syntheticFrictionRecord+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := readFrictionInboxView(reportsPath, dispositionsPath, "triage", frictionCursor{})
+	if got.State != "ready" || got.DispositionsState != "empty" || got.Count != 1 || got.Reports[0].Disposition != "" {
+		t.Fatalf("absent sidecar directory hid an untriaged report: %+v", got)
+	}
+}
+
 func TestFrictionInboxComposedDashboardEndpoint(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "reports.jsonl")
 	if err := os.WriteFile(path, []byte(syntheticFrictionRecord+"\n"), 0o600); err != nil {
@@ -209,7 +282,7 @@ func TestFrictionInboxComposedDashboardEndpoint(t *testing.T) {
 	defer listener.Close()
 	server.Handler = knowledgeUsageHandler(server.Handler, "", []string{authority})
 	server.Handler = deliveryEvidenceHandler(server.Handler, "", []string{authority})
-	server.Handler = frictionInboxHandler(server.Handler, path, []string{authority}, "owner@example.test")
+	server.Handler = frictionInboxHandler(server.Handler, path, filepath.Join(filepath.Dir(path), frictionDispositionFileName), []string{authority}, "owner@example.test")
 	req := httptest.NewRequest(http.MethodGet, "https://"+authority+frictionReportsRoute, nil)
 	req.Host = authority
 	req.RemoteAddr = "127.0.0.1:9000"
