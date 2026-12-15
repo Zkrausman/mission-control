@@ -112,9 +112,39 @@ function matrixCell(row,count,tone,provided) {
   cell(row,el("span","matrix-count "+(count?tone:"zero"),provided?String(count):"—"));
 }
 
+function mobileCard(title, status) {
+  const card=el("article","mobile-record-card");
+  const heading=el("div","mobile-record-heading");
+  const titleNode=el("h3","mobile-record-title",title);
+  heading.append(titleNode);
+  if(status)heading.append(statusPill(status));
+  card.append(heading);
+  if(String(title||"").length>72)card.append(mobileDisclosure("title",title,"Show full title"));
+  return card;
+}
+
+function mobileField(card,label,value,className="") {
+  if(value===undefined||value===null||value==="")return;
+  const field=el("p","mobile-record-field");
+  field.append(el("span","mobile-record-label",label),el("span",className,value));
+  card.append(field);
+}
+
+function mobileDisclosure(label,value,preview) {
+  if(!value)return null;
+  const details=el("details","mobile-disclosure");
+  details.append(el("summary","",preview||("Show full "+label.toLowerCase())));
+  details.append(el("p","mobile-full-value",value));
+  return details;
+}
+
+function mobileEmpty(root,title,detail) {
+  root.replaceChildren(emptyState(title,detail));
+}
+
 function renderMatrix(projects) {
-  const root=$("matrix-rows");root.replaceChildren();
-  if(!projects.size) return root.append(emptyRow(7,"No project evidence supplied","Import an explicit snapshot to begin."));
+  const root=$("matrix-rows"),cards=$("matrix-cards");root.replaceChildren();cards.replaceChildren();
+  if(!projects.size){root.append(emptyRow(7,"No project evidence supplied","Import an explicit snapshot to begin."));return mobileEmpty(cards,"No project evidence supplied","Import an explicit snapshot to begin.")}
   for(const project of projects.values()) {
     const data=summarise(project);
     const row=el("tr");const name=el("div","matrix-project");
@@ -125,6 +155,16 @@ function renderMatrix(projects) {
     matrixCell(row,c.running+c.pending,"warn",has);matrixCell(row,c.skipped+c.neutral,"neutral",has);
     matrixCell(row,c.unknown+c.cancelled,"neutral",has);matrixCell(row,data.attention,"bad",true);
     root.append(row);
+    const card=mobileCard(project.name);
+    const head=project.head_sha||"";
+    mobileField(card,"Head",head?head.slice(0,12)+(head.length>12?"…":"") : "Unknown", "sha");
+    if(head&&head.length>12)card.append(mobileDisclosure("commit SHA",head,"Show full commit SHA"));
+    const counts=el("div","mobile-count-pills");
+    for(const [label,count,tone] of [["Pass",c.passed,"good"],["Fail",c.failed,"bad"],["Pending / run",c.running+c.pending,"warn"],["Skip / neutral",c.skipped+c.neutral,"neutral"],["Other / unknown",c.unknown+c.cancelled,"neutral"],["Blockers",data.attention,"bad"]]){
+      const pill=el("span","mobile-count-pill "+tone);
+      pill.append(el("span","",label),el("strong","",label==="Blockers"||has?String(count):"—"));counts.append(pill);
+    }
+    card.append(counts);cards.append(card);
   }
 }
 
@@ -370,11 +410,11 @@ function emptyState(title, detail) {
 }
 
 function renderEvidence(projects) {
-  const root = $("evidence-rows");
-  root.replaceChildren();
+  const root = $("evidence-rows"),cards=$("evidence-cards");
+  root.replaceChildren();cards.replaceChildren();
   const items = (state.snapshot.evidence || []).filter((item) => recordMatches(item, projects.get(item.project_id), "evidence"));
   $("evidence-total").textContent = String(items.length);
-  if (!items.length) return root.append(emptyRow(6, "No matching CI or test evidence", "Unknown stays visible when a record has no status or timestamp."));
+  if (!items.length){root.append(emptyRow(6, "No matching CI or test evidence", "Unknown stays visible when a record has no status or timestamp."));return mobileEmpty(cards,"No matching CI or test evidence","Unknown stays visible when a record has no status or timestamp.")}
   for (const item of items) {
     const row = document.createElement("tr");
     cell(row, item.name, "primary-cell");
@@ -391,15 +431,23 @@ function renderEvidence(projects) {
     if(item.kind==="ci"&&(item.queued_at||item.started_at)){dates.append(el("div","secondary-cell","Queued · "+dateLabel(item.queued_at)),el("div","secondary-cell","Started · "+dateLabel(item.started_at)));}
     cell(row,dates);cell(row, provenance(item.provenance));
     root.append(row);
+    const card=mobileCard(item.name,revision?.current_status||"unknown");
+    mobileField(card,"Project",projects.get(item.project_id)?.name||"Unknown");
+    mobileField(card,"Type",titleCase(item.kind));
+    mobileField(card,"Revision",revision?.relation==="current"?"Current head":revision?.relation==="historical"?"Historical · "+titleCase(item.status):"Unverified head · "+titleCase(item.status));
+    mobileField(card,"Observed",fresh.label+" · "+dateLabel(item.observed_at),"freshness "+fresh.className);
+    if(item.head_sha)card.append(mobileDisclosure("commit SHA",item.head_sha,"Commit · "+item.head_sha.slice(0,12)+"…"));
+    if(item.kind==="ci"&&(item.queued_at||item.started_at))mobileField(card,"Queue / start",dateLabel(item.queued_at)+" · "+dateLabel(item.started_at));
+    card.append(provenance(item.provenance));cards.append(card);
   }
 }
 
 function renderReviews(projects) {
-  const root = $("review-rows");
-  root.replaceChildren();
+  const root = $("review-rows"),cards=$("review-cards");
+  root.replaceChildren();cards.replaceChildren();
   const items = (state.snapshot.reviews || []).filter((item) => recordMatches(item, projects.get(item.project_id), "reviews"));
   $("review-total").textContent = String(items.length);
-  if (!items.length) return root.append(emptyRow(5, "No matching reviews supplied", "Review status comes only from this snapshot."));
+  if (!items.length){root.append(emptyRow(5, "No matching reviews supplied", "Review status comes only from this snapshot."));return mobileEmpty(cards,"No matching reviews supplied","Review status comes only from this snapshot.")}
   for (const item of items) {
     const row = document.createElement("tr");
     cell(row, item.title, "primary-cell");
@@ -409,15 +457,19 @@ function renderReviews(projects) {
     cell(row, el("span", `freshness ${fresh.className}`, `${fresh.label} · ${dateLabel(item.observed_at)}`));
     cell(row, provenance(item.provenance));
     root.append(row);
+    const age=freshness(item.observed_at),card=mobileCard(item.title,item.status);
+    mobileField(card,"Project",projects.get(item.project_id)?.name||"Unknown");
+    mobileField(card,"Observed",age.label+" · "+dateLabel(item.observed_at),"freshness "+age.className);
+    card.append(provenance(item.provenance));cards.append(card);
   }
 }
 
 function renderTasks(projects) {
-  const root = $("task-rows");
-  root.replaceChildren();
+  const root = $("task-rows"),cards=$("task-cards");
+  root.replaceChildren();cards.replaceChildren();
   const items = (state.snapshot.tasks || []).filter((item) => recordMatches(item, projects.get(item.project_id), "tasks"));
   $("task-total").textContent = String(items.length);
-  if (!items.length) return root.append(emptyRow(5, "No matching tasks", "Only explicitly supplied task states appear here."));
+  if (!items.length){root.append(emptyRow(5, "No matching tasks", "Only explicitly supplied task states appear here."));return mobileEmpty(cards,"No matching tasks","Only explicitly supplied task states appear here.")}
   for (const item of items) {
     const row = document.createElement("tr");
     cell(row, item.title, "primary-cell");
@@ -433,6 +485,14 @@ function renderTasks(projects) {
     else detail.append(el("div","secondary-cell","No history supplied"));
     cell(row,detail);
     root.append(row);
+    const freshTask=freshness(timestamp),card=mobileCard(item.title,item.status);
+    mobileField(card,"Project",projects.get(item.project_id)?.name||"Unknown");
+    mobileField(card,"Updated",freshTask.label+" · "+dateLabel(timestamp),"freshness "+freshTask.className);
+    if(item.stalled_since)mobileField(card,"Stalled since",dateLabel(item.stalled_since));
+    card.append(provenance(item.provenance));
+    if(item.history?.length)card.append(historyDetails(item.history,"History · "+item.history.length+" events"));
+    else mobileField(card,"History","No history supplied");
+    cards.append(card);
   }
 }
 

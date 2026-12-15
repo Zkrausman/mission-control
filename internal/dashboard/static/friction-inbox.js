@@ -7,20 +7,28 @@
   const refreshButton=documentRef?.getElementById("friction-refresh");
   const triageButton=documentRef?.getElementById("friction-view-triage");
   const allButton=documentRef?.getElementById("friction-view-all");
+  const serviceFilters=documentRef?.getElementById("friction-service-filters");
+  const workaroundButton=documentRef?.getElementById("friction-filter-workaround");
   const moreButton=documentRef?.getElementById("friction-more");
-  if(!shell||!list||!status||!refreshButton||!triageButton||!allButton||!moreButton)return {start(){},stop(){},refresh:async()=>{},loadMore:async()=>{}};
-  let controller=null,epoch=0,started=false,activeView="triage",reports=[],nextCursor="",hasMore=false;
+  if(!shell||!list||!status||!refreshButton||!triageButton||!allButton||!serviceFilters||!workaroundButton||!moreButton)return {start(){},stop(){},refresh:async()=>{},loadMore:async()=>{}};
+  let controller=null,epoch=0,started=false,activeView="triage",activeService="",hasWorkaround=false,reports=[],nextCursor="",hasMore=false;
   const node=(tag,cls,text)=>{const element=documentRef.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=String(text);return element};
   const dashboardIsLocked=()=>typeof dashboardLocked!=="undefined"&&dashboardLocked===true;
   const visible=()=>shell.isConnected&&!shell.hidden&&documentRef.visibilityState==="visible"&&navigatorRef?.onLine!==false&&!dashboardIsLocked();
   function clear(){list.replaceChildren()}
   function setBusy(busy){
    refreshButton.disabled=busy;triageButton.disabled=busy;allButton.disabled=busy;moreButton.disabled=busy||!hasMore;
+   for(const button of serviceFilters.querySelectorAll("button"))button.disabled=busy;
+   workaroundButton.disabled=busy;
    moreButton.hidden=!hasMore;
   }
   function setViewButtons(){
    triageButton.setAttribute("aria-pressed",String(activeView==="triage"));
    allButton.setAttribute("aria-pressed",String(activeView==="all"));
+  }
+  function setFilterButtons(){
+   for(const button of serviceFilters.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.frictionService===activeService));
+   workaroundButton.setAttribute("aria-pressed",String(hasWorkaround));
   }
   function stop(){
    epoch++;
@@ -41,13 +49,16 @@
   function reportCard(report){
    const item=node("li","friction-report"),heading=node("div","friction-report-heading"),title=node("h3","",report.title);
    heading.append(title,node("span","friction-report-id",report.id));item.append(heading);
+   if(report.title.length>72){const titleDetails=node("details","friction-title-details");titleDetails.append(node("summary","","Show full title"),node("p","friction-full-title",report.title));item.append(titleDetails)}
    item.append(node("p","friction-report-meta",[report.service||"Service unknown","Source status: Open","Reported "+formatDate(report.created_at)].join(" · ")));
    item.append(node("p","friction-disposition",dispositionLabel(report)));
+   const hasWorkaround=Boolean(report.workaround&&report.workaround.trim());
+   item.append(node("span","friction-severity "+(hasWorkaround?"has-workaround":"hard-blocker"),hasWorkaround?"Workaround":"Hard Blocker · no workaround supplied"));
    const fields=node("dl","friction-report-fields");
    for(const [label,value] of [["Intent",report.intent],["Details",report.details],["Workaround",report.workaround]]){
     if(!value)continue;
-    const row=node("div",""),term=node("dt","",label),description=node("dd","",value);
-    row.append(term,description);fields.append(row);
+    const row=node("div","friction-report-detail"),details=node("details","friction-detail"),summary=node("summary","",label),description=node("div","friction-detail-body",value);
+    details.append(summary,description);row.append(details);fields.append(row);
    }
    item.append(fields);return item;
   }
@@ -90,25 +101,25 @@
     status.className="section-note friction-state friction-warning";return;
    }
    if(value.state==="empty"){
-    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
+    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update.":activeService||hasWorkaround?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
     status.className="section-note friction-state";return;
    }
-   status.textContent="Showing "+count+" "+subject+"."+(hasMore?" More reports are available.":"");
+   status.textContent="Showing "+count+" "+subject+(activeService||hasWorkaround?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"");
    status.className="section-note friction-state";
   }
   async function load({cursor="",append=false}={}){
    if(!visible()||controller||append&&(!hasMore||!nextCursor))return;
-   const requestedView=activeView,requestedCursor=append?cursor:"",moreHadFocus=append&&documentRef.activeElement===moreButton,token=++epoch,request=new AbortController();controller=request;setBusy(true);
+   const requestedView=activeView,requestedService=activeService,requestedWorkaround=hasWorkaround,requestedCursor=append?cursor:"",moreHadFocus=append&&documentRef.activeElement===moreButton,token=++epoch,request=new AbortController();controller=request;setBusy(true);
    if(!append){reports=[];nextCursor="";hasMore=false;clear()}
    status.textContent="Refreshing owner-only friction reports…";status.className="section-note friction-state";
    const timeout=setTimeout(()=>request.abort(),5000);
    try{
-    const query=new URLSearchParams({view:requestedView});if(requestedCursor)query.set("cursor",requestedCursor);
+    const query=new URLSearchParams({view:requestedView});if(requestedService)query.set("service",requestedService);if(requestedWorkaround)query.set("workaround","present");if(requestedCursor)query.set("cursor",requestedCursor);
     const response=await fetcher("/api/friction-reports?"+query.toString(),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal:request.signal});
     if(!response.ok)throw Error("friction inbox unavailable");
     const value=await response.json();
     if(token!==epoch||!visible()||request.signal.aborted)return;
-    if(!validPayload(value)||value.view!==requestedView)throw Error("invalid friction inbox response");
+    if(!validPayload(value)||value.view!==requestedView||requestedView!==activeView||requestedService!==activeService||requestedWorkaround!==hasWorkaround)throw Error("invalid friction inbox response");
     if(value.state==="unavailable")reports=[];
     else if(append){const unique=new Map(reports.map(report=>[report.id,report]));for(const report of value.reports)unique.set(report.id,report);reports=Array.from(unique.values())}else reports=value.reports;
     nextCursor=value.next_cursor||"";hasMore=value.has_more;
@@ -126,6 +137,8 @@
    }
   }
   function changeView(view){if(controller||!visible()||view===activeView)return Promise.resolve();activeView=view;setViewButtons();return load()}
+  function changeService(service){if(controller||!visible()||service===activeService)return Promise.resolve();activeService=service;setFilterButtons();return load()}
+  function toggleWorkaround(){if(controller||!visible())return Promise.resolve();hasWorkaround=!hasWorkaround;setFilterButtons();return load()}
   function loadMore(){if(!hasMore||!nextCursor)return Promise.resolve();return load({cursor:nextCursor,append:true})}
   function sync(){
    if(!visible()){stop();return}
@@ -135,13 +148,15 @@
   refreshButton.addEventListener("click",()=>load());
   triageButton.addEventListener("click",()=>changeView("triage"));
   allButton.addEventListener("click",()=>changeView("all"));
+  serviceFilters.addEventListener("click",event=>{const button=event.target?.closest?.("button[data-friction-service]");if(button)return changeService(button.dataset.frictionService||"")});
+  workaroundButton.addEventListener("click",()=>toggleWorkaround());
   moreButton.addEventListener("click",()=>loadMore());
   windowRef.addEventListener?.("offline",stop);
   windowRef.addEventListener?.("online",sync);
   windowRef.addEventListener?.("pagehide",stop);
   documentRef.addEventListener?.("visibilitychange",sync);
   if(typeof MutationObserverRef==="function")new MutationObserverRef(sync).observe(shell,{attributes:true,attributeFilter:["hidden"]});
-  setViewButtons();setBusy(true);
+  setViewButtons();setFilterButtons();setBusy(true);
   return {start:sync,stop,refresh:()=>load(),loadMore};
  }
  const api={createFrictionInbox};

@@ -119,12 +119,12 @@ func frictionInboxHandler(next http.Handler, path, dispositionsPath string, auth
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		viewName, cursor, err := parseFrictionInboxQuery(r)
+		viewName, cursor, filter, err := parseFrictionInboxQuery(r)
 		if err != nil {
 			http.Error(w, "invalid friction inbox query", http.StatusBadRequest)
 			return
 		}
-		view := readFrictionInboxView(path, dispositionsPath, viewName, cursor)
+		view := readFrictionInboxFilteredView(path, dispositionsPath, viewName, cursor, filter)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(view)
 	})

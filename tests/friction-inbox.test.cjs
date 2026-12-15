@@ -6,12 +6,14 @@ const path=require("node:path");
 const {createFrictionInbox}=require("../internal/dashboard/static/friction-inbox.js");
 
 class Element{
- constructor(tag="div"){this.tagName=tag;this.children=[];this.handlers={};this.attributes={};this.textContent="";this.className="";this.disabled=false;this.hidden=false;this.isConnected=true;this.innerHTMLWrites=0}
+ constructor(tag="div"){this.tagName=tag;this.children=[];this.handlers={};this.attributes={};this.dataset={};this.textContent="";this.className="";this.disabled=false;this.hidden=false;this.isConnected=true;this.innerHTMLWrites=0}
  append(...children){this.children.push(...children)}
  replaceChildren(...children){this.children=[...children]}
  addEventListener(name,handler){this.handlers[name]=handler}
  setAttribute(name,value){this.attributes[name]=String(value)}
  getAttribute(name){return this.attributes[name]}
+ querySelectorAll(selector){return selector==="button"?this.children.filter(child=>child.tagName==="button"):[]}
+ closest(selector){return selector==="button[data-friction-service]"&&this.tagName==="button"?this:null}
  focus(options){this.focused=true;this.focusOptions=options}
  set innerHTML(value){this.innerHTMLWrites++;this._html=String(value)}
  get innerHTML(){return this._html||""}
@@ -21,8 +23,9 @@ function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,dispos
  return {state,view,count:reports.length,skipped,omitted,dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
 }
 function harness({fetcher,navigatorRef={onLine:true}}){
- const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-more"];
+ const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-service-filters","friction-filter-workaround","friction-more"];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
+ for(const service of ["","Gelt","Brain","Earn Lab"]){const chip=new Element("button");chip.dataset.frictionService=service;elements["friction-service-filters"].append(chip)}
  const documentHandlers={};
  const documentRef={visibilityState:"visible",getElementById:id=>elements[id],createElement:tag=>new Element(tag),addEventListener:(name,handler)=>{documentHandlers[name]=handler}};
  const handlers={};const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
@@ -41,9 +44,39 @@ test("defaults to triage and renders sanitized owner fields as bounded plain tex
  assert.match(app.elements["friction-status"].textContent,/1 report needing triage/);
  const nodes=allNodes(app.elements["friction-reports"]);
  assert.ok(nodes.some(node=>node.tagName==="h3"&&node.textContent==="Signal: A < B & C"));
- assert.ok(nodes.some(node=>node.tagName==="dd"&&node.textContent==="Observed <brackets> and & punctuation"));
+ assert.ok(nodes.some(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation"));
  assert.ok(nodes.some(node=>node.className==="friction-disposition"&&node.textContent==="Needs triage"));
+ assert.ok(nodes.some(node=>node.className==="friction-severity has-workaround"&&node.textContent==="Workaround"));
+ assert.ok(nodes.some(node=>node.tagName==="summary"&&node.textContent==="Details"));
+ assert.ok(nodes.some(node=>node.tagName==="summary"&&node.textContent==="Workaround"));
  assert.equal(nodes.reduce((total,node)=>total+node.innerHTMLWrites,0),0);
+});
+
+test("service and workaround chips use bounded read-only filter queries",async()=>{
+ const calls=[],app=harness({fetcher:async(url,options)=>{
+  calls.push([url,options.method]);
+  const query=new URL("http://local"+url).searchParams,service=query.get("service"),hasWorkaround=query.get("workaround")==="present";
+  const rows=[report("fr-00000001",{service:"Gelt",workaround:"Retry once"}),report("fr-00000002",{service:"Brain",workaround:""})].filter(row=>(!service||row.service===service)&&(!hasWorkaround||row.workaround));
+  return {ok:true,json:async()=>payload(rows,{state:rows.length?"ready":"empty"})};
+ }});
+ await app.inbox.refresh();
+ const chips=app.elements["friction-service-filters"],gelt=chips.children[1];
+ await chips.handlers.click({target:gelt});
+ assert.equal(gelt.getAttribute("aria-pressed"),"true");
+ assert.deepEqual(calls.map(([url,method])=>[url,method]),[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=triage&service=Gelt","GET"]]);
+ await app.elements["friction-filter-workaround"].handlers.click();
+ assert.equal(app.elements["friction-filter-workaround"].getAttribute("aria-pressed"),"true");
+ assert.equal(calls[2][0],"/api/friction-reports?view=triage&service=Gelt&workaround=present");
+ assert.equal(calls[2][1],"GET");
+ assert.equal(app.elements["friction-reports"].children.length,1);
+});
+
+test("missing workaround is explicitly labelled as a hard blocker",async()=>{
+ const app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report("fr-00000002",{workaround:""})])})});
+ await app.inbox.refresh();
+ const nodes=allNodes(app.elements["friction-reports"]);
+ assert.ok(nodes.some(node=>node.className==="friction-severity hard-blocker"&&node.textContent==="Hard Blocker · no workaround supplied"));
+ assert.ok(!nodes.some(node=>node.tagName==="summary"&&node.textContent==="Workaround"));
 });
 
 test("All / History labels dispositions separately from the still-open source status",async()=>{
