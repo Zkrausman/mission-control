@@ -109,7 +109,8 @@
     const value=await response.json();
     if(token!==epoch||!visible()||request.signal.aborted)return;
     if(!validPayload(value)||value.view!==requestedView)throw Error("invalid friction inbox response");
-    if(append){const unique=new Map(reports.map(report=>[report.id,report]));for(const report of value.reports)unique.set(report.id,report);reports=Array.from(unique.values())}else reports=value.reports;
+    if(value.state==="unavailable")reports=[];
+    else if(append){const unique=new Map(reports.map(report=>[report.id,report]));for(const report of value.reports)unique.set(report.id,report);reports=Array.from(unique.values())}else reports=value.reports;
     nextCursor=value.next_cursor||"";hasMore=value.has_more;
     renderReports();renderStatus(value);
     if(moreHadFocus&&!hasMore)status.focus?.({preventScroll:true});

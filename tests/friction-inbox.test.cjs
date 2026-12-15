@@ -94,6 +94,23 @@ test("an empty later page keeps accumulated rows and labels them as previously l
  assert.deepEqual(calls,[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=triage&cursor=page_cursor","GET"]]);
 });
 
+test("an unavailable later page clears accumulated rows in triage and history",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ for(const view of ["triage","all"]){
+  const app=harness({fetcher:async(url)=>{
+   const requestedView=url.includes("view=all")?"all":"triage",later=url.includes("cursor=page_cursor");
+   const value=later?payload([],{view:requestedView,state:"unavailable"}):payload(first,{view:requestedView,has_more:true,next_cursor:"page_cursor"});
+   return {ok:true,json:async()=>value};
+  }});
+  if(view==="all")await app.elements["friction-view-all"].handlers.click();
+  else await app.inbox.refresh();
+  assert.equal(app.elements["friction-reports"].children.length,100,view+" first page should render before the unavailable response");
+  await app.inbox.loadMore();
+  assert.equal(app.elements["friction-reports"].children.length,0,view+" must clear earlier cards when the source becomes unavailable");
+  assert.equal(app.elements["friction-status"].textContent,"Report source unavailable; no reports are shown.");
+ }
+});
+
 test("partial or unavailable disposition data stays visible and never implies caught up",async()=>{
  const row=report(),app=harness({fetcher:async()=>({ok:true,json:async()=>payload([row],{state:"partial",omitted:1,dispositions_state:"unavailable"})})});
  await app.inbox.refresh();
