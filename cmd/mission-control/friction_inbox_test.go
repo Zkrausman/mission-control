@@ -3,17 +3,19 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"mission-control/internal/dashboard"
 )
 
-const syntheticFrictionRecord = `{"id":"fr-1234abcd","created_at":"2026-12-14T16:30:00Z","status":"open","service":"Mission Control","title":"Refresh fails","intent":"Check report inbox","details":"token=top-secret AWS_SECRET_ACCESS_KEY=aws-value tskey-auth-0123456789abcdef path=/home/alice/private/work.txt alice@example.test https://example.test/path?token=secret-value","workaround":"Retry once","meta":{"cwd":"/private/worktree","thread_id":"thread-private","commit":"deadbeef","mem_avail_gib":7.5}}`
+const syntheticFrictionRecord = `{"id":"fr-1234abcd","created_at":"2026-12-14T16:30:00Z","status":"open","service":"Mission Control","title":"Refresh fails","intent":"Check report inbox","details":"token=top-secret AWS_SECRET_ACCESS_KEY=aws-value tskey-auth-0123456789abcdef Authorization: Bearer sample-bearer-value-2026 Proxy-Authorization: Basic c2FtcGxlLWJhc2ljLWNlcnQ= path=/home/alice/private/work.txt alice@example.test https://example.test/path?token=secret-value","workaround":"Retry once","meta":{"cwd":"/private/worktree","thread_id":"thread-private","commit":"deadbeef","mem_avail_gib":7.5}}`
 
 func TestReadFrictionInboxStatesAndRedaction(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "fleet-feedback", "reports.jsonl")
@@ -36,7 +38,7 @@ func TestReadFrictionInboxStatesAndRedaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(encoded)
-	for _, forbidden := range []string{"top-secret", "secret-value", "aws-value", "0123456789abcdef", "/home/alice", "alice@example.test", "private/worktree", "thread-private", "deadbeef", "mem_avail_gib", "token=", "https://"} {
+	for _, forbidden := range []string{"top-secret", "secret-value", "aws-value", "0123456789abcdef", "sample-bearer-value-2026", "c2FtcGxlLWJhc2ljLWNlcnQ=", "/home/alice", "alice@example.test", "private/worktree", "thread-private", "deadbeef", "mem_avail_gib", "token=", "https://"} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("response leaked %q: %s", forbidden, body)
 		}
@@ -86,6 +88,27 @@ func TestReadFrictionInboxBoundsAndSymlinks(t *testing.T) {
 	}
 }
 
+func TestSanitizeFrictionTextKeepsEllipsisInsideRuneLimit(t *testing.T) {
+	got := sanitizeFrictionText(strings.Repeat("🙂", frictionFieldMaxRunes+10), frictionFieldMaxRunes)
+	if count := utf8.RuneCountInString(got); count != frictionFieldMaxRunes {
+		t.Fatalf("truncated field has %d runes, want %d", count, frictionFieldMaxRunes)
+	}
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("truncated field missing final ellipsis")
+	}
+}
+
+func TestBoundedBufferCapsWritesWithoutPromotedReadFrom(t *testing.T) {
+	buffer := &boundedBuffer{limit: 4}
+	if _, ok := any(buffer).(io.ReaderFrom); ok {
+		t.Fatal("bounded buffer unexpectedly exposes ReaderFrom")
+	}
+	n, err := buffer.Write([]byte("12345"))
+	if err == nil || n != 0 || !buffer.overflow || len(buffer.Bytes()) > buffer.limit {
+		t.Fatalf("oversized write n=%d err=%v overflow=%t bytes=%d", n, err, buffer.overflow, len(buffer.Bytes()))
+	}
+}
+
 func TestFrictionInboxRequiresExactOwnerThroughConfiguredLoopbackProxy(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "reports.jsonl")
 	if err := os.WriteFile(path, []byte(syntheticFrictionRecord+"\n"), 0o600); err != nil {
@@ -125,6 +148,7 @@ func TestFrictionInboxRequiresExactOwnerThroughConfiguredLoopbackProxy(t *testin
 		"non-Tailscale proxy":  request("dashboard.example.com:8443", "127.0.0.1:9000", "owner@example.test", false),
 		"non-loopback peer":    request("dashboard.example.ts.net:8443", "192.0.2.5:9000", "owner@example.test", false),
 		"wrong owner":          request("dashboard.example.ts.net:8443", "127.0.0.1:9000", "other@example.test", false),
+		"missing identity":     request("dashboard.example.ts.net:8443", "127.0.0.1:9000", "", false),
 		"duplicate identity":   request("dashboard.example.ts.net:8443", "127.0.0.1:9000", "owner@example.test", true),
 	} {
 		if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "Refresh fails") {

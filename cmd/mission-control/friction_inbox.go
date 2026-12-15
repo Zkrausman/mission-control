@@ -30,15 +30,16 @@ const (
 )
 
 var (
-	frictionIDPattern          = regexp.MustCompile(`^fr-[0-9a-f]{8}$`)
-	frictionSecretAssignment   = regexp.MustCompile(`(?i)\b[A-Z0-9_-]{0,48}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|authorization|credential|token|key)\b\s*[:=]\s*[^\s,;]+`)
-	frictionBearer             = regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}`)
-	frictionTokenPattern       = regexp.MustCompile(`(?i)\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|lin_api_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|tskey-(?:auth|client|node)-[A-Za-z0-9_-]{12,}|tspk_[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16})\b`)
-	frictionURLPattern         = regexp.MustCompile(`(?i)\bhttps?://[^\s<>]+`)
-	frictionAddressPattern     = regexp.MustCompile(`(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b`)
-	frictionLocalPathPattern   = regexp.MustCompile(`(?i)(?:/(?:home|users|root|tmp|var/tmp|run/user)/)[^\s<>"']*`)
-	frictionIPv4Pattern        = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
-	frictionQuerySecretPattern = regexp.MustCompile(`(?i)([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|auth|code)=)[^&\s]+`)
+	frictionIDPattern               = regexp.MustCompile(`^fr-[0-9a-f]{8}$`)
+	frictionAuthorizationCredential = regexp.MustCompile(`(?i)\b(?:proxy-)?authorization\b\s*[:=]\s*(?:(?:bearer|basic)\s+[^\s,;]+|[^\s,;]+)`)
+	frictionSecretAssignment        = regexp.MustCompile(`(?i)\b[A-Z0-9_-]{0,48}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|authorization|credential|token|key)\b\s*[:=]\s*[^\s,;]+`)
+	frictionBearer                  = regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}`)
+	frictionTokenPattern            = regexp.MustCompile(`(?i)\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|lin_api_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|tskey-(?:auth|client|node)-[A-Za-z0-9_-]{12,}|tspk_[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16})\b`)
+	frictionURLPattern              = regexp.MustCompile(`(?i)\bhttps?://[^\s<>]+`)
+	frictionAddressPattern          = regexp.MustCompile(`(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b`)
+	frictionLocalPathPattern        = regexp.MustCompile(`(?i)(?:/(?:home|users|root|tmp|var/tmp|run/user)/)[^\s<>"']*`)
+	frictionIPv4Pattern             = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
+	frictionQuerySecretPattern      = regexp.MustCompile(`(?i)([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|auth|code)=)[^&\s]+`)
 )
 
 type frictionReport struct {
@@ -131,6 +132,9 @@ func validTailscaleServeAuthority(authority string) bool {
 }
 
 func authorizedFrictionRequest(r *http.Request, allowed map[string]struct{}, ownerLogin string) bool {
+	// Serve supplies the identity header, and the loopback peer check blocks
+	// remote header spoofing. This trusts other processes on the local host; it
+	// does not establish cryptographic provenance for the proxy process itself.
 	if !validTailscaleLogin(ownerLogin) || len(allowed) == 0 {
 		return false
 	}
@@ -285,6 +289,7 @@ func sanitizeFrictionText(value string, maxRunes int) string {
 		clean.WriteRune(r)
 	}
 	value = strings.Join(strings.Fields(clean.String()), " ")
+	value = frictionAuthorizationCredential.ReplaceAllString(value, "[redacted credential]")
 	value = frictionSecretAssignment.ReplaceAllString(value, "[redacted credential]")
 	value = frictionBearer.ReplaceAllString(value, "Bearer [redacted]")
 	value = frictionTokenPattern.ReplaceAllString(value, "[redacted credential]")
@@ -304,7 +309,10 @@ func truncateRunes(value string, maxRunes int) string {
 	if len(runes) <= maxRunes {
 		return value
 	}
-	return string(runes[:maxRunes]) + "…"
+	if maxRunes == 1 {
+		return "…"
+	}
+	return string(runes[:maxRunes-1]) + "…"
 }
 
 func tailscaleOwnerLogin() string {
@@ -321,18 +329,20 @@ func tailscaleOwnerLogin() string {
 }
 
 type boundedBuffer struct {
-	bytes.Buffer
+	buffer   bytes.Buffer
 	limit    int
 	overflow bool
 }
 
 func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if len(p) > b.limit-b.Len() {
+	if len(p) > b.limit-b.buffer.Len() {
 		b.overflow = true
 		return 0, errors.New("output exceeded limit")
 	}
-	return b.Buffer.Write(p)
+	return b.buffer.Write(p)
 }
+
+func (b *boundedBuffer) Bytes() []byte { return b.buffer.Bytes() }
 
 func parseTailscaleOwnerLogin(data []byte) string {
 	var status struct {

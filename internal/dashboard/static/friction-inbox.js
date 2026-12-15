@@ -30,7 +30,7 @@
   }
   function formatDate(value){const date=new Date(value);return Number.isFinite(date.valueOf())?date.toLocaleString():"Unknown time"}
   function validPayload(value){
-   const bounded=(item,max)=>typeof item==="string"&&item.length<=max;
+   const bounded=(item,max)=>typeof item==="string"&&Array.from(item).length<=max;
    const count=value?.reports?.length,skipped=value?.skipped??0,omitted=value?.omitted??0;
    const counters=Number.isInteger(skipped)&&skipped>=0&&Number.isInteger(omitted)&&omitted>=0;
    return value&&["ready","empty","partial"].includes(value.state)&&Array.isArray(value.reports)&&count<=100&&counters&&(value.state!=="partial"||skipped+omitted>0)&&value.reports.every(report=>report&&bounded(report.id,32)&&/^fr-[0-9a-f]{8}$/.test(report.id)&&bounded(report.created_at,40)&&report.status==="open"&&bounded(report.service||"",80)&&bounded(report.title,512)&&bounded(report.intent,512)&&bounded(report.details,512)&&bounded(report.workaround||"",512));
