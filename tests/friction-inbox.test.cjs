@@ -47,7 +47,7 @@ test("defaults to triage and renders sanitized owner fields as bounded plain tex
  assert.ok(!nodes.some(node=>node.tagName==="h3"&&node.className.includes("friction-title-clamped")));
  assert.ok(nodes.some(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation"));
  const detailBody=nodes.find(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation");
- assert.equal(detailBody.getAttribute("tabindex"),"0");assert.equal(detailBody.getAttribute("role"),"group");assert.equal(detailBody.getAttribute("aria-label"),"Details report text");
+ assert.equal(detailBody.getAttribute("tabindex"),undefined,"short text does not add an unnecessary tab stop");
  assert.ok(nodes.some(node=>node.className==="friction-disposition"&&node.textContent==="Needs triage"));
  assert.ok(nodes.some(node=>node.className==="friction-severity has-workaround"&&node.textContent==="Workaround"));
  assert.ok(nodes.some(node=>node.tagName==="summary"&&node.textContent==="Details"));
@@ -92,6 +92,16 @@ test("long friction titles keep a keyboard-accessible full-text disclosure",asyn
  assert.ok(nodes.some(node=>node.className==="friction-full-title"&&node.textContent===title));
  const fields=nodes.find(node=>node.className==="friction-report-fields");
  assert.equal(fields.tagName,"div","disclosures use a neutral container, not a malformed definition list");
+});
+
+test("expanded overflowing report text becomes a labeled keyboard scroll group",async()=>{
+ const body=Array.from({length:16},(_,i)=>`ERR ${i+1}: /fx.js:${i+1}`).join("\n");
+ const app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report("fr-00000004",{details:body})])})});
+ await app.inbox.refresh();
+ const nodes=allNodes(app.elements["friction-reports"]),detailBody=nodes.find(node=>node.className==="friction-detail-body"&&node.textContent===body),details=nodes.find(node=>node.tagName==="details"&&node.className==="friction-detail"&&node.children.includes(detailBody));
+ details.open=true;detailBody.clientHeight=240;detailBody.scrollHeight=336;
+ await details.handlers.toggle();
+ assert.equal(detailBody.getAttribute("tabindex"),"0");assert.equal(detailBody.getAttribute("role"),"group");assert.equal(detailBody.getAttribute("aria-label"),"Details report text");
 });
 
 test("All / History labels dispositions separately from the still-open source status",async()=>{
