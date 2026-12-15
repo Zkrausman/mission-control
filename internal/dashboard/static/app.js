@@ -112,6 +112,12 @@ function matrixCell(row,count,tone,provided) {
   cell(row,el("span","matrix-count "+(count?tone:"zero"),provided?String(count):"—"));
 }
 
+function mobileTitleMayClamp(value) {
+  const text=String(value||"");
+  const width=[...text].reduce((sum,char)=>sum+(char.codePointAt(0)>0x2ff?2:1),0);
+  return width>35;
+}
+
 function mobileCard(title, status) {
   const card=el("article","mobile-record-card");
   const heading=el("div","mobile-record-heading");
@@ -119,7 +125,7 @@ function mobileCard(title, status) {
   heading.append(titleNode);
   if(status)heading.append(statusPill(status));
   card.append(heading);
-  if(String(title||"").length>72)card.append(mobileDisclosure("title",title,"Show full title"));
+  if(mobileTitleMayClamp(title))card.append(mobileDisclosure("title",title,"Show full title"));
   return card;
 }
 

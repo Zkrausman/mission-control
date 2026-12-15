@@ -79,6 +79,17 @@ test("missing workaround is explicitly labelled as a hard blocker",async()=>{
  assert.ok(!nodes.some(node=>node.tagName==="summary"&&node.textContent==="Workaround"));
 });
 
+test("long friction titles keep a keyboard-accessible full-text disclosure",async()=>{
+ const title="Synthetic report title with enough detail to wrap past the card preview";
+ const app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report("fr-00000003",{title})])})});
+ await app.inbox.refresh();
+ const nodes=allNodes(app.elements["friction-reports"]);
+ assert.ok(nodes.some(node=>node.className==="friction-title-details"));
+ assert.ok(nodes.some(node=>node.className==="friction-full-title"&&node.textContent===title));
+ const fields=nodes.find(node=>node.className==="friction-report-fields");
+ assert.equal(fields.tagName,"div","disclosures use a neutral container, not a malformed definition list");
+});
+
 test("All / History labels dispositions separately from the still-open source status",async()=>{
  const records=[
   report("fr-00000001",{disposition:"tracked_in_linear",reference:"FLEET-999999",verified:true}),
