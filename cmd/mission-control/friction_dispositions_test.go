@@ -179,6 +179,73 @@ func TestFrictionDispositionImportDryRunIdempotenceAndConflict(t *testing.T) {
 	}
 }
 
+func TestFrictionDispositionImportVerifiedTrackedToResolvedTransition(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	storePath := filepath.Join(stateDir, frictionDispositionFileName)
+	initial := map[string]frictionDisposition{
+		"fr-00000001": {ReportID: "fr-00000001", Disposition: "tracked_in_linear", Reference: "FLEET-321", Verified: true},
+		"fr-00000002": {ReportID: "fr-00000002", Disposition: "no_action_needed"},
+	}
+	if err := writeFrictionDispositionFile(stateDir, initial); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeImport := func(name, data string) string {
+		t.Helper()
+		path := filepath.Join(privateFrictionTestDir(t), name)
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	mergedFix := "0123456789abcdef0123456789abcdef01234567"
+	transition := `{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"resolved","reference":"` + mergedFix + `","verified":true},{"report_id":"fr-00000003","disposition":"no_action_needed"}]}`
+	transitionPath := writeImport("resolved.json", transition)
+	preview, err := importFrictionDispositions(stateDir, transitionPath, true)
+	if err != nil || preview.Added != 1 || preview.Updated != 1 || preview.Unchanged != 0 {
+		t.Fatalf("transition preview=%+v err=%v", preview, err)
+	}
+	unchanged, err := os.ReadFile(storePath)
+	if err != nil || !bytes.Equal(before, unchanged) {
+		t.Fatalf("transition preview changed sidecar: %v", err)
+	}
+	unverifiedPath := writeImport("unverified.json", `{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"resolved","reference":"`+mergedFix+`"}]}`)
+	if _, err := importFrictionDispositions(stateDir, unverifiedPath, false); err == nil {
+		t.Fatal("unverified tracked-to-resolved transition unexpectedly succeeded")
+	}
+	unrelatedPath := writeImport("unrelated.json", `{"version":1,"dispositions":[{"report_id":"fr-00000002","disposition":"resolved","reference":"`+mergedFix+`","verified":true}]}`)
+	if _, err := importFrictionDispositions(stateDir, unrelatedPath, false); err == nil {
+		t.Fatal("unrelated no-action-to-resolved change unexpectedly succeeded")
+	}
+	unchanged, err = os.ReadFile(storePath)
+	if err != nil || !bytes.Equal(before, unchanged) {
+		t.Fatalf("rejected transition changed sidecar: %v", err)
+	}
+	updated, err := importFrictionDispositions(stateDir, transitionPath, false)
+	if err != nil || updated.Added != 1 || updated.Updated != 1 || updated.Unchanged != 0 {
+		t.Fatalf("transition import=%+v err=%v", updated, err)
+	}
+	storeData, err := os.ReadFile(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, records, err := decodeFrictionDispositionFile(storeData)
+	if err != nil || records["fr-00000001"].Disposition != "resolved" || records["fr-00000001"].Reference != mergedFix || records["fr-00000002"].Disposition != "no_action_needed" || records["fr-00000003"].Disposition != "no_action_needed" {
+		t.Fatalf("transition did not preserve/update expected records: records=%+v err=%v", records, err)
+	}
+	repeated, err := importFrictionDispositions(stateDir, transitionPath, false)
+	if err != nil || repeated.Added != 0 || repeated.Updated != 0 || repeated.Unchanged != 2 {
+		t.Fatalf("repeat transition=%+v err=%v", repeated, err)
+	}
+	repeatedData, err := os.ReadFile(storePath)
+	if err != nil || !bytes.Equal(storeData, repeatedData) {
+		t.Fatalf("idempotent resolved import rewrote sidecar: %v", err)
+	}
+}
+
 func TestFrictionDispositionImportRejectsInvalidRecordsWithoutWriting(t *testing.T) {
 	stateDir := privateFrictionTestDir(t)
 	inputPath := filepath.Join(privateFrictionTestDir(t), "invalid-dispositions.json")

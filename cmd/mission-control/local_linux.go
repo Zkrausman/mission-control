@@ -160,6 +160,8 @@ func runLocal(args []string) error {
 		if input == "" {
 			return fmt.Errorf("local import-dispositions requires --file")
 		}
+		// The management lock acquired above serializes sidecar read/merge/write
+		// across local importer invocations.
 		summary, err := importFrictionDispositions(root, input, dryRun)
 		if err != nil {
 			return err

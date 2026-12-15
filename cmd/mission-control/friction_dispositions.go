@@ -55,6 +55,7 @@ type frictionCursor struct {
 
 type frictionDispositionImportSummary struct {
 	Added     int
+	Updated   int
 	Unchanged int
 }
 
@@ -221,21 +222,35 @@ func importFrictionDispositions(stateDir, inputPath string, dryRun bool) (fricti
 	}
 	for id, record := range incoming {
 		if existing, exists := merged[id]; exists {
-			if existing.Disposition != record.Disposition || existing.Reference != record.Reference || existing.Verified != record.Verified {
+			if sameFrictionDisposition(existing, record) {
+				summary.Unchanged++
+				continue
+			}
+			if !verifiedFrictionDispositionTransition(existing, record) {
 				return summary, errors.New("conflicting disposition import")
 			}
-			summary.Unchanged++
+			merged[id] = record
+			summary.Updated++
 			continue
 		}
 		merged[id] = record
 		summary.Added++
 	}
-	if summary.Added > 0 && !dryRun {
+	if (summary.Added > 0 || summary.Updated > 0) && !dryRun {
 		if err := writeFrictionDispositionFile(stateDir, merged); err != nil {
 			return frictionDispositionImportSummary{}, errors.New("disposition import could not be saved")
 		}
 	}
 	return summary, nil
+}
+
+func sameFrictionDisposition(existing, incoming frictionDisposition) bool {
+	return existing.Disposition == incoming.Disposition && existing.Reference == incoming.Reference && existing.Verified == incoming.Verified
+}
+
+func verifiedFrictionDispositionTransition(existing, incoming frictionDisposition) bool {
+	return existing.Disposition == "tracked_in_linear" && existing.Verified &&
+		incoming.Disposition == "resolved" && incoming.Verified
 }
 
 func parseFrictionInboxQuery(r *http.Request) (string, frictionCursor, error) {
@@ -368,8 +383,8 @@ func localFrictionDispositionPath() string {
 
 func writeFrictionDispositionImportSummary(w io.Writer, summary frictionDispositionImportSummary, dryRun bool) {
 	if dryRun {
-		_, _ = fmt.Fprintf(w, "Preview: %d new disposition(s), %d unchanged; disposition store unchanged\n", summary.Added, summary.Unchanged)
+		_, _ = fmt.Fprintf(w, "Preview: %d new, %d updated, %d unchanged; disposition store unchanged\n", summary.Added, summary.Updated, summary.Unchanged)
 		return
 	}
-	_, _ = fmt.Fprintf(w, "Imported: %d disposition(s), %d unchanged\n", summary.Added, summary.Unchanged)
+	_, _ = fmt.Fprintf(w, "Imported: %d new, %d updated, %d unchanged\n", summary.Added, summary.Updated, summary.Unchanged)
 }

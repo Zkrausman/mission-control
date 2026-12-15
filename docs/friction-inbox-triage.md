@@ -17,6 +17,8 @@ The sidecar uses version 1 JSON. Each report ID may appear once.
 
 `verified` is an operator attestation. The importer validates field shape and consistency; it does not contact Linear, GitHub, or another service to verify the claim. Review the underlying evidence before marking an item tracked or resolved. Do not use a Linear issue key as proof of a fix.
 
+An existing verified `tracked_in_linear` record may transition to `resolved` only with a verified merged-fix reference. Other changes to an existing disposition are conflicts; records cannot be downgraded or relabeled through import.
+
 Illustrative synthetic input:
 
 ```json
@@ -42,7 +44,7 @@ mission-control local import-dispositions --file /path/to/vetted-dispositions.js
 mission-control local import-dispositions --file /path/to/vetted-dispositions.json
 ```
 
-The preview prints added and unchanged counts only. A real import validates the complete file before writing, atomically replaces only `friction-dispositions.json` in the private Mission Control state directory, and leaves the append-only reports file untouched. Re-importing an identical record is a no-op. A conflicting disposition for an existing report ID or any invalid record rejects the entire import without changing the sidecar. The command does not log report text or IDs.
+The preview prints new, updated, and unchanged counts only. A real import validates the complete file before writing, atomically replaces only `friction-dispositions.json` in the private Mission Control state directory, and leaves the append-only reports file untouched. Re-importing an identical record is a no-op. A conflicting transition for an existing report ID or any invalid record rejects the entire import without changing the sidecar. The CLI holds the existing managed-state lock across the sidecar read/merge/write, so concurrent imports serialize. The command does not log report text or IDs.
 
 The dashboard performs only GET requests for these views. It does not write dispositions or source reports. Treat the report IDs and the sidecar as private local data; do not commit real disposition files, report identifiers, or report contents.
 
