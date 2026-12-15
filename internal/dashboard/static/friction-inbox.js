@@ -12,10 +12,17 @@
   const moreButton=documentRef?.getElementById("friction-more");
   if(!shell||!list||!status||!refreshButton||!triageButton||!allButton||!serviceFilters||!workaroundButton||!moreButton)return {start(){},stop(){},refresh:async()=>{},loadMore:async()=>{}};
   let controller=null,epoch=0,started=false,activeView="triage",activeService="",hasWorkaround=false,reports=[],nextCursor="",hasMore=false;
+  const scrollableDetails=new Map();
   const node=(tag,cls,text)=>{const element=documentRef.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=String(text);return element};
   const dashboardIsLocked=()=>typeof dashboardLocked!=="undefined"&&dashboardLocked===true;
   const visible=()=>shell.isConnected&&!shell.hidden&&documentRef.visibilityState==="visible"&&navigatorRef?.onLine!==false&&!dashboardIsLocked();
-  function clear(){list.replaceChildren()}
+  function clear(){list.replaceChildren();scrollableDetails.clear()}
+  function updateScrollableDetail(details,{description,label}){
+   const scrollable=details.open&&description.scrollHeight>description.clientHeight;
+   if(scrollable){description.setAttribute("tabindex","0");description.setAttribute("role","group");description.setAttribute("aria-label",label+" report text")}
+   else{description.removeAttribute("tabindex");description.removeAttribute("role");description.removeAttribute("aria-label")}
+  }
+  function syncScrollableDetails(){for(const [details,entry] of scrollableDetails)updateScrollableDetail(details,entry)}
   function setBusy(busy){
    refreshButton.disabled=busy;triageButton.disabled=busy;allButton.disabled=busy;moreButton.disabled=busy||!hasMore;
    for(const button of serviceFilters.querySelectorAll("button"))button.disabled=busy;
@@ -59,6 +66,8 @@
    for(const [label,value] of [["Intent",report.intent],["Details",report.details],["Workaround",report.workaround]]){
     if(!value)continue;
     const row=node("div","friction-report-detail"),details=node("details","friction-detail"),summary=node("summary","",label),description=node("div","friction-detail-body",value);
+    const scrollEntry={description,label};scrollableDetails.set(details,scrollEntry);
+    details.addEventListener("toggle",()=>updateScrollableDetail(details,scrollEntry));
     details.append(summary,description);row.append(details);fields.append(row);
    }
    item.append(fields);return item;
@@ -154,6 +163,7 @@
   moreButton.addEventListener("click",()=>loadMore());
   windowRef.addEventListener?.("offline",stop);
   windowRef.addEventListener?.("online",sync);
+  windowRef.addEventListener?.("resize",syncScrollableDetails);
   windowRef.addEventListener?.("pagehide",stop);
   documentRef.addEventListener?.("visibilitychange",sync);
   if(typeof MutationObserverRef==="function")new MutationObserverRef(sync).observe(shell,{attributes:true,attributeFilter:["hidden"]});

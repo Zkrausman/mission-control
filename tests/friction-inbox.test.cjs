@@ -12,6 +12,7 @@ class Element{
  addEventListener(name,handler){this.handlers[name]=handler}
  setAttribute(name,value){this.attributes[name]=String(value)}
  getAttribute(name){return this.attributes[name]}
+ removeAttribute(name){delete this.attributes[name]}
  querySelectorAll(selector){return selector==="button"?this.children.filter(child=>child.tagName==="button"):[]}
  closest(selector){return selector==="button[data-friction-service]"&&this.tagName==="button"?this:null}
  focus(options){this.focused=true;this.focusOptions=options}
@@ -46,6 +47,8 @@ test("defaults to triage and renders sanitized owner fields as bounded plain tex
  assert.ok(nodes.some(node=>node.tagName==="h3"&&node.textContent==="Signal: A < B & C"));
  assert.ok(!nodes.some(node=>node.tagName==="h3"&&node.className.includes("friction-title-clamped")));
  assert.ok(nodes.some(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation"));
+ const detailBody=nodes.find(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation");
+ assert.equal(detailBody.getAttribute("tabindex"),undefined,"short text does not add an unnecessary tab stop");
  assert.ok(nodes.some(node=>node.className==="friction-disposition"&&node.textContent==="Needs triage"));
  assert.ok(nodes.some(node=>node.className==="friction-severity has-workaround"&&node.textContent==="Workaround"));
  assert.ok(nodes.some(node=>node.tagName==="summary"&&node.textContent==="Details"));
@@ -90,6 +93,25 @@ test("long friction titles keep a keyboard-accessible full-text disclosure",asyn
  assert.ok(nodes.some(node=>node.className==="friction-full-title"&&node.textContent===title));
  const fields=nodes.find(node=>node.className==="friction-report-fields");
  assert.equal(fields.tagName,"div","disclosures use a neutral container, not a malformed definition list");
+});
+
+test("keyboard scroll focus follows expanded report overflow across viewport resize",async()=>{
+ const body=Array.from({length:16},(_,i)=>`ERR ${i+1}: /fx.js:${i+1}`).join("\n");
+ const app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report("fr-00000004",{details:body})])})});
+ await app.inbox.refresh();
+ const nodes=allNodes(app.elements["friction-reports"]),detailBody=nodes.find(node=>node.className==="friction-detail-body"&&node.textContent===body),details=nodes.find(node=>node.tagName==="details"&&node.className==="friction-detail"&&node.children.includes(detailBody));
+ details.open=true;detailBody.clientHeight=240;detailBody.scrollHeight=336;
+ await details.handlers.toggle();
+ assert.equal(detailBody.getAttribute("tabindex"),"0");assert.equal(detailBody.getAttribute("role"),"group");assert.equal(detailBody.getAttribute("aria-label"),"Details report text");
+ detailBody.clientHeight=336;app.handlers.resize();
+ assert.equal(detailBody.getAttribute("tabindex"),undefined,"landscape-sized viewport removes the unnecessary tab stop");
+ assert.equal(detailBody.getAttribute("role"),undefined);assert.equal(detailBody.getAttribute("aria-label"),undefined);
+ detailBody.clientHeight=240;app.handlers.resize();
+ assert.equal(detailBody.getAttribute("tabindex"),"0","portrait-sized viewport restores keyboard access to scrolling content");
+ assert.equal(detailBody.getAttribute("role"),"group");assert.equal(detailBody.getAttribute("aria-label"),"Details report text");
+ details.open=false;await details.handlers.toggle();
+ assert.equal(detailBody.getAttribute("tabindex"),undefined,"collapsed details do not leave a hidden tab stop");
+ assert.equal(detailBody.getAttribute("role"),undefined);assert.equal(detailBody.getAttribute("aria-label"),undefined);
 });
 
 test("All / History labels dispositions separately from the still-open source status",async()=>{
