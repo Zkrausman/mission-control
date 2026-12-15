@@ -259,11 +259,16 @@ func verifiedFrictionDispositionTransition(existing, incoming frictionDispositio
 		incoming.Disposition == "resolved" && incoming.Verified
 }
 
-func parseFrictionInboxQuery(r *http.Request) (string, frictionCursor, error) {
+type frictionInboxFilter struct {
+	Service       string
+	HasWorkaround bool
+}
+
+func parseFrictionInboxQuery(r *http.Request) (string, frictionCursor, frictionInboxFilter, error) {
 	query := r.URL.Query()
 	for key, values := range query {
-		if (key != "view" && key != "cursor") || len(values) != 1 {
-			return "", frictionCursor{}, errors.New("unsupported query")
+		if (key != "view" && key != "cursor" && key != "service" && key != "workaround") || len(values) != 1 {
+			return "", frictionCursor{}, frictionInboxFilter{}, errors.New("unsupported query")
 		}
 	}
 	view := "triage"
@@ -271,17 +276,32 @@ func parseFrictionInboxQuery(r *http.Request) (string, frictionCursor, error) {
 		view = values[0]
 	}
 	if view != "triage" && view != "all" {
-		return "", frictionCursor{}, errors.New("invalid view")
+		return "", frictionCursor{}, frictionInboxFilter{}, errors.New("invalid view")
 	}
 	cursor := frictionCursor{}
 	if values, ok := query["cursor"]; ok {
 		parsed, err := decodeFrictionCursor(values[0])
 		if err != nil {
-			return "", frictionCursor{}, err
+			return "", frictionCursor{}, frictionInboxFilter{}, err
 		}
 		cursor = parsed
 	}
-	return view, cursor, nil
+	filter := frictionInboxFilter{}
+	if values, ok := query["service"]; ok {
+		switch values[0] {
+		case "Gelt", "Brain", "Earn Lab":
+			filter.Service = values[0]
+		default:
+			return "", frictionCursor{}, frictionInboxFilter{}, errors.New("invalid service filter")
+		}
+	}
+	if values, ok := query["workaround"]; ok {
+		if values[0] != "present" {
+			return "", frictionCursor{}, frictionInboxFilter{}, errors.New("invalid workaround filter")
+		}
+		filter.HasWorkaround = true
+	}
+	return view, cursor, filter, nil
 }
 
 func encodeFrictionCursor(report frictionReport) string {
@@ -319,10 +339,18 @@ func reportAfterFrictionCursor(report frictionReport, cursor frictionCursor) boo
 }
 
 func readFrictionInboxView(reportsPath, dispositionsPath, view string, cursor frictionCursor) frictionInboxView {
-	return buildFrictionInboxView(readFrictionReports(reportsPath), readFrictionDispositions(dispositionsPath), view, cursor)
+	return readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, frictionInboxFilter{})
+}
+
+func readFrictionInboxFilteredView(reportsPath, dispositionsPath, view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+	return buildFrictionInboxFilteredView(readFrictionReports(reportsPath), readFrictionDispositions(dispositionsPath), view, cursor, filter)
 }
 
 func buildFrictionInboxView(source frictionReportRead, dispositionRead frictionDispositionRead, view string, cursor frictionCursor) frictionInboxView {
+	return buildFrictionInboxFilteredView(source, dispositionRead, view, cursor, frictionInboxFilter{})
+}
+
+func buildFrictionInboxFilteredView(source frictionReportRead, dispositionRead frictionDispositionRead, view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
 	if view != "all" {
 		view = "triage"
 	}
@@ -341,6 +369,12 @@ func buildFrictionInboxView(source frictionReportRead, dispositionRead frictionD
 			report.Verified = record.Verified
 		}
 		if view == "triage" && report.Disposition != "" {
+			continue
+		}
+		if filter.Service != "" && report.Service != filter.Service {
+			continue
+		}
+		if filter.HasWorkaround && strings.TrimSpace(report.Workaround) == "" {
 			continue
 		}
 		if !reportAfterFrictionCursor(report, cursor) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -355,14 +356,14 @@ func TestLocalImportDispositionsCommandUsesOnlyPrivateSidecar(t *testing.T) {
 }
 
 func TestParseFrictionInboxQueryAndStableCursor(t *testing.T) {
-	request := httptest.NewRequest("GET", frictionReportsRoute+"?view=all", nil)
-	view, cursor, err := parseFrictionInboxQuery(request)
-	if err != nil || view != "all" || cursor.Set {
-		t.Fatalf("query parse view=%s cursor=%+v err=%v", view, cursor, err)
+	request := httptest.NewRequest("GET", frictionReportsRoute+"?view=all&service=Brain&workaround=present", nil)
+	view, cursor, filter, err := parseFrictionInboxQuery(request)
+	if err != nil || view != "all" || cursor.Set || filter.Service != "Brain" || !filter.HasWorkaround {
+		t.Fatalf("query parse view=%s cursor=%+v filter=%+v err=%v", view, cursor, filter, err)
 	}
-	for _, query := range []string{"?view=all&view=triage", "?unknown=1", "?view=other", "?cursor=not-base64"} {
+	for _, query := range []string{"?view=all&view=triage", "?unknown=1", "?view=other", "?cursor=not-base64", "?service=Other", "?service=Gelt&service=Brain", "?workaround=missing"} {
 		request := httptest.NewRequest("GET", frictionReportsRoute+query, nil)
-		if _, _, err := parseFrictionInboxQuery(request); err == nil {
+		if _, _, _, err := parseFrictionInboxQuery(request); err == nil {
 			t.Errorf("accepted invalid query %s", query)
 		}
 	}
@@ -374,6 +375,65 @@ func TestParseFrictionInboxQueryAndStableCursor(t *testing.T) {
 	decoded, err := decodeFrictionCursor(encodeFrictionCursor(report))
 	if err != nil || !decoded.Set || decoded.ID != report.ID || !decoded.CreatedAt.Equal(createdAt) {
 		t.Fatalf("cursor round trip = %+v, err=%v", decoded, err)
+	}
+}
+
+func TestFrictionInboxServiceAndWorkaroundFiltersApplyBeforeCap(t *testing.T) {
+	root := privateFrictionTestDir(t)
+	reportsPath := filepath.Join(root, "reports.jsonl")
+	dispositionsPath := filepath.Join(root, frictionDispositionFileName)
+	var source strings.Builder
+	for i := 1; i <= 720; i++ {
+		if i > 1 {
+			source.WriteByte('\n')
+		}
+		service, workaround := "Brain", ""
+		if i%2 == 0 {
+			service = "Gelt"
+		}
+		if i%3 == 0 {
+			workaround = "Retry safely"
+		}
+		id := fmt.Sprintf("fr-%08x", i)
+		source.WriteString(fmt.Sprintf(`{"id":%q,"created_at":"2026-12-14T16:30:00Z","status":"open","service":%q,"title":"Fixture %d","intent":"Synthetic","details":"No private data","workaround":%q}`, id, service, i, workaround))
+	}
+	if err := os.WriteFile(reportsPath, []byte(source.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	handler := frictionInboxHandler(http.NotFoundHandler(), reportsPath, dispositionsPath, []string{"dashboard.example.ts.net:8443"}, "owner@example.test")
+	request := func(query string) frictionInboxView {
+		req := httptest.NewRequest("GET", "http://dashboard.example.ts.net:8443"+frictionReportsRoute+query, nil)
+		req.Host = "dashboard.example.ts.net:8443"
+		req.RemoteAddr = "127.0.0.1:9000"
+		req.Header.Set("Tailscale-User-Login", "owner@example.test")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("filtered GET status=%d body=%q", rec.Code, rec.Body.String())
+		}
+		var got frictionInboxView
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	first := request("?view=all&service=Gelt&workaround=present")
+	if first.Count != frictionReportsMaxItems || !first.HasMore || first.NextCursor == "" {
+		t.Fatalf("first filtered page = count %d, more=%t", first.Count, first.HasMore)
+	}
+	for _, report := range first.Reports {
+		if report.Service != "Gelt" || strings.TrimSpace(report.Workaround) == "" {
+			t.Fatalf("filter leaked unmatched report: %+v", report)
+		}
+	}
+	second := request("?view=all&service=Gelt&workaround=present&cursor=" + first.NextCursor)
+	if second.Count == 0 || second.Count > 100 || second.HasMore {
+		t.Fatalf("second filtered page = count %d, more=%t", second.Count, second.HasMore)
+	}
+	for _, report := range second.Reports {
+		if report.Service != "Gelt" || strings.TrimSpace(report.Workaround) == "" {
+			t.Fatalf("filtered cursor page leaked unmatched report: %+v", report)
+		}
 	}
 }
 

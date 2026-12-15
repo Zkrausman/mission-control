@@ -120,7 +120,8 @@
         <section class="panel command-panel" aria-labelledby="matrix-heading">
           <div class="panel-heading"><div><div class="eyebrow">01 / REVISION EVIDENCE</div><h2 id="matrix-heading">Project health matrix</h2></div><span class="live-caption">Exact-head observations</span></div>
           <p class="section-note">Counts describe supplied records, not merge readiness. Historical and unverified runs never count as passing the head.</p>
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">BLOCKERS</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
+          <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">BLOCKERS</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
+          <div id="matrix-cards" class="mobile-card-list" role="region" aria-label="Project health cards"></div>
         </section>
         <section id="attention-panel" class="panel attention-panel" aria-labelledby="attention-heading">
           <div class="panel-heading"><div><div class="eyebrow">02 / DECISION QUEUE</div><h2 id="attention-heading">Attention inbox</h2></div><span class="soft-count" id="attention-count">—</span></div>
@@ -139,6 +140,15 @@
           <div class="friction-view-controls" role="group" aria-label="Friction report view">
             <button id="friction-view-triage" type="button" class="clear-button" aria-pressed="true">Needs triage</button>
             <button id="friction-view-all" type="button" class="clear-button" aria-pressed="false">All / History</button>
+          </div>
+          <div class="friction-filter-row">
+            <div id="friction-service-filters" class="friction-filter-chips" role="group" aria-label="Filter reports by service">
+              <button type="button" class="clear-button" data-friction-service="" aria-pressed="true">All</button>
+              <button type="button" class="clear-button" data-friction-service="Gelt" aria-pressed="false">Gelt</button>
+              <button type="button" class="clear-button" data-friction-service="Brain" aria-pressed="false">Brain</button>
+              <button type="button" class="clear-button" data-friction-service="Earn Lab" aria-pressed="false">Earn Lab</button>
+            </div>
+            <button id="friction-filter-workaround" type="button" class="clear-button" aria-pressed="false">Has-Workaround</button>
           </div>
           <p id="friction-status" class="section-note" role="status" aria-live="polite" tabindex="-1">Friction reports unavailable until the owner connection is verified.</p>
           <ol id="friction-reports" class="friction-reports" aria-label="Local friction reports"></ol>
@@ -278,15 +288,18 @@
       </section>
       <section id="evidence" class="data-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">DELIVERY SIGNALS</div><h2>CI &amp; test evidence</h2></div><span id="evidence-total" class="soft-count">—</span></div>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">CHECK</th><th scope="col">PROJECT</th><th scope="col">TYPE</th><th scope="col">HEAD STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="evidence-rows"><tr><td colspan="6" class="loading">Loading…</td></tr></tbody></table></div>
+        <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">CHECK</th><th scope="col">PROJECT</th><th scope="col">TYPE</th><th scope="col">HEAD STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="evidence-rows"><tr><td colspan="6" class="loading">Loading…</td></tr></tbody></table></div>
+        <div id="evidence-cards" class="mobile-card-list" role="region" aria-label="CI and test evidence cards"></div>
       </section>
       <section id="reviews" class="data-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">REVIEW FLOW</div><h2>Reviews</h2></div><span id="review-total" class="soft-count">—</span></div>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">REVIEW</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="review-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
+        <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">REVIEW</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="review-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
+        <div id="review-cards" class="mobile-card-list" role="region" aria-label="Review cards"></div>
       </section>
       <section id="tasks" class="data-panel panel">
         <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
+        <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
+        <div id="task-cards" class="mobile-card-list" role="region" aria-label="Active task cards"></div>
       </section>
       <footer><span>MISSION CONTROL <b>·</b> M17</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
