@@ -59,6 +59,7 @@
    for(const [label,value] of [["Intent",report.intent],["Details",report.details],["Workaround",report.workaround]]){
     if(!value)continue;
     const row=node("div","friction-report-detail"),details=node("details","friction-detail"),summary=node("summary","",label),description=node("div","friction-detail-body",value);
+    description.setAttribute("tabindex","0");description.setAttribute("role","group");description.setAttribute("aria-label",label+" report text");
     details.append(summary,description);row.append(details);fields.append(row);
    }
    item.append(fields);return item;

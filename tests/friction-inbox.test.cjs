@@ -46,6 +46,8 @@ test("defaults to triage and renders sanitized owner fields as bounded plain tex
  assert.ok(nodes.some(node=>node.tagName==="h3"&&node.textContent==="Signal: A < B & C"));
  assert.ok(!nodes.some(node=>node.tagName==="h3"&&node.className.includes("friction-title-clamped")));
  assert.ok(nodes.some(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation"));
+ const detailBody=nodes.find(node=>node.className==="friction-detail-body"&&node.textContent==="Observed <brackets> and & punctuation");
+ assert.equal(detailBody.getAttribute("tabindex"),"0");assert.equal(detailBody.getAttribute("role"),"group");assert.equal(detailBody.getAttribute("aria-label"),"Details report text");
  assert.ok(nodes.some(node=>node.className==="friction-disposition"&&node.textContent==="Needs triage"));
  assert.ok(nodes.some(node=>node.className==="friction-severity has-workaround"&&node.textContent==="Workaround"));
  assert.ok(nodes.some(node=>node.tagName==="summary"&&node.textContent==="Details"));
