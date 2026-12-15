@@ -54,5 +54,8 @@ test("mobile rules include safe-area padding, readable notes, and 44px controls"
   assert.match(css, /button,\.nav-link[^}]*min-height:44px/);
   assert.match(css, /summary,select[^}]*min-height:44px/);
   assert.match(css, /\.settings-grid \.clear-button\{min-height:44px\}/);
+  assert.match(css, /html\{--mobile-safe-inset-top:max\(8px,env\(safe-area-inset-top\)\);scroll-padding-top:calc\(60px \+ var\(--mobile-safe-inset-top\)\)\}/);
+  assert.match(css, /\.skip-link:focus\{position:fixed;top:var\(--mobile-safe-inset-top\);[^}]*z-index:40/);
+  assert.match(css, /@media\(display-mode:standalone\) and \(max-width:760px\)\{\.sidebar\{top:env\(safe-area-inset-top\)/);
   assert.doesNotMatch(css, /overflow-x\s*:\s*hidden/);
 });

@@ -204,6 +204,8 @@ body.density-compact .panel{padding:11px;margin-bottom:10px}body.density-compact
 .mobile-navigation>summary{display:none}
 .mobile-navigation-panel{display:contents}
 @media(max-width:760px){
+  html{--mobile-safe-inset-top:max(8px,env(safe-area-inset-top));scroll-padding-top:calc(60px + var(--mobile-safe-inset-top))}
+  .skip-link:focus{position:fixed;top:var(--mobile-safe-inset-top);left:max(8px,env(safe-area-inset-left));z-index:40;display:flex;align-items:center;min-height:44px;padding:10px 12px}
   .sidebar{position:sticky;inset:auto;top:0;z-index:20;width:100%;display:flex;flex-direction:row;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));overflow:visible}
   .brand{min-width:0;min-height:44px;flex:1;margin:0 4px;gap:8px;font-size:15px}
   .brand-mark{width:34px;height:34px}
@@ -232,4 +234,4 @@ body.density-compact .panel{padding:11px;margin-bottom:10px}body.density-compact
   .map-controls .clear-button{font-size:13px}
   .metric-top{font-size:10px}
 }
-@media(display-mode:standalone) and (max-width:760px){.sidebar{top:0;bottom:auto;left:0;padding-top:8px}}
+@media(display-mode:standalone) and (max-width:760px){.sidebar{top:env(safe-area-inset-top);bottom:auto;left:0;padding-top:8px}}
