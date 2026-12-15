@@ -90,7 +90,7 @@
     status.className="section-note friction-state friction-warning";return;
    }
    if(value.state==="empty"){
-    status.textContent=activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
+    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
     status.className="section-note friction-state";return;
    }
    status.textContent="Showing "+count+" "+subject+"."+(hasMore?" More reports are available.":"");

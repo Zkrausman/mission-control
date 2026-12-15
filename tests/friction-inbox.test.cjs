@@ -78,6 +78,22 @@ test("history pagination uses the read-only cursor and appends the next bounded 
  assert.equal(app.elements["friction-status"].focused,true,"focus should move to the completion status when the focused Load more button disappears");
 });
 
+test("an empty later page keeps accumulated rows and labels them as previously loaded",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0"))),calls=[];
+ const app=harness({fetcher:async(url,options)=>{
+  calls.push([url,options.method]);
+  const later=url.includes("cursor=page_cursor");
+  return {ok:true,json:async()=>later?payload([],{view:"triage",state:"empty"}):payload(first,{view:"triage",has_more:true,next_cursor:"page_cursor"})};
+ }});
+ await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,100,"first page did not render: "+app.elements["friction-status"].textContent+"; calls="+JSON.stringify(calls));
+ await app.inbox.loadMore();
+ assert.equal(app.elements["friction-reports"].children.length,100,"empty append must retain rows loaded from the earlier page");
+ assert.equal(app.elements["friction-status"].textContent,"Showing 100 previously loaded reports needing triage. End of results; refresh to update.");
+ assert.doesNotMatch(app.elements["friction-status"].textContent,/No local friction report/);
+ assert.deepEqual(calls,[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=triage&cursor=page_cursor","GET"]]);
+});
+
 test("partial or unavailable disposition data stays visible and never implies caught up",async()=>{
  const row=report(),app=harness({fetcher:async()=>({ok:true,json:async()=>payload([row],{state:"partial",omitted:1,dispositions_state:"unavailable"})})});
  await app.inbox.refresh();

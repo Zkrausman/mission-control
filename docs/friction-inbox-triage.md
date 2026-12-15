@@ -44,7 +44,7 @@ mission-control local import-dispositions --file /path/to/vetted-dispositions.js
 mission-control local import-dispositions --file /path/to/vetted-dispositions.json
 ```
 
-The preview prints new, updated, and unchanged counts only. A real import validates the complete file before writing, atomically replaces only `friction-dispositions.json` in the private Mission Control state directory, and leaves the append-only reports file untouched. Re-importing an identical record is a no-op. A conflicting transition for an existing report ID or any invalid record rejects the entire import without changing the sidecar. The CLI holds the existing managed-state lock across the sidecar read/merge/write, so concurrent imports serialize. The command does not log report text or IDs.
+The preview prints new, updated, and unchanged counts only and never writes. Preview and apply validate the merged ledger against the same record-count and serialized-size limits, so a combined over-limit ledger is rejected before the sidecar changes. An apply atomically replaces only `friction-dispositions.json` in the private Mission Control state directory and leaves the append-only reports file untouched. Re-importing an identical record is a no-op. A conflicting transition for an existing report ID or any invalid record rejects the entire import without changing the sidecar. The CLI holds the existing managed-state lock across the sidecar read/merge/write, so concurrent imports serialize. The command does not log report text or IDs.
 
 The dashboard performs only GET requests for these views. It does not write dispositions or source reports. Treat the report IDs and the sidecar as private local data; do not commit real disposition files, report identifiers, or report contents.
 

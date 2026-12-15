@@ -236,7 +236,13 @@ func importFrictionDispositions(stateDir, inputPath string, dryRun bool) (fricti
 		merged[id] = record
 		summary.Added++
 	}
-	if (summary.Added > 0 || summary.Updated > 0) && !dryRun {
+	changed := summary.Added > 0 || summary.Updated > 0
+	if changed {
+		if _, err := encodeFrictionDispositionFile(merged); err != nil {
+			return summary, errors.New("merged disposition store exceeds limits")
+		}
+	}
+	if changed && !dryRun {
 		if err := writeFrictionDispositionFile(stateDir, merged); err != nil {
 			return frictionDispositionImportSummary{}, errors.New("disposition import could not be saved")
 		}

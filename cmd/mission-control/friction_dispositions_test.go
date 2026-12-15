@@ -179,6 +179,49 @@ func TestFrictionDispositionImportDryRunIdempotenceAndConflict(t *testing.T) {
 	}
 }
 
+func TestFrictionDispositionImportValidatesMergedCapacityForPreviewAndApply(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	inputDir := privateFrictionTestDir(t)
+	storePath := filepath.Join(stateDir, frictionDispositionFileName)
+	current := make(map[string]frictionDisposition, frictionDispositionsMaxItems)
+	for i := 1; i <= frictionDispositionsMaxItems; i++ {
+		id := fmt.Sprintf("fr-%08x", i)
+		current[id] = frictionDisposition{ReportID: id, Disposition: "no_action_needed"}
+	}
+	if err := writeFrictionDispositionFile(stateDir, current); err != nil {
+		t.Fatalf("write near-limit current ledger: %v", err)
+	}
+	before, err := os.ReadFile(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextID := fmt.Sprintf("fr-%08x", frictionDispositionsMaxItems+1)
+	incoming := map[string]frictionDisposition{
+		nextID: {ReportID: nextID, Disposition: "no_action_needed"},
+	}
+	incomingData, err := encodeFrictionDispositionFile(incoming)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputPath := filepath.Join(inputDir, "vetted-dispositions.json")
+	if err := os.WriteFile(inputPath, incomingData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := decodeFrictionDispositionFile(incomingData); err != nil {
+		t.Fatalf("incoming ledger should be individually valid: %v", err)
+	}
+
+	for _, dryRun := range []bool{true, false} {
+		if _, err := importFrictionDispositions(stateDir, inputPath, dryRun); err == nil {
+			t.Fatalf("import dryRun=%t accepted merged ledger over the %d-record limit", dryRun, frictionDispositionsMaxItems)
+		}
+		after, err := os.ReadFile(storePath)
+		if err != nil || !bytes.Equal(before, after) {
+			t.Fatalf("rejected import dryRun=%t changed the original ledger: %v", dryRun, err)
+		}
+	}
+}
+
 func TestFrictionDispositionImportVerifiedTrackedToResolvedTransition(t *testing.T) {
 	stateDir := privateFrictionTestDir(t)
 	storePath := filepath.Join(stateDir, frictionDispositionFileName)
