@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/knowledge.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/coordination.css">
+  <link rel="stylesheet" href="/friction-inbox.css">
   <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
   <script src="/knowledge-usage.js" defer></script>
   <script src="/knowledge-panel.js" defer></script>
@@ -30,6 +31,7 @@
   <script src="/app.js" defer></script>
   <script src="/coordination.js" defer></script>
   <script src="/coordination-panel.js" defer></script>
+  <script src="/friction-inbox.js" defer></script>
 </head>
 <body>
   <main id="availability-screen" class="availability-screen" aria-live="polite">
@@ -56,6 +58,7 @@
         <a class="nav-link" href="#knowledge-usage"><span class="nav-icon">▤</span>Knowledge usage</a>
         <a class="nav-link" href="#fleet-timeline"><span class="nav-icon">◴</span>Fleet timeline</a>
         <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
+        <a class="nav-link" href="#friction-inbox"><span class="nav-icon">▧</span>Friction inbox</a>
         <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
         <a class="nav-link" href="#reviews" aria-keyshortcuts="Alt+Shift+4"><span class="nav-icon">▤</span>Reviews</a>
         <a class="nav-link" href="#tasks" aria-keyshortcuts="Alt+Shift+5"><span class="nav-icon">◷</span>Task history</a>
@@ -123,6 +126,12 @@
           <p id="attention-info" class="section-note" role="status"></p>
           <a id="owner-asks-link" class="source-link section-note" href="#decisions">Owner decision observations</a>
           <div id="attention-list" class="attention-list" tabindex="0" role="region" aria-label="Scrollable attention inbox items"></div>
+        </section>
+        <section id="friction-inbox" class="panel friction-panel" aria-labelledby="friction-heading">
+          <div class="panel-heading"><div><div class="eyebrow">LOCAL FLEET REPORTS</div><h2 id="friction-heading">Friction inbox</h2></div><button id="friction-refresh" type="button" class="clear-button">Refresh reports</button></div>
+          <p class="section-note">Owner only · read only · the source file stays on this machine; the owner sees a bounded, sanitized summary. Machine metadata is omitted; displayed text is bounded and common secrets, local paths, addresses, and links are redacted.</p>
+          <p id="friction-status" class="section-note" role="status" aria-live="polite">Friction reports unavailable until the owner connection is verified.</p>
+          <ol id="friction-reports" class="friction-reports" aria-label="Local friction reports"></ol>
         </section>
       <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
         <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>

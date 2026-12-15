@@ -375,6 +375,11 @@ func runLocalWorker(root string, cfg localConfig) error {
 	}
 	server.Handler = knowledgeUsageHandler(server.Handler, cfg.KnowledgeUsagePath, cfg.ProxyAuthorities)
 	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
+	ownerLogin := ""
+	if len(cfg.ProxyAuthorities) > 0 {
+		ownerLogin = tailscaleOwnerLogin()
+	}
+	server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), cfg.ProxyAuthorities, ownerLogin)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}
