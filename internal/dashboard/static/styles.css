@@ -198,3 +198,38 @@ body.density-compact .panel{padding:11px;margin-bottom:10px}body.density-compact
 .resource-other{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
 @media(max-width:760px){.resource-headroom{padding:8px}.resource-other{grid-template-columns:repeat(2,minmax(0,1fr))}.capacity-value{font-size:17px}}
 @media(max-width:350px){.resource-headroom .pressure-grid,.resource-other{grid-template-columns:1fr}}
+
+/* Compact, safe-area-aware mobile navigation and touch targets. */
+.mobile-navigation{display:contents}
+.mobile-navigation>summary{display:none}
+.mobile-navigation-panel{display:contents}
+@media(max-width:760px){
+  .sidebar{position:sticky;inset:auto;top:0;z-index:20;width:100%;display:flex;flex-direction:row;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));overflow:visible}
+  .brand{min-width:0;min-height:44px;flex:1;margin:0 4px;gap:8px;font-size:15px}
+  .brand-mark{width:34px;height:34px}
+  .brand small{font-size:8px}
+  .mobile-navigation{position:relative;display:block;flex:none}
+  .mobile-navigation>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 12px;border:1px solid #365267;border-radius:7px;background:#142334;color:var(--text);font-size:14px;font-weight:650;list-style:none;cursor:pointer;white-space:nowrap}
+  .mobile-navigation>summary::-webkit-details-marker{display:none}
+  .mobile-navigation>summary::after{content:"▾";color:var(--accent);font-size:12px}
+  .mobile-navigation[open]>summary::after{content:"▴"}
+  .mobile-navigation-panel{display:block;position:absolute;top:calc(100% + 8px);right:0;z-index:30;width:min(420px,calc(100vw - 24px));max-height:min(70dvh,620px);overflow-y:auto;padding:12px;border:1px solid #365267;border-radius:10px;background:#0d1926;box-shadow:0 16px 36px #02070dbd}
+  .mobile-navigation-panel .nav-caption{display:block;margin:0 0 8px;font-size:11px}
+  .mobile-navigation-panel nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+  .nav-link{min-width:0;min-height:48px;padding:7px 8px;gap:7px;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+  .nav-link.active{box-shadow:inset 3px 0 var(--accent)}
+  .nav-icon{display:inline-flex;flex:none;width:18px;font-size:17px}
+  .nav-caption,.sidebar-bottom{display:none}
+  .main{margin:0;padding:0 max(14px,env(safe-area-inset-right)) 18px max(14px,env(safe-area-inset-left));min-width:0}
+  .section-note,.refresh-strip p,.lede,.metric-card small,.project-description,.secondary-cell,.provenance,.empty,.loading,.decision-detail p,.install-guide,.resource-reasons{font-size:14px}
+  .install-guide summary{display:flex;align-items:center;min-height:44px}
+  button,.nav-link,summary,select,.filter-bar input,.filter-bar select,.inbox-controls select,.fleet-filters input,.fleet-filters select,.settings-grid select,.settings-grid input[type=text]{min-height:44px}
+  .clear-button{min-height:44px;padding:0 12px}
+  .settings-grid .clear-button{min-height:44px}
+  .project-select{min-height:44px;padding:8px 4px}
+  .inbox-controls .inbox-toggle,.panel-toggles label{min-height:44px}
+  .api-link,.source-link,.decision-link,.availability-button{display:inline-flex;align-items:center;min-height:44px}
+  .map-controls .clear-button{font-size:13px}
+  .metric-top{font-size:10px}
+}
+@media(display-mode:standalone) and (max-width:760px){.sidebar{top:0;bottom:auto;left:0;padding-top:8px}}
