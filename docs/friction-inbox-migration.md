@@ -3,7 +3,7 @@
 **Status:** implementation candidate. No live report or disposition data has
 been migrated, and no systemd unit has been installed or enabled.
 
-The legacy report file remains the append-only source. The v1 SQLite store
+The legacy report file remains the append-only source. The v2 SQLite store
 keeps the fields needed by the current inbox after the same redaction and
 truncation applied by the existing reader; it does not copy source `meta` or
 unrecognized fields. Stable report IDs and the source `open` status are kept.
@@ -49,7 +49,11 @@ size and modification time with the last imported checkpoint. If the source
 has changed, the response sets `source_pending` and the inbox explains that
 new or updated rows may be missing until `sync-friction` runs. If the source
 is missing, shortened, or unsafe, the endpoint reports unavailable instead
-of presenting old database rows as current.
+of presenting old database rows as current. Each import also stores a private
+SHA-256 checkpoint for the imported source prefix. A later sync verifies that
+prefix and checks that every existing SQLite report still matches its parsed
+source row before merging appended records; a replaced source or modified
+report row rejects the transaction.
 
 The original report writer continues appending JSONL. After later reports are
 appended, sync them explicitly so they become durable SQLite rows:
@@ -61,7 +65,7 @@ mission-control local sync-friction
 
 Sync is whole-source and idempotent. It preserves existing dispositions. The
 existing disposition command keeps its interface and writes to SQLite when
-the SQLite marker is present:
+the active storage marker selects SQLite:
 
 ```sh
 mission-control local import-dispositions --file /path/to/vetted-dispositions.json --dry-run
@@ -76,9 +80,14 @@ the owner identity check and the no-Funnel boundary are unchanged.
 ## Rollback and replay
 
 Stop the worker first. The apply command acquires the worker lifetime lock
-exclusively through replay and marker removal. Preview the current SQLite
-dispositions, then replay them atomically to the legacy sidecar and remove the
-SQLite marker only after the sidecar is durable:
+exclusively through replay and the storage-mode switch. Preview the current
+SQLite dispositions, then replay them atomically to the legacy sidecar and
+replace the SQLite marker with an explicit `legacy` marker only after the
+sidecar is durable. Keeping that mode marker and SQLite checkpoint prevents a
+missing SQLite marker from silently selecting a stale sidecar. Preview and apply also check
+that the append-only source continues the imported prefix and that the legacy
+reader can represent every current report without partial results. If those
+checks fail, the marker remains and SQLite stays active:
 
 ```sh
 mission-control local rollback-friction-store
@@ -88,20 +97,20 @@ mission-control local rollback-friction-store --apply
 The SQLite database is retained as a checkpoint. Restore the prior pinned
 binary, config and service unit only after the replay command succeeds. The
 older reader then uses the unchanged append-only report file and the replayed
-sidecar. If replay fails, the marker remains and the SQLite store remains the
-only active source. A later cutover can re-import the current append-only
-source and the replayed sidecar; conflicts still fail closed.
+sidecar. If replay fails, the SQLite marker remains and the SQLite store stays
+active. A later cutover can re-import the current append-only source and the
+replayed sidecar; conflicts still fail closed.
 
 ## Private systemd user unit
 
 [`deploy/systemd/mission-control.service.example`](../deploy/systemd/mission-control.service.example)
 is a user-service template. Render `@REVISION@` and `@BINARY_SHA256@` from the
-exact initialized managed state. The `serve-private` entry point checks those
-pins against the state config and binary, requires a clean known revision and
-a valid SQLite marker/schema, and opens the store read-only. It does not run
-migration or create a database at boot. It keeps the configured loopback
-address and waits/retries if the configured tailnet identity is not available
-at startup; systemd sends SIGTERM for graceful shutdown.
+exact initialized managed state, and `@STORE_ID@` from the exact SQLite marker.
+The `serve-private` entry point checks those pins against the state config,
+binary, marker and database, requires a clean known revision, and opens the
+store read-only. It does not run migration or create a database at boot. It
+keeps the configured loopback address and waits for the configured tailnet
+identity before serving; systemd sends SIGTERM for graceful shutdown.
 
 Install or enable the unit only after the exact migration, rollback path and
 unit have been independently reviewed and preflighted. A systemd user service

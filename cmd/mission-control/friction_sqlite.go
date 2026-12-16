@@ -3,7 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,12 +24,13 @@ import (
 const (
 	frictionSQLiteFileName      = "friction-inbox.sqlite"
 	frictionStorageMarkerName   = "friction-storage.json"
-	frictionSQLiteSchemaVersion = 1
+	frictionSQLiteSchemaVersion = 2
 )
 
 type frictionStorageMarker struct {
 	Version int    `json:"version"`
 	Backend string `json:"backend"`
+	StoreID string `json:"store_id"`
 }
 
 type frictionSQLiteStore struct {
@@ -53,21 +57,22 @@ func frictionSQLitePath(stateDir string) string {
 	return filepath.Join(stateDir, frictionSQLiteFileName)
 }
 
-func readFrictionStorageMarker(stateDir string) (bool, error) {
+func readFrictionStorageMarkerData(stateDir string) (frictionStorageMarker, bool, error) {
+	var empty frictionStorageMarker
 	if err := requirePrivateDir(stateDir); err != nil {
-		return false, err
+		return empty, false, err
 	}
 	path := filepath.Join(stateDir, frictionStorageMarkerName)
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+		return empty, false, nil
 	}
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 || !privateOwner(info) {
-		return false, errors.New("friction storage marker unavailable")
+		return empty, false, errors.New("friction storage marker unavailable")
 	}
 	data, err := readPrivate(path, 1024)
 	if err != nil {
-		return false, errors.New("friction storage marker unavailable")
+		return empty, false, errors.New("friction storage marker unavailable")
 	}
 	var marker frictionStorageMarker
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -77,23 +82,72 @@ func readFrictionStorageMarker(stateDir string) (bool, error) {
 	if decodeErr == nil && decoder.Decode(&trailing) != io.EOF {
 		decodeErr = errors.New("trailing marker data")
 	}
-	if decodeErr != nil || marker.Version != 1 || marker.Backend != "sqlite" {
-		return false, errors.New("unsupported friction storage marker")
+	if decodeErr != nil || marker.Version != frictionSQLiteSchemaVersion || (marker.Backend != "sqlite" && marker.Backend != "legacy") || !validFrictionStoreID(marker.StoreID) {
+		return empty, false, errors.New("unsupported friction storage marker")
 	}
-	return true, nil
+	return marker, true, nil
 }
 
-func writeFrictionStorageMarker(stateDir string) error {
-	data := []byte("{\"version\":1,\"backend\":\"sqlite\"}\n")
+func readFrictionStorageMarker(stateDir string) (bool, error) {
+	marker, present, err := readFrictionStorageMarkerData(stateDir)
+	return present && marker.Backend == "sqlite", err
+}
+
+func readFrictionStorageMode(stateDir string) (frictionStorageMarker, bool, error) {
+	marker, present, err := readFrictionStorageMarkerData(stateDir)
+	if err != nil {
+		return marker, false, err
+	}
+	if present {
+		if marker.Backend == "sqlite" {
+			if _, err := os.Lstat(frictionSQLitePath(stateDir)); err != nil {
+				return marker, false, errors.New("marked friction store is missing; refusing legacy fallback")
+			}
+			return marker, true, nil
+		}
+		return marker, false, nil
+	}
+	if _, err := os.Lstat(frictionSQLitePath(stateDir)); err == nil {
+		return marker, false, errors.New("SQLite friction store exists without its marker; refusing legacy fallback")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return marker, false, errors.New("SQLite friction store state is unavailable")
+	}
+	return marker, false, nil
+}
+
+func writeFrictionStorageMarker(stateDir, storeID string) error {
+	return writeFrictionStorageMarkerBackend(stateDir, "sqlite", storeID)
+}
+
+func writeFrictionStorageMarkerBackend(stateDir, backend, storeID string) error {
+	if backend != "sqlite" && backend != "legacy" {
+		return errors.New("invalid friction storage backend")
+	}
+	if !validFrictionStoreID(storeID) {
+		return errors.New("invalid friction store identity")
+	}
+	data, err := json.Marshal(frictionStorageMarker{Version: frictionSQLiteSchemaVersion, Backend: backend, StoreID: storeID})
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
 	return atomicWrite(stateDir, frictionStorageMarkerName, data, 0o600)
 }
 
-func removeFrictionStorageMarker(stateDir string) error {
-	path := filepath.Join(stateDir, frictionStorageMarkerName)
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+func newFrictionStoreID() (string, error) {
+	var value [32]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		return "", errors.New("friction store identity could not be created")
 	}
-	return syncDirectory(stateDir)
+	return hex.EncodeToString(value[:]), nil
+}
+
+func validFrictionStoreID(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == 32 && strings.ToLower(value) == value
 }
 
 func openFrictionSQLite(stateDir string, readOnly bool) (*frictionSQLiteStore, error) {
@@ -138,9 +192,10 @@ func openFrictionSQLite(stateDir string, readOnly bool) (*frictionSQLiteStore, e
 			return nil, errors.New("friction store unavailable")
 		}
 	}
-	if err := verifyFrictionSQLite(db); err != nil {
+	marker, marked, err := readFrictionStorageMarkerData(stateDir)
+	if err != nil || !marked || marker.Backend != "sqlite" || verifyFrictionSQLite(db) != nil || verifyFrictionStoragePair(db, marker) != nil {
 		db.Close()
-		return nil, err
+		return nil, errors.New("friction store identity or schema is unavailable")
 	}
 	return &frictionSQLiteStore{db: db}, nil
 }
@@ -201,10 +256,7 @@ func createFrictionSQLiteSchema(db *sql.DB) error {
 			reference TEXT NOT NULL,
 			verified INTEGER NOT NULL CHECK(verified IN (0, 1))
 		) WITHOUT ROWID`,
-		`INSERT INTO metadata(key,value) VALUES
-			('schema_version','1'),('source_state','empty'),('source_skipped','0'),
-			('source_omitted','0'),('source_pending','0'),('source_bytes','0'),('source_mtime_ns','0')`,
-		`PRAGMA user_version=1`,
+		`PRAGMA user_version=2`,
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(statement); err != nil {
@@ -212,6 +264,18 @@ func createFrictionSQLiteSchema(db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+func initializeFrictionSQLiteMetadata(db *sql.DB, storeID string) error {
+	if !validFrictionStoreID(storeID) {
+		return errors.New("invalid friction store identity")
+	}
+	emptyHash := sha256.Sum256(nil)
+	_, err := db.Exec(`INSERT INTO metadata(key,value) VALUES
+		('schema_version',?),('store_id',?),('source_state','empty'),('source_skipped','0'),
+		('source_omitted','0'),('source_pending','0'),('source_bytes','0'),('source_mtime_ns','0'),('source_sha256',?)`,
+		strconv.Itoa(frictionSQLiteSchemaVersion), storeID, hex.EncodeToString(emptyHash[:]))
+	return err
 }
 
 func verifyFrictionSQLite(db *sql.DB) error {
@@ -227,15 +291,23 @@ func verifyFrictionSQLite(db *sql.DB) error {
 	if err := db.QueryRow("SELECT value FROM metadata WHERE key='schema_version'").Scan(&schema); err != nil || schema != strconv.Itoa(frictionSQLiteSchemaVersion) {
 		return errors.New("unsupported friction store schema")
 	}
+	var storeID string
+	if err := db.QueryRow("SELECT value FROM metadata WHERE key='store_id'").Scan(&storeID); err != nil || !validFrictionStoreID(storeID) {
+		return errors.New("friction store identity is unavailable")
+	}
+	var sourceSHA256 string
+	if err := db.QueryRow("SELECT value FROM metadata WHERE key='source_sha256'").Scan(&sourceSHA256); err != nil || !validSHA256Hex(sourceSHA256) {
+		return errors.New("friction source checkpoint is unavailable")
+	}
 	var metadataCount int
 	if err := db.QueryRow(`SELECT count(*) FROM metadata WHERE key IN
-		('schema_version','source_state','source_skipped','source_omitted','source_pending','source_bytes','source_mtime_ns')`).Scan(&metadataCount); err != nil || metadataCount != 7 {
+		('schema_version','store_id','source_state','source_skipped','source_omitted','source_pending','source_bytes','source_mtime_ns','source_sha256')`).Scan(&metadataCount); err != nil || metadataCount != 9 {
 		return errors.New("friction store metadata is incomplete")
 	}
 	checks := []string{
 		`SELECT id,created_at,created_at_ns,status,service,title,intent,details,workaround FROM reports LIMIT 0`,
 		`SELECT report_id,disposition,reference,verified FROM dispositions LIMIT 0`,
-		`SELECT value FROM metadata WHERE key IN ('source_state','source_skipped','source_omitted','source_pending','source_bytes','source_mtime_ns')`,
+		`SELECT value FROM metadata WHERE key IN ('store_id','source_state','source_skipped','source_omitted','source_pending','source_bytes','source_mtime_ns','source_sha256')`,
 	}
 	for _, query := range checks {
 		rows, err := db.Query(query)
@@ -249,6 +321,59 @@ func verifyFrictionSQLite(db *sql.DB) error {
 		return errors.New("friction store integrity check failed")
 	}
 	return nil
+}
+
+func verifyFrictionStoragePair(db *sql.DB, marker frictionStorageMarker) error {
+	if marker.Version != frictionSQLiteSchemaVersion || (marker.Backend != "sqlite" && marker.Backend != "legacy") || !validFrictionStoreID(marker.StoreID) {
+		return errors.New("unsupported friction storage marker")
+	}
+	var storeID string
+	if err := db.QueryRow("SELECT value FROM metadata WHERE key='store_id'").Scan(&storeID); err != nil || storeID != marker.StoreID {
+		return errors.New("friction store identity mismatch")
+	}
+	return nil
+}
+
+func validSHA256Hex(value string) bool {
+	if len(value) != 64 || strings.ToLower(value) != value {
+		return false
+	}
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == sha256.Size
+}
+
+func frictionSQLiteStoreIdentity(db *sql.DB) (string, error) {
+	var storeID string
+	if err := db.QueryRow("SELECT value FROM metadata WHERE key='store_id'").Scan(&storeID); err != nil || !validFrictionStoreID(storeID) {
+		return "", errors.New("friction store identity is unavailable")
+	}
+	return storeID, nil
+}
+
+func frictionInboxReaderForLocalState(stateDir, reportsPath, dispositionsPath string) (func(string, frictionCursor, frictionInboxFilter) frictionInboxView, func(), frictionStorageMarker, bool, error) {
+	var emptyMarker frictionStorageMarker
+	if _, err := os.Lstat(stateDir); errors.Is(err, os.ErrNotExist) {
+		return func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+			return readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, filter)
+		}, func() {}, emptyMarker, false, nil
+	} else if err != nil {
+		return nil, func() {}, emptyMarker, false, errors.New("private friction state unavailable")
+	}
+	marker, marked, err := readFrictionStorageMode(stateDir)
+	if err != nil {
+		return nil, func() {}, emptyMarker, false, err
+	}
+	if !marked {
+		return func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+			return readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, filter)
+		}, func() {}, emptyMarker, false, nil
+	}
+	store, err := openFrictionSQLite(stateDir, true)
+	if err != nil {
+		return nil, func() {}, emptyMarker, false, err
+	}
+	store.reportsPath = reportsPath
+	return store.readView, store.close, marker, true, nil
 }
 
 func (s *frictionSQLiteStore) close() {
@@ -291,6 +416,10 @@ func (s *frictionSQLiteStore) readView(view string, cursor frictionCursor, filte
 		return unavailableFrictionSQLiteView(view)
 	}
 	if err := tx.QueryRow("SELECT value FROM metadata WHERE key='source_mtime_ns'").Scan(&sourceMtimeText); err != nil {
+		return unavailableFrictionSQLiteView(view)
+	}
+	var sourceSHA256 string
+	if err := tx.QueryRow("SELECT value FROM metadata WHERE key='source_sha256'").Scan(&sourceSHA256); err != nil || !validSHA256Hex(sourceSHA256) {
 		return unavailableFrictionSQLiteView(view)
 	}
 	sourceBytes, bytesErr := strconv.ParseInt(sourceBytesText, 10, 64)

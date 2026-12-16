@@ -2,8 +2,11 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const frictionImportMaxLineBytes = 1 << 20
@@ -37,6 +41,7 @@ type frictionSourceImportStats struct {
 	HadSource     bool
 	SourceSize    int64
 	SourceMtimeNS int64
+	SourceSHA256  string
 }
 
 type frictionDispositionMergeSummary struct {
@@ -50,10 +55,11 @@ func migrateFrictionSQLite(stateDir, reportsPath, dispositionsPath string, dryRu
 	if err := requirePrivateDir(stateDir); err != nil {
 		return summary, errors.New("private friction state unavailable")
 	}
-	marked, err := readFrictionStorageMarker(stateDir)
+	marker, markerPresent, err := readFrictionStorageMarkerData(stateDir)
 	if err != nil {
 		return summary, err
 	}
+	marked := markerPresent && marker.Backend == "sqlite"
 	if !dryRun {
 		if err := cleanupFrictionSQLiteStage(stateDir); err != nil {
 			return summary, err
@@ -95,6 +101,9 @@ func migrateFrictionSQLite(stateDir, reportsPath, dispositionsPath string, dryRu
 			if err := copyFrictionSQLiteState(current, db); err != nil {
 				return summary, errors.New("friction store unavailable")
 			}
+			if markerPresent && verifyFrictionStoragePair(current, marker) != nil {
+				return summary, errors.New("friction store identity mismatch")
+			}
 		}
 		if err := applyFrictionSQLiteImport(db, reportsPath, incoming, &summary); err != nil {
 			return frictionSQLiteImportSummary{}, err
@@ -110,10 +119,14 @@ func migrateFrictionSQLite(stateDir, reportsPath, dispositionsPath string, dryRu
 		if err := verifyFrictionSQLite(db); err != nil {
 			return summary, err
 		}
+		storeID, err := frictionSQLiteStoreIdentity(db)
+		if err != nil || (markerPresent && verifyFrictionStoragePair(db, marker) != nil) {
+			return summary, errors.New("friction store identity mismatch")
+		}
 		if err := applyFrictionSQLiteImport(db, reportsPath, incoming, &summary); err != nil {
 			return frictionSQLiteImportSummary{}, err
 		}
-		if err := writeFrictionStorageMarker(stateDir); err != nil {
+		if err := writeFrictionStorageMarker(stateDir, storeID); err != nil {
 			return frictionSQLiteImportSummary{}, errors.New("friction storage marker could not be installed")
 		}
 		return summary, nil
@@ -153,6 +166,10 @@ func syncFrictionSQLite(stateDir, reportsPath string, dryRun bool) (frictionSQLi
 }
 
 func createAndImportFrictionSQLite(stateDir, reportsPath string, incoming map[string]frictionDisposition, summary *frictionSQLiteImportSummary) (frictionSQLiteImportSummary, error) {
+	storeID, err := newFrictionStoreID()
+	if err != nil {
+		return frictionSQLiteImportSummary{}, err
+	}
 	stagePath := filepath.Join(stateDir, ".friction-inbox.sqlite.migration-stage")
 	stage, err := os.OpenFile(stagePath, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
@@ -175,6 +192,10 @@ func createAndImportFrictionSQLite(stateDir, reportsPath string, incoming map[st
 	if err := createFrictionSQLiteSchema(db); err != nil {
 		db.Close()
 		return frictionSQLiteImportSummary{}, err
+	}
+	if err := initializeFrictionSQLiteMetadata(db, storeID); err != nil {
+		db.Close()
+		return frictionSQLiteImportSummary{}, errors.New("friction store metadata could not be initialized")
 	}
 	if err := applyFrictionSQLiteImport(db, reportsPath, incoming, summary); err != nil {
 		db.Close()
@@ -200,7 +221,7 @@ func createAndImportFrictionSQLite(stateDir, reportsPath string, incoming map[st
 		os.Remove(path)
 		return frictionSQLiteImportSummary{}, errors.New("friction store could not be committed")
 	}
-	if err := writeFrictionStorageMarker(stateDir); err != nil {
+	if err := writeFrictionStorageMarker(stateDir, storeID); err != nil {
 		return frictionSQLiteImportSummary{}, errors.New("friction storage marker could not be installed")
 	}
 	return *summary, nil
@@ -229,6 +250,10 @@ func openFrictionMemoryStore() (*sql.DB, error) {
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 	if err := createFrictionSQLiteSchema(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := initializeFrictionSQLiteMetadata(db, strings.Repeat("0", 64)); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -366,8 +391,40 @@ func applyFrictionSQLiteImportWithHook(db *sql.DB, reportsPath string, incoming 
 	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE seen_report_ids(id TEXT PRIMARY KEY) WITHOUT ROWID`); err != nil {
 		return errors.New("friction import could not start")
 	}
-	stats, err := loadWholeFrictionSource(conn, reportsPath)
+	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE prior_reports (
+		id TEXT PRIMARY KEY,created_at TEXT NOT NULL,created_at_ns INTEGER NOT NULL,status TEXT NOT NULL,
+		service TEXT NOT NULL,title TEXT NOT NULL,intent TEXT NOT NULL,details TEXT NOT NULL,workaround TEXT NOT NULL
+	) WITHOUT ROWID`); err != nil {
+		return errors.New("friction import could not start")
+	}
+	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE prior_seen_report_ids(id TEXT PRIMARY KEY) WITHOUT ROWID`); err != nil {
+		return errors.New("friction import could not start")
+	}
+	var priorSourceBytes, priorSourceSHA256 string
+	if err := conn.QueryRowContext(context.Background(), "SELECT value FROM metadata WHERE key='source_bytes'").Scan(&priorSourceBytes); err != nil {
+		return errors.New("friction source state unavailable")
+	}
+	if err := conn.QueryRowContext(context.Background(), "SELECT value FROM metadata WHERE key='source_sha256'").Scan(&priorSourceSHA256); err != nil {
+		return errors.New("friction source state unavailable")
+	}
+	priorBytes, err := strconv.ParseInt(priorSourceBytes, 10, 64)
+	if err != nil || priorBytes < 0 || len(priorSourceSHA256) != 64 {
+		return errors.New("friction source checkpoint is invalid")
+	}
+	if _, err := hex.DecodeString(priorSourceSHA256); err != nil {
+		return errors.New("friction source checkpoint is invalid")
+	}
+	stats, err := loadWholeFrictionSource(conn, reportsPath, priorBytes, priorSourceSHA256)
 	if err != nil {
+		return err
+	}
+	if !stats.HadSource && priorBytes > 0 {
+		return errors.New("friction report source is missing; refusing stale sync")
+	}
+	if stats.HadSource && stats.SourceSize < priorBytes {
+		return errors.New("friction report source is shorter than the last import")
+	}
+	if err := verifyExistingFrictionReportsMatchPrefix(conn); err != nil {
 		return err
 	}
 	merge, err := mergeIncomingFrictionReports(conn)
@@ -401,14 +458,6 @@ func applyFrictionSQLiteImportWithHook(db *sql.DB, reportsPath string, incoming 
 	if sourceState == "" {
 		sourceState = "empty"
 	}
-	var priorSourceBytes string
-	if err := conn.QueryRowContext(context.Background(), "SELECT value FROM metadata WHERE key='source_bytes'").Scan(&priorSourceBytes); err != nil {
-		return errors.New("friction source state unavailable")
-	}
-	priorBytes, err := strconv.ParseInt(priorSourceBytes, 10, 64)
-	if err != nil || priorBytes < 0 || (!stats.HadSource && priorBytes > 0) || (stats.HadSource && stats.SourceSize < priorBytes) {
-		return errors.New("friction report source is missing or shorter than the last import")
-	}
 	var priorReports int
 	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM reports").Scan(&priorReports); err != nil {
 		return errors.New("friction store summary unavailable")
@@ -417,9 +466,9 @@ func applyFrictionSQLiteImportWithHook(db *sql.DB, reportsPath string, incoming 
 		return errors.New("friction report source is missing; refusing stale sync")
 	}
 	if _, err := conn.ExecContext(context.Background(), `INSERT INTO metadata(key,value) VALUES
-		('source_state',?),('source_skipped',?),('source_omitted','0'),('source_pending',?),('source_bytes',?),('source_mtime_ns',?)
+		('source_state',?),('source_skipped',?),('source_omitted','0'),('source_pending',?),('source_bytes',?),('source_mtime_ns',?),('source_sha256',?)
 		ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE metadata.value<>excluded.value`,
-		sourceState, strconv.Itoa(stats.Skipped+stats.Duplicates), boolString(stats.Pending), strconv.FormatInt(stats.SourceSize, 10), strconv.FormatInt(stats.SourceMtimeNS, 10)); err != nil {
+		sourceState, strconv.Itoa(stats.Skipped+stats.Duplicates), boolString(stats.Pending), strconv.FormatInt(stats.SourceSize, 10), strconv.FormatInt(stats.SourceMtimeNS, 10), stats.SourceSHA256); err != nil {
 		return errors.New("friction source state could not be saved")
 	}
 	var total int
@@ -458,13 +507,18 @@ func boolString(value bool) string {
 	return "0"
 }
 
-func loadWholeFrictionSource(conn *sql.Conn, path string) (frictionSourceImportStats, error) {
+func loadWholeFrictionSource(conn *sql.Conn, path string, priorBytes int64, priorSHA256 string) (frictionSourceImportStats, error) {
 	stats := frictionSourceImportStats{State: "empty"}
+	emptyHash := sha256.Sum256(nil)
 	if path == "" || !safeFrictionPathParents(path) {
 		return stats, errors.New("friction report source unavailable")
 	}
 	before, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
+		stats.SourceSHA256 = hex.EncodeToString(emptyHash[:])
+		if priorBytes != 0 || priorSHA256 != stats.SourceSHA256 {
+			return stats, errors.New("friction report source is missing or has changed")
+		}
 		return stats, nil
 	}
 	if err != nil || !before.Mode().IsRegular() || !privateOwner(before) {
@@ -479,12 +533,44 @@ func loadWholeFrictionSource(conn *sql.Conn, path string) (frictionSourceImportS
 	if err != nil || !opened.Mode().IsRegular() || !privateOwner(opened) || !os.SameFile(before, opened) {
 		return stats, errors.New("friction report source changed during import")
 	}
+	if priorBytes < 0 || opened.Size() < priorBytes {
+		return stats, errors.New("friction report source is shorter than the last import")
+	}
 	stats.HadSource, stats.SourceSize, stats.SourceMtimeNS = true, opened.Size(), opened.ModTime().UnixNano()
+	fullHash := sha256.New()
+	prefixHash := sha256.New()
+	prefixRemaining := priorBytes
 	reader := bufio.NewReaderSize(io.LimitReader(f, opened.Size()), 64<<10)
 	var line []byte
+	var priorLine []byte
+	var priorStats frictionSourceImportStats
 	var pendingTail []byte
 	for {
 		part, readErr := reader.ReadSlice('\n')
+		_, _ = fullHash.Write(part)
+		if prefixRemaining > 0 {
+			prefixLength := int64(len(part))
+			if prefixLength > prefixRemaining {
+				prefixLength = prefixRemaining
+			}
+			prefixPart := part[:prefixLength]
+			_, _ = prefixHash.Write(prefixPart)
+			priorLine = append(priorLine, prefixPart...)
+			for {
+				newline := bytes.IndexByte(priorLine, '\n')
+				if newline < 0 {
+					break
+				}
+				if err := importWholeFrictionLineTo(conn, priorLine[:newline], &priorStats, "prior_reports", "prior_seen_report_ids"); err != nil {
+					return stats, err
+				}
+				priorLine = priorLine[newline+1:]
+				if len(priorLine) == 0 {
+					priorLine = nil
+				}
+			}
+			prefixRemaining -= prefixLength
+		}
 		line = append(line, part...)
 		if len(line) > frictionImportMaxLineBytes {
 			return stats, errors.New("friction report line exceeds migration limit")
@@ -511,13 +597,22 @@ func loadWholeFrictionSource(conn *sql.Conn, path string) (frictionSourceImportS
 	if err != nil || !os.SameFile(opened, after) || after.Size() < opened.Size() {
 		return stats, errors.New("friction report source changed during import")
 	}
+	if prefixRemaining != 0 || hex.EncodeToString(prefixHash.Sum(nil)) != priorSHA256 {
+		return stats, errors.New("friction report source history changed since the last import")
+	}
+	if len(priorLine) > 0 {
+		if err := importWholeFrictionLineTo(conn, priorLine, &priorStats, "prior_reports", "prior_seen_report_ids"); err != nil {
+			return stats, err
+		}
+	}
 	pathAfter, err := os.Lstat(path)
 	if err != nil || !os.SameFile(opened, pathAfter) {
 		return stats, errors.New("friction report source changed during import")
 	}
-	if after.Size() > opened.Size() {
+	if after.Size() > opened.Size() || after.ModTime().UnixNano() != opened.ModTime().UnixNano() {
 		stats.Pending = true
 	}
+	stats.SourceSHA256 = hex.EncodeToString(fullHash.Sum(nil))
 	if len(pendingTail) > 0 {
 		if stats.Pending {
 			stats.Pending = true
@@ -533,7 +628,34 @@ func loadWholeFrictionSource(conn *sql.Conn, path string) (frictionSourceImportS
 	return stats, nil
 }
 
+func verifyExistingFrictionReportsMatchPrefix(conn *sql.Conn) error {
+	var mismatches int
+	if err := conn.QueryRowContext(context.Background(), `SELECT count(*) FROM reports r LEFT JOIN prior_reports i ON i.id=r.id
+		WHERE i.id IS NULL OR r.created_at<>i.created_at OR r.created_at_ns<>i.created_at_ns OR r.status<>i.status OR
+		r.service<>i.service OR r.title<>i.title OR r.intent<>i.intent OR r.details<>i.details OR r.workaround<>i.workaround`).Scan(&mismatches); err != nil {
+		return errors.New("friction store could not be compared with its source")
+	}
+	var priorCount, reportCount int
+	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM prior_reports").Scan(&priorCount); err != nil {
+		return errors.New("friction source prefix could not be counted")
+	}
+	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM reports").Scan(&reportCount); err != nil {
+		return errors.New("friction store could not be counted")
+	}
+	if mismatches != 0 || reportCount != priorCount {
+		return errors.New("existing friction rows do not match the imported source prefix")
+	}
+	return nil
+}
+
 func importWholeFrictionLine(conn *sql.Conn, data []byte, stats *frictionSourceImportStats) error {
+	return importWholeFrictionLineTo(conn, data, stats, "incoming_reports", "seen_report_ids")
+}
+
+func importWholeFrictionLineTo(conn *sql.Conn, data []byte, stats *frictionSourceImportStats, reportsTable, seenTable string) error {
+	if !((reportsTable == "incoming_reports" && seenTable == "seen_report_ids") || (reportsTable == "prior_reports" && seenTable == "prior_seen_report_ids")) {
+		return errors.New("invalid internal friction import table")
+	}
 	data = []byte(strings.TrimSuffix(strings.TrimSuffix(string(data), "\r"), "\n"))
 	if len(strings.TrimSpace(string(data))) == 0 {
 		return nil
@@ -544,14 +666,14 @@ func importWholeFrictionLine(conn *sql.Conn, data []byte, stats *frictionSourceI
 		return nil
 	}
 	stats.ValidRows++
-	seen, err := conn.ExecContext(context.Background(), "INSERT OR IGNORE INTO seen_report_ids(id) VALUES(?)", report.ID)
+	seen, err := conn.ExecContext(context.Background(), "INSERT OR IGNORE INTO "+seenTable+"(id) VALUES(?)", report.ID)
 	if err != nil {
 		return err
 	}
 	if n, _ := seen.RowsAffected(); n == 0 {
 		stats.Duplicates++
 	}
-	_, err = conn.ExecContext(context.Background(), `INSERT INTO incoming_reports(id,created_at,created_at_ns,status,service,title,intent,details,workaround)
+	_, err = conn.ExecContext(context.Background(), `INSERT INTO `+reportsTable+`(id,created_at,created_at_ns,status,service,title,intent,details,workaround)
 		VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET created_at=excluded.created_at,created_at_ns=excluded.created_at_ns,status=excluded.status,
 		service=excluded.service,title=excluded.title,intent=excluded.intent,details=excluded.details,workaround=excluded.workaround`,
 		report.ID, report.CreatedAt, report.CreatedAtNS, report.Status, report.Service, report.Title, report.Intent, report.Details, report.Workaround)
@@ -640,7 +762,7 @@ func mergeFrictionDispositionRecords(current, incoming map[string]frictionDispos
 
 func importFrictionDispositionsSQLite(stateDir, inputPath string, dryRun bool) (frictionDispositionImportSummary, error) {
 	var summary frictionDispositionImportSummary
-	marked, err := readFrictionStorageMarker(stateDir)
+	_, marked, err := readFrictionStorageMode(stateDir)
 	if err != nil || !marked {
 		return summary, errors.New("SQLite friction store is not enabled")
 	}
@@ -684,6 +806,10 @@ func importFrictionDispositionsSQLite(stateDir, inputPath string, dryRun bool) (
 
 func importFrictionDispositionsSQLiteApply(stateDir, inputPath string, incoming map[string]frictionDisposition) (frictionDispositionImportSummary, error) {
 	var summary frictionDispositionImportSummary
+	marker, marked, err := readFrictionStorageMarkerData(stateDir)
+	if err != nil || !marked || marker.Backend != "sqlite" {
+		return summary, errors.New("SQLite friction store is not enabled")
+	}
 	path := frictionSQLitePath(stateDir)
 	db, err := openFrictionSQLiteFile(path, false)
 	if err != nil {
@@ -691,6 +817,9 @@ func importFrictionDispositionsSQLiteApply(stateDir, inputPath string, incoming 
 	}
 	defer db.Close()
 	if err := verifyFrictionSQLite(db); err != nil {
+		return summary, err
+	}
+	if err := verifyFrictionStoragePair(db, marker); err != nil {
 		return summary, err
 	}
 	conn, err := db.Conn(context.Background())
@@ -733,8 +862,68 @@ func importFrictionDispositionsSQLiteApply(stateDir, inputPath string, incoming 
 	return frictionDispositionImportSummary{Added: counts.Added, Updated: counts.Updated, Unchanged: counts.Unchanged}, nil
 }
 
-func rollbackFrictionSQLite(stateDir string, apply bool) (int, error) {
-	marked, err := readFrictionStorageMarker(stateDir)
+func validateFrictionLegacyRollback(source *sql.DB, reportsPath string) error {
+	if reportsPath == "" {
+		return errors.New("legacy report source is unavailable; refusing rollback")
+	}
+	memory, err := openFrictionMemoryStore()
+	if err != nil {
+		return errors.New("legacy report source could not be checked")
+	}
+	defer memory.Close()
+	if err := copyFrictionSQLiteState(source, memory); err != nil {
+		return errors.New("friction store could not be checked for rollback")
+	}
+	var syncSummary frictionSQLiteImportSummary
+	if err := applyFrictionSQLiteImport(memory, reportsPath, nil, &syncSummary); err != nil {
+		return errors.New("legacy report source does not continue the imported history")
+	}
+	if syncSummary.PendingAppend || syncSummary.Skipped != 0 || syncSummary.DuplicateRows != 0 {
+		return errors.New("legacy report source is partial or changing; refusing rollback")
+	}
+	legacy := readFrictionReports(reportsPath)
+	if legacy.State != "ready" && legacy.State != "empty" {
+		return errors.New("legacy report reader cannot represent the current source; refusing rollback")
+	}
+	legacyReports := make(map[string]frictionReport, len(legacy.Reports))
+	for _, report := range legacy.Reports {
+		legacyReports[report.ID] = report
+	}
+	rows, err := memory.Query(`SELECT id,created_at,status,service,title,intent,details,workaround FROM reports`)
+	if err != nil {
+		return errors.New("legacy report comparison failed")
+	}
+	defer rows.Close()
+	count := 0
+	for rows.Next() {
+		var id, createdAtText string
+		var report frictionReport
+		if err := rows.Scan(&id, &createdAtText, &report.Status, &report.Service, &report.Title, &report.Intent, &report.Details, &report.Workaround); err != nil {
+			return errors.New("legacy report comparison failed")
+		}
+		createdAt, err := time.Parse(time.RFC3339Nano, createdAtText)
+		legacyReport, found := legacyReports[id]
+		if err != nil || !found {
+			return errors.New("legacy report source is missing imported rows; refusing rollback")
+		}
+		report.ID = id
+		report.CreatedAt = createdAt.UTC()
+		if report != legacyReport {
+			return errors.New("legacy report content differs from SQLite; refusing rollback")
+		}
+		count++
+	}
+	if err := rows.Err(); err != nil {
+		return errors.New("legacy report comparison failed")
+	}
+	if count != len(legacyReports) {
+		return errors.New("legacy report source differs from SQLite; refusing rollback")
+	}
+	return nil
+}
+
+func rollbackFrictionSQLite(stateDir, reportsPath string, apply bool) (int, error) {
+	marker, marked, err := readFrictionStorageMode(stateDir)
 	if err != nil || !marked {
 		return 0, errors.New("SQLite friction store is not enabled")
 	}
@@ -743,6 +932,9 @@ func rollbackFrictionSQLite(stateDir string, apply bool) (int, error) {
 		return 0, err
 	}
 	defer store.close()
+	if err := validateFrictionLegacyRollback(store.db, reportsPath); err != nil {
+		return 0, err
+	}
 	conn, err := store.db.Conn(context.Background())
 	if err != nil {
 		return 0, err
@@ -761,11 +953,10 @@ func rollbackFrictionSQLite(stateDir string, apply bool) (int, error) {
 	if err := writeFrictionDispositionFile(stateDir, records); err != nil {
 		return 0, errors.New("friction dispositions could not be replayed")
 	}
-	// The sidecar is fully durable before removing the marker. Once the marker
-	// disappears, legacy readers see the replayed state; the SQLite database is
-	// retained as a rollback checkpoint.
-	if err := removeFrictionStorageMarker(stateDir); err != nil {
-		return 0, errors.New("legacy disposition replay saved but SQLite marker remains")
+	// The sidecar is durable before atomically switching the marker to legacy.
+	// The SQLite database and its identity remain as a rollback checkpoint.
+	if err := writeFrictionStorageMarkerBackend(stateDir, "legacy", marker.StoreID); err != nil {
+		return 0, errors.New("legacy disposition replay saved but storage mode marker remains unchanged")
 	}
 	return len(records), nil
 }

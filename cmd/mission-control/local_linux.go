@@ -54,6 +54,7 @@ func runLocal(args []string) error {
 	apply := false
 	expectedRevision := ""
 	expectedBinarySHA256 := ""
+	expectedStoreID := ""
 	var authorities proxyAuthorityFlags
 	switch action {
 	case "init":
@@ -79,6 +80,7 @@ func runLocal(args []string) error {
 	case "serve-private":
 		flags.StringVar(&expectedRevision, "revision", "", "required clean source revision pin")
 		flags.StringVar(&expectedBinarySHA256, "binary-sha256", "", "required binary checksum pin")
+		flags.StringVar(&expectedStoreID, "store-id", "", "required friction SQLite store identity pin")
 	case "start", "status", "stop", "rollback", "worker":
 	default:
 		return fmt.Errorf("unknown local operation")
@@ -125,13 +127,13 @@ func runLocal(args []string) error {
 		return err
 	}
 	if action == "worker" {
-		return runLocalWorker(root, cfg, false, "", "")
+		return runLocalWorker(root, cfg, false, "", "", "")
 	}
 	if action == "serve-private" {
-		if err := validatePrivateServicePin(cfg, expectedRevision, expectedBinarySHA256); err != nil {
+		if err := validatePrivateServicePin(root, cfg, expectedRevision, expectedBinarySHA256, expectedStoreID); err != nil {
 			return err
 		}
-		return runLocalWorker(root, cfg, true, expectedRevision, expectedBinarySHA256)
+		return runLocalWorker(root, cfg, true, expectedRevision, expectedBinarySHA256, expectedStoreID)
 	}
 	lock, err := localLock(root, "management.lock", false)
 	if err != nil {
@@ -183,7 +185,7 @@ func runLocal(args []string) error {
 		}
 		// The management lock acquired above serializes sidecar read/merge/write
 		// across local importer invocations.
-		marked, markerErr := readFrictionStorageMarker(root)
+		_, marked, markerErr := readFrictionStorageMode(root)
 		if markerErr != nil {
 			return markerErr
 		}
@@ -233,7 +235,7 @@ func runLocal(args []string) error {
 			}
 			defer workerLock.Close()
 		}
-		count, err := rollbackFrictionSQLite(root, apply)
+		count, err := rollbackFrictionSQLite(root, localFrictionReportsPath(), apply)
 		if err != nil {
 			return err
 		}
@@ -247,13 +249,53 @@ func runLocal(args []string) error {
 	return fmt.Errorf("unknown local operation")
 }
 
-func validatePrivateServicePin(cfg localConfig, revision, binarySHA256 string) error {
+func validatePrivateServicePin(root string, cfg localConfig, revision, binarySHA256, storeID string) error {
 	revisionBytes, revisionErr := hex.DecodeString(revision)
 	hashBytes, hashErr := hex.DecodeString(binarySHA256)
-	if revisionErr != nil || len(revisionBytes) != 20 || hashErr != nil || len(hashBytes) != 32 || cfg.Modified || cfg.Revision != revision || cfg.BinarySHA256 != binarySHA256 {
+	if revisionErr != nil || len(revisionBytes) != 20 || hashErr != nil || len(hashBytes) != 32 || !validFrictionStoreID(storeID) || cfg.Modified || cfg.Revision != revision || cfg.BinarySHA256 != binarySHA256 || !hasTailscaleServeAuthority(cfg.ProxyAuthorities) {
 		return fmt.Errorf("private service revision or binary pin mismatch")
 	}
+	marker, marked, err := readFrictionStorageMode(root)
+	if err != nil || !marked || marker.StoreID != storeID {
+		return fmt.Errorf("private service friction store pin mismatch")
+	}
 	return nil
+}
+
+func hasTailscaleServeAuthority(authorities []string) bool {
+	for _, authority := range authorities {
+		if validTailscaleServeAuthority(authority) {
+			return true
+		}
+	}
+	return false
+}
+
+func waitForTailscaleOwnerLogin(ctx context.Context, lookup func() string, retryInterval time.Duration) (string, error) {
+	if lookup == nil || retryInterval <= 0 {
+		return "", errors.New("invalid tailnet identity wait configuration")
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		login := lookup()
+		if validTailscaleLogin(login) {
+			return login, nil
+		}
+		timer := time.NewTimer(retryInterval)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			return "", ctx.Err()
+		case <-timer.C:
+		}
+	}
 }
 
 func printStatus(status localStatus) error {
@@ -437,31 +479,30 @@ func localStop(root string, cfg localConfig) error {
 	return fmt.Errorf("local worker did not stop")
 }
 
-func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRevision, expectedBinarySHA256 string) error {
+func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRevision, expectedBinarySHA256, expectedStoreID string) error {
+	lock, err := localLock(root, "worker.lock", true)
+	if err != nil {
+		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
+	}
+	defer lock.Close()
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 	if err := verifyLocalBinary(root, cfg); err != nil {
 		return err
 	}
 	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
 		return fmt.Errorf("active snapshot invalid; run local rollback")
 	}
-	marked, err := readFrictionStorageMarker(root)
+	readView, closeFrictionReader, marker, marked, err := frictionInboxReaderForLocalState(root, localFrictionReportsPath(), localFrictionDispositionsPath(root))
 	if err != nil {
 		return err
 	}
-	if requireSQLite && (!marked || cfg.Modified || cfg.Revision != expectedRevision || cfg.BinarySHA256 != expectedBinarySHA256) {
+	defer closeFrictionReader()
+	if requireSQLite && (!marked || cfg.Modified || cfg.Revision != expectedRevision || cfg.BinarySHA256 != expectedBinarySHA256 || marker.StoreID != expectedStoreID || !hasTailscaleServeAuthority(cfg.ProxyAuthorities)) {
 		return fmt.Errorf("private service store or release pin mismatch")
 	}
-	var sqliteStore *frictionSQLiteStore
-	if marked {
-		sqliteStore, err = openFrictionSQLite(root, true)
-		if err != nil {
-			return err
-		}
-		defer sqliteStore.close()
-		sqliteStore.reportsPath = localFrictionReportsPath()
-		if sqliteStore.reportsPath == "" {
-			return fmt.Errorf("private friction report source unavailable")
-		}
+	if marked && localFrictionReportsPath() == "" {
+		return fmt.Errorf("private friction report source unavailable")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -478,17 +519,16 @@ func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRe
 	if !os.SameFile(current, pinned) {
 		return fmt.Errorf("worker must be the pinned binary")
 	}
-	lock, err := localLock(root, "worker.lock", true)
-	if err != nil {
-		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
-	}
-	defer lock.Close()
 	ownerLogin := ""
 	if len(cfg.ProxyAuthorities) > 0 {
-		ownerLogin = tailscaleOwnerLogin()
-	}
-	if requireSQLite && len(cfg.ProxyAuthorities) > 0 && !validTailscaleLogin(ownerLogin) {
-		return fmt.Errorf("private service is waiting for the configured tailnet identity")
+		if requireSQLite {
+			ownerLogin, err = waitForTailscaleOwnerLogin(ctx, tailscaleOwnerLogin, 15*time.Second)
+			if err != nil {
+				return fmt.Errorf("private service stopped before tailnet identity became available")
+			}
+		} else {
+			ownerLogin = tailscaleOwnerLogin()
+		}
 	}
 	listener, server, err := newDashboardServerWithLoader(managedSnapshotLoader(root), cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
 	if err != nil {
@@ -518,13 +558,7 @@ func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRe
 	}
 	server.Handler = knowledgeUsageHandler(server.Handler, cfg.KnowledgeUsagePath, cfg.ProxyAuthorities)
 	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
-	if sqliteStore != nil {
-		server.Handler = frictionInboxHandlerWithReader(server.Handler, cfg.ProxyAuthorities, ownerLogin, sqliteStore.readView)
-	} else {
-		server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), localFrictionDispositionsPath(root), cfg.ProxyAuthorities, ownerLogin)
-	}
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+	server.Handler = frictionInboxHandlerWithReader(server.Handler, cfg.ProxyAuthorities, ownerLogin, readView)
 	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}
 	go func() {
 		for {

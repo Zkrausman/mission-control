@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -281,6 +282,151 @@ func TestFrictionSQLiteConcurrentIngestionAndDispositionImport(t *testing.T) {
 	}
 }
 
+func TestFrictionSQLiteSyncRejectsChangedPrefixAndModifiedStoredReports(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	original := syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z") + "\n"
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", original)
+	if _, err := migrateFrictionSQLite(stateDir, reports, filepath.Join(stateDir, frictionDispositionFileName), false); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(reports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaced := strings.Replace(original, "fr-00000001", "fr-00000002", 1)
+	if len(replaced) != len(original) {
+		t.Fatal("replacement fixture changed size")
+	}
+	if err := os.WriteFile(reports, []byte(replaced), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(reports, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncFrictionSQLite(stateDir, reports, false); err == nil {
+		t.Fatal("same-sized replacement source passed the imported-prefix check")
+	}
+	if err := os.WriteFile(reports, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(reports, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	db, err := openFrictionSQLiteFile(frictionSQLitePath(stateDir), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE reports SET title='Modified fixture' WHERE id='fr-00000001'"); err != nil {
+		db.Close()
+		t.Fatal(err)
+	}
+	db.Close()
+	if _, err := syncFrictionSQLite(stateDir, reports, false); err == nil {
+		t.Fatal("modified SQLite report row passed source-prefix comparison")
+	}
+	if err := openFrictionSQLiteQuery(frictionSQLitePath(stateDir), "SELECT title FROM reports WHERE id='fr-00000001'", new(string)); err != nil {
+		t.Fatalf("source mismatch unexpectedly removed or recreated the candidate database: %v", err)
+	}
+}
+
+func TestFrictionSQLiteAppendedDuplicateUpdatesLastValidReport(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	first := syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z") + "\n"
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", first)
+	if _, err := migrateFrictionSQLite(stateDir, reports, filepath.Join(stateDir, frictionDispositionFileName), false); err != nil {
+		t.Fatal(err)
+	}
+	update := strings.Replace(syntheticFrictionJSONL("fr-00000001", "2026-12-15T22:00:00Z"), "Fixture fr-00000001", "Updated fixture", 1) + "\n"
+	if err := os.WriteFile(reports, []byte(first+update), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	result, err := syncFrictionSQLite(stateDir, reports, false)
+	if err != nil || result.ReportsUpdated != 1 || result.DuplicateRows != 1 {
+		t.Fatalf("appended duplicate update summary=%+v err=%v", result, err)
+	}
+	store, err := openFrictionSQLite(stateDir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.reportsPath = reports
+	view := store.readView("all", frictionCursor{}, frictionInboxFilter{})
+	store.close()
+	if view.Count != 1 || view.Reports[0].Title != "Updated fixture" || view.State != "partial" {
+		t.Fatalf("last valid append was not selected: %+v", view)
+	}
+}
+
+func TestFrictionSQLiteWrongStoreAndLostMarkerFailClosed(t *testing.T) {
+	sourceDir := privateFrictionTestDir(t)
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z")+"\n")
+	stateA := privateFrictionTestDir(t)
+	stateB := privateFrictionTestDir(t)
+	sidecarA := writeFrictionFixture(t, stateA, frictionDispositionFileName,
+		`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"tracked_in_linear","reference":"FLEET-999999","verified":true}]}`)
+	sidecarB := writeFrictionFixture(t, stateB, frictionDispositionFileName,
+		`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"no_action_needed"}]}`)
+	if _, err := migrateFrictionSQLite(stateA, reports, sidecarA, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrateFrictionSQLite(stateB, reports, sidecarB, false); err != nil {
+		t.Fatal(err)
+	}
+	markerA, _, err := readFrictionStorageMarkerData(stateA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sidecarA, []byte(`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"no_action_needed"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reader, closeReader, _, marked, err := frictionInboxReaderForLocalState(stateA, reports, sidecarA)
+	if err != nil || !marked {
+		t.Fatalf("marked SQLite view selection failed: marked=%t err=%v", marked, err)
+	}
+	view := reader("triage", frictionCursor{}, frictionInboxFilter{})
+	closeReader()
+	if view.State != "empty" || view.Count != 0 {
+		t.Fatalf("marked state fell back to the stale legacy sidecar: %+v", view)
+	}
+	markerBBytes, err := os.ReadFile(filepath.Join(stateB, frictionStorageMarkerName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	databaseB, err := os.ReadFile(frictionSQLitePath(stateB))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(frictionSQLitePath(stateA), databaseB, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openFrictionSQLite(stateA, true); err == nil {
+		t.Fatal("a same-schema database with a different disposition store identity opened")
+	}
+	if err := os.WriteFile(frictionSQLitePath(stateA), databaseB, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stateA, frictionStorageMarkerName), markerBBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64)}
+	if err := validatePrivateServicePin(stateA, cfg, cfg.Revision, cfg.BinarySHA256, markerA.StoreID); err == nil {
+		t.Fatal("service accepted a different marker/database pair than its rendered store pin")
+	}
+	if err := os.Remove(filepath.Join(stateA, frictionStorageMarkerName)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, err := frictionInboxReaderForLocalState(stateA, reports, sidecarA); err == nil {
+		t.Fatal("missing marker silently selected stale legacy sidecar")
+	}
+	if _, _, err := readFrictionStorageMode(stateA); err == nil {
+		t.Fatal("missing marker with a retained database did not fail closed")
+	}
+	if _, err := importFrictionDispositionsSQLite(stateA, sidecarB, false); err == nil {
+		t.Fatal("disposition import silently returned to the stale sidecar")
+	}
+}
+
 func TestFrictionSQLiteRollbackReplaysUnmatchedDispositionsBeforeLegacyFallback(t *testing.T) {
 	stateDir := privateFrictionTestDir(t)
 	sourceDir := privateFrictionTestDir(t)
@@ -290,18 +436,22 @@ func TestFrictionSQLiteRollbackReplaysUnmatchedDispositionsBeforeLegacyFallback(
 	if _, err := migrateFrictionSQLite(stateDir, reports, sidecar, false); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := rollbackFrictionSQLite(stateDir, false); err != nil || count != 1 {
+	if count, err := rollbackFrictionSQLite(stateDir, reports, false); err != nil || count != 1 {
 		t.Fatalf("rollback preview count=%d err=%v", count, err)
 	}
 	marked, err := readFrictionStorageMarker(stateDir)
 	if err != nil || !marked {
 		t.Fatalf("preview changed mode: marked=%t err=%v", marked, err)
 	}
-	if count, err := rollbackFrictionSQLite(stateDir, true); err != nil || count != 1 {
+	if count, err := rollbackFrictionSQLite(stateDir, reports, true); err != nil || count != 1 {
 		t.Fatalf("rollback replay count=%d err=%v", count, err)
 	}
 	if marked, err := readFrictionStorageMarker(stateDir); err != nil || marked {
 		t.Fatalf("rollback did not switch to legacy mode: marked=%t err=%v", marked, err)
+	}
+	modeMarker, present, err := readFrictionStorageMarkerData(stateDir)
+	if err != nil || !present || modeMarker.Backend != "legacy" {
+		t.Fatalf("rollback did not retain an explicit legacy mode marker: marker=%+v present=%t err=%v", modeMarker, present, err)
 	}
 	legacy, err := os.ReadFile(sidecar)
 	var replay frictionDispositionFile
@@ -314,6 +464,70 @@ func TestFrictionSQLiteRollbackReplaysUnmatchedDispositionsBeforeLegacyFallback(
 	}
 	if _, err := os.Stat(frictionSQLitePath(stateDir)); err != nil {
 		t.Fatalf("rollback discarded SQLite checkpoint: %v", err)
+	}
+	if _, err := migrateFrictionSQLite(stateDir, reports, sidecar, false); err != nil {
+		t.Fatalf("cutover could not be repeated from the replayed legacy mode: %v", err)
+	}
+	if marked, err := readFrictionStorageMarker(stateDir); err != nil || !marked {
+		t.Fatalf("repeat cutover did not reactivate SQLite: marked=%t err=%v", marked, err)
+	}
+}
+
+func TestFrictionSQLiteRollbackPreservesAppendedReportAndOutcome(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	first := syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z") + "\n"
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", first)
+	sidecar := filepath.Join(stateDir, frictionDispositionFileName)
+	if _, err := migrateFrictionSQLite(stateDir, reports, sidecar, false); err != nil {
+		t.Fatal(err)
+	}
+	second := syntheticFrictionJSONL("fr-00000002", "2026-12-15T22:00:00Z") + "\n"
+	if err := os.WriteFile(reports, []byte(first+second), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncFrictionSQLite(stateDir, reports, false); err != nil {
+		t.Fatal(err)
+	}
+	outcome := writeFrictionFixture(t, sourceDir, "outcome.json",
+		`{"version":1,"dispositions":[{"report_id":"fr-00000002","disposition":"resolved","reference":"0123456789abcdef0123456789abcdef01234567","verified":true}]}`)
+	if _, err := importFrictionDispositionsSQLite(stateDir, outcome, false); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := rollbackFrictionSQLite(stateDir, reports, false); err != nil || count != 1 {
+		t.Fatalf("rollback preview count=%d err=%v", count, err)
+	}
+	if count, err := rollbackFrictionSQLite(stateDir, reports, true); err != nil || count != 1 {
+		t.Fatalf("rollback apply count=%d err=%v", count, err)
+	}
+	if marked, err := readFrictionStorageMarker(stateDir); err != nil || marked {
+		t.Fatalf("rollback did not switch to legacy reader: marked=%t err=%v", marked, err)
+	}
+	view := readFrictionInboxView(reports, sidecar, "all", frictionCursor{})
+	if view.State != "ready" || view.Count != 2 || view.Reports[0].ID != "fr-00000002" || view.Reports[0].Disposition != "resolved" {
+		t.Fatalf("post-cutover report or outcome was lost on rollback: %+v", view)
+	}
+	data, err := os.ReadFile(reports)
+	if err != nil || string(data) != first+second {
+		t.Fatalf("rollback changed the append-only source: %v", err)
+	}
+}
+
+func TestFrictionSQLiteRollbackRefusesStaleLegacySource(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z")+"\n")
+	if _, err := migrateFrictionSQLite(stateDir, reports, filepath.Join(stateDir, frictionDispositionFileName), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(reports); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rollbackFrictionSQLite(stateDir, reports, false); err == nil {
+		t.Fatal("rollback accepted a missing append-only source")
+	}
+	if marked, err := readFrictionStorageMarker(stateDir); err != nil || !marked {
+		t.Fatalf("failed rollback removed the SQLite marker: marked=%t err=%v", marked, err)
 	}
 }
 
@@ -357,7 +571,11 @@ func TestFrictionSQLiteReadOnlyHandlerPreservesGETOnlyAndSanitizedShape(t *testi
 
 func TestFrictionSQLiteMissingMarkedStoreFailsClosed(t *testing.T) {
 	stateDir := privateFrictionTestDir(t)
-	if err := writeFrictionStorageMarker(stateDir); err != nil {
+	storeID, err := newFrictionStoreID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFrictionStorageMarker(stateDir, storeID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := openFrictionSQLite(stateDir, true); err == nil {
@@ -448,6 +666,7 @@ func TestFrictionSQLiteSystemdUnitPinsReleaseAndDoesNotMigrateAtStartup(t *testi
 		"local serve-private",
 		"--revision=@REVISION@",
 		"--binary-sha256=@BINARY_SHA256@",
+		"--store-id=@STORE_ID@",
 		"Restart=on-failure",
 		"KillSignal=SIGTERM",
 		"UMask=0077",
@@ -492,8 +711,18 @@ func TestFrictionSQLiteCliSummaryContainsCountsOnly(t *testing.T) {
 }
 
 func TestFrictionSQLiteRequiredServicePin(t *testing.T) {
-	good := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64)}
-	if err := validatePrivateServicePin(good, good.Revision, good.BinarySHA256); err != nil {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z")+"\n")
+	if _, err := migrateFrictionSQLite(stateDir, reports, filepath.Join(stateDir, frictionDispositionFileName), false); err != nil {
+		t.Fatal(err)
+	}
+	marker, marked, err := readFrictionStorageMarkerData(stateDir)
+	if err != nil || !marked {
+		t.Fatalf("missing store marker: marked=%t err=%v", marked, err)
+	}
+	good := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64), ProxyAuthorities: []string{"dashboard.example.ts.net:8443"}}
+	if err := validatePrivateServicePin(stateDir, good, good.Revision, good.BinarySHA256, marker.StoreID); err != nil {
 		t.Fatalf("valid service pin rejected: %v", err)
 	}
 	for _, test := range []struct {
@@ -501,14 +730,17 @@ func TestFrictionSQLiteRequiredServicePin(t *testing.T) {
 		config   localConfig
 		revision string
 		hash     string
+		storeID  string
 	}{
-		{name: "revision mismatch", config: good, revision: strings.Repeat("c", 40), hash: good.BinarySHA256},
-		{name: "hash mismatch", config: good, revision: good.Revision, hash: strings.Repeat("d", 64)},
-		{name: "modified source", config: localConfig{Revision: good.Revision, BinarySHA256: good.BinarySHA256, Modified: true}, revision: good.Revision, hash: good.BinarySHA256},
-		{name: "unknown revision", config: localConfig{Revision: "unknown", BinarySHA256: good.BinarySHA256}, revision: "unknown", hash: good.BinarySHA256},
+		{name: "revision mismatch", config: good, revision: strings.Repeat("c", 40), hash: good.BinarySHA256, storeID: marker.StoreID},
+		{name: "hash mismatch", config: good, revision: good.Revision, hash: strings.Repeat("d", 64), storeID: marker.StoreID},
+		{name: "store mismatch", config: good, revision: good.Revision, hash: good.BinarySHA256, storeID: strings.Repeat("c", 64)},
+		{name: "modified source", config: localConfig{Revision: good.Revision, BinarySHA256: good.BinarySHA256, ProxyAuthorities: good.ProxyAuthorities, Modified: true}, revision: good.Revision, hash: good.BinarySHA256, storeID: marker.StoreID},
+		{name: "unknown revision", config: localConfig{Revision: "unknown", BinarySHA256: good.BinarySHA256, ProxyAuthorities: good.ProxyAuthorities}, revision: "unknown", hash: good.BinarySHA256, storeID: marker.StoreID},
+		{name: "non-tailnet authority", config: localConfig{Revision: good.Revision, BinarySHA256: good.BinarySHA256, ProxyAuthorities: []string{"localhost:8443"}}, revision: good.Revision, hash: good.BinarySHA256, storeID: marker.StoreID},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if err := validatePrivateServicePin(test.config, test.revision, test.hash); err == nil {
+			if err := validatePrivateServicePin(stateDir, test.config, test.revision, test.hash, test.storeID); err == nil {
 				t.Fatal("invalid service pin accepted")
 			}
 		})
@@ -538,5 +770,27 @@ func TestFrictionStoreSwitchHoldsWorkerLifetimeLock(t *testing.T) {
 	defer storeLock.Close()
 	if _, err := localLock(stateDir, "worker.lock", true); err == nil {
 		t.Fatal("worker startup could acquire its lifetime lock during a store switch")
+	}
+}
+
+func TestPrivateServiceWaitsForTailnetIdentityAndCanStop(t *testing.T) {
+	calls := 0
+	login, err := waitForTailscaleOwnerLogin(context.Background(), func() string {
+		calls++
+		if calls == 1 {
+			return ""
+		}
+		return "owner@example.test"
+	}, time.Millisecond)
+	if err != nil || login != "owner@example.test" || calls != 2 {
+		t.Fatalf("tailnet identity retry login=%q calls=%d err=%v", login, calls, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		cancel()
+	}()
+	if _, err := waitForTailscaleOwnerLogin(ctx, func() string { return "" }, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Fatalf("tailnet identity wait did not stop on SIGTERM context: %v", err)
 	}
 }

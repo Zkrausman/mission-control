@@ -9,7 +9,7 @@ StartLimitBurst=5
 Type=simple
 Environment=HOME=%h
 WorkingDirectory=%h
-ExecStart=%h/.local/state/mission-control/mission-control local serve-private --state-dir=%h/.local/state/mission-control --revision=@REVISION@ --binary-sha256=@BINARY_SHA256@
+ExecStart=%h/.local/state/mission-control/mission-control local serve-private --state-dir=%h/.local/state/mission-control --revision=@REVISION@ --binary-sha256=@BINARY_SHA256@ --store-id=@STORE_ID@
 Restart=on-failure
 RestartSec=5s
 KillSignal=SIGTERM
