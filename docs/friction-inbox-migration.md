@@ -36,13 +36,25 @@ For the first apply, stop the running worker before running the same command
 without `--dry-run`. The CLI acquires the worker lifetime lock exclusively and
 holds it through the store switch, so the managed or direct systemd entry point
 cannot start against the old store during marker installation. The report file
-is opened as a stable prefix; if it grows during import, the source is marked
-partial and the next explicit sync catches up. A missing or shortened source
-after it has been imported fails closed. The SQLite transaction commits before
-the private storage marker is atomically installed. A crash before the marker
-leaves the legacy reader active; rerunning the migration reconciles the source
-and sidecar. A marked but missing or corrupt database is unavailable; the
-server does not fall back to stale JSONL/sidecar reads.
+is opened as a stable prefix. If it grows during the scan and the captured
+prefix ends with an unterminated record, the SQLite transaction aborts without
+advancing its checkpoint; retry sync after the append completes. If growth is
+observed after a complete-line snapshot, the import commits only that prefix as
+partial/pending, and the next explicit sync catches up. A later append is also
+detected by the GET freshness check. The append-only report writer is not
+paused by the worker lock. A missing or shortened source after it has been
+imported fails closed.
+
+The SQLite transaction commits before the database file is linked into place;
+the private storage marker is then installed atomically. These filesystem steps
+are not one atomic operation. A crash after the database link but before the
+marker leaves an unmarked SQLite store, so the server fails closed instead of
+selecting the legacy reader. Keep the worker stopped and rerun migration to
+validate and reconcile the existing store with the current source and sidecar
+before installing the marker. If that validation fails, preserve the store and
+inputs and do not start the legacy reader. A marked but missing or corrupt
+database is also unavailable; the server does not fall back to stale JSONL or
+sidecar reads.
 
 After cutover, the read-only GET compares the append-only source's current
 size and modification time with the last imported checkpoint. If the source
