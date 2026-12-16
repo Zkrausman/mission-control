@@ -515,17 +515,6 @@ func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRe
 	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
 		return fmt.Errorf("active snapshot invalid; run local rollback")
 	}
-	readView, closeFrictionReader, marker, marked, err := frictionInboxReaderForLocalState(root, localFrictionReportsPath(), localFrictionDispositionsPath(root))
-	if err != nil {
-		return err
-	}
-	defer closeFrictionReader()
-	if requireSQLite && (!marked || cfg.Modified || cfg.Revision != expectedRevision || cfg.BinarySHA256 != expectedBinarySHA256 || marker.StoreID != expectedStoreID || !hasTailscaleServeAuthority(cfg.ProxyAuthorities)) {
-		return fmt.Errorf("private service store or release pin mismatch")
-	}
-	if marked && localFrictionReportsPath() == "" {
-		return fmt.Errorf("private friction report source unavailable")
-	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -551,6 +540,22 @@ func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRe
 		} else {
 			ownerLogin = tailscaleOwnerLogin()
 		}
+	}
+	if autoSyncFriction {
+		if err := recoverPrivateFrictionStore(ctx, root, expectedStoreID); err != nil {
+			return err
+		}
+	}
+	readView, closeFrictionReader, marker, marked, err := frictionInboxReaderForLocalState(root, localFrictionReportsPath(), localFrictionDispositionsPath(root))
+	if err != nil {
+		return err
+	}
+	defer closeFrictionReader()
+	if requireSQLite && (!marked || cfg.Modified || cfg.Revision != expectedRevision || cfg.BinarySHA256 != expectedBinarySHA256 || marker.StoreID != expectedStoreID || !hasTailscaleServeAuthority(cfg.ProxyAuthorities)) {
+		return fmt.Errorf("private service store or release pin mismatch")
+	}
+	if marked && localFrictionReportsPath() == "" {
+		return fmt.Errorf("private friction report source unavailable")
 	}
 	listener, server, err := newDashboardServerWithLoader(managedSnapshotLoader(root), cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
 	if err != nil {

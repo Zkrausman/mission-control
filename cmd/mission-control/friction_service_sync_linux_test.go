@@ -5,7 +5,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,6 +47,70 @@ func TestPrivateSystemServicePinsAndOfflineUnit(t *testing.T) {
 		if strings.Contains(text, forbidden) {
 			t.Errorf("unit contains %q", forbidden)
 		}
+	}
+}
+
+// The child exits without closing SQLite, simulating a process loss after
+// dirty pages have spilled to the rollback journal.
+func TestFrictionServiceHotJournalHelper(t *testing.T) {
+	root := os.Getenv("MC_SYNTHETIC_HOT_JOURNAL")
+	if root == "" {
+		return
+	}
+	db, err := openFrictionSQLiteFile(frictionSQLitePath(root), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{"PRAGMA cache_size=8", "PRAGMA cache_spill=ON", "BEGIN IMMEDIATE", "UPDATE reports SET details=printf('%04096d', 1)"} {
+		if _, err := db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Exit(0)
+}
+
+func TestFrictionServiceRecoversHotJournalBeforeReadOnlyOpen(t *testing.T) {
+	state, sourceDir := privateFrictionTestDir(t), privateFrictionTestDir(t)
+	var source strings.Builder
+	for i := 1; i <= 100; i++ {
+		source.WriteString(syntheticFrictionJSONL(fmt.Sprintf("fr-%08x", i), "2026-12-15T20:00:00Z") + "\n")
+	}
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", source.String())
+	if _, err := migrateFrictionSQLite(state, reports, filepath.Join(state, frictionDispositionFileName), false); err != nil {
+		t.Fatal(err)
+	}
+	marker, marked, err := readFrictionStorageMarkerData(state)
+	if err != nil || !marked {
+		t.Fatal("missing synthetic marker", err)
+	}
+	child := exec.Command(os.Args[0], "-test.run=^TestFrictionServiceHotJournalHelper$")
+	child.Env = append(os.Environ(), "MC_SYNTHETIC_HOT_JOURNAL="+state)
+	if output, err := child.CombinedOutput(); err != nil {
+		t.Fatalf("synthetic interrupted writer: %v %s", err, output)
+	}
+	journal := frictionSQLitePath(state) + "-journal"
+	header, err := os.ReadFile(journal)
+	if err != nil || len(header) < 8 || string(header[:8]) != "\xd9\xd5\x05\xf9\x20\xa1\x63\xd7" {
+		t.Fatal("synthetic writer did not leave a hot journal", err)
+	}
+	if err := recoverPrivateFrictionStore(context.Background(), state, strings.Repeat("a", 64)); err == nil {
+		t.Fatal("recovery accepted an incorrect store pin")
+	}
+	if _, err := os.Stat(journal); err != nil {
+		t.Fatal("incorrect pin changed the journal", err)
+	}
+	if err := recoverPrivateFrictionStore(context.Background(), state, marker.StoreID); err != nil {
+		t.Fatal("pinned recovery failed", err)
+	}
+	store, err := openFrictionSQLite(state, true)
+	if err != nil {
+		t.Fatal("read-only open after recovery failed", err)
+	}
+	defer store.close()
+	store.reportsPath = reports
+	view := store.readView("all", frictionCursor{}, frictionInboxFilter{})
+	if view.State != "ready" || view.Count != 100 || view.Reports[0].Details != "Synthetic only" {
+		t.Fatalf("interrupted changes survived recovery: state=%s count=%d", view.State, view.Count)
 	}
 }
 

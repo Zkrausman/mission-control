@@ -138,6 +138,17 @@ therefore takes the next poll plus the scan/transaction time under normal
 conditions, and longer on retry or an overloaded host. A missing source or
 invalid prefix fails closed. No report or disposition source is rewritten.
 Local disposition imports remain explicit and serialize with SQLite writes.
+The visible, unlocked inbox checks the GET endpoint every 15 seconds. If a
+report detail has focus, is expanded, or the operator has loaded more pages,
+it announces changed results and leaves the displayed page in place until
+Refresh is selected. Hidden, offline and locked views stop polling and clear
+their reports. Normal screen visibility adds up to one browser polling interval
+after the server sync; background tabs and retries can take longer.
+
+On startup the service opens only the pinned existing SQLite store read/write
+to allow SQLite to recover a hot rollback journal before the read-only reader
+opens it. A mismatched marker or store fails closed. This recovery never
+creates or migrates a store.
 
 ### Installation and rollback (administrator action)
 

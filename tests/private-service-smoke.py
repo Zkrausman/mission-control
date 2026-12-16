@@ -126,13 +126,32 @@ with tempfile.TemporaryDirectory(prefix="mc476-") as directory:
         return subprocess.Popen([str(state / "mission-control"), "local", "serve-private", "--state-dir", str(state), *pin],
                                 env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    def leave_hot_journal():
+        # An interrupted synthetic writer leaves dirty pages in a rollback
+        # journal. The next real service entry point must recover them first.
+        script = """import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute('PRAGMA cache_size=2')
+db.execute('PRAGMA cache_spill=ON')
+db.execute('BEGIN IMMEDIATE')
+db.execute(\"UPDATE reports SET details=printf('%0200000d', 1)\")
+os._exit(0)
+"""
+        database = state / "friction-inbox.sqlite"
+        subprocess.run([sys.executable, "-B", "-c", script, str(database)], check=True, timeout=10)
+        journal = Path(str(database) + "-journal")
+        with journal.open("rb") as stream:
+            assert stream.read(8) == bytes.fromhex("d9d505f920a163d7"), "no synthetic hot journal"
+
     process = start()
     try:
         wait_for(lambda view: view["state"] == "ready" and view["count"] == 1, process)
         assert_private_get_only()
+        append_started = time.monotonic()
         with source.open("a") as stream:
             stream.write(report(2))
         wait_for(lambda view: view["state"] == "ready" and view["count"] == 2, process)
+        append_ms = round((time.monotonic() - append_started) * 1000)
         disposition = base / "dispositions.json"
         disposition.write_text(json.dumps({"version": 1, "dispositions": [
             {"report_id": "fr-00000002", "disposition": "no_action_needed"}]}))
@@ -142,11 +161,13 @@ with tempfile.TemporaryDirectory(prefix="mc476-") as directory:
         restart_started = time.monotonic()
         process.send_signal(signal.SIGTERM)
         assert process.wait(timeout=10) == 0
+        leave_hot_journal()
         process = start()
         wait_for(lambda view: view["state"] == "ready" and view["count"] == 2 and
                  any(row.get("disposition") == "no_action_needed" for row in view["reports"]), process)
         restart_ms = round((time.monotonic() - restart_started) * 1000)
-        print("PASS: offline unit parse, pin rejection, synthetic append sync, disposition, SIGTERM and restart")
+        print("PASS: offline unit parse, pin rejection, synthetic append sync, disposition, SIGTERM and hot-journal restart")
+        print(f"Synthetic append-to-API: {append_ms} ms (includes polling)")
         print(f"Synthetic stop-to-ready: {restart_ms} ms (includes polling; no systemd or boot timing)")
     finally:
         if process.poll() is None:

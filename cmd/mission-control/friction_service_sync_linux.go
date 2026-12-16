@@ -97,6 +97,26 @@ type frictionServiceSync struct {
 	done chan struct{}
 }
 
+// A crash may leave a hot rollback journal. SQLite must open the already
+// provisioned, marker-pinned database read/write to recover it before the
+// dashboard opens its read-only connection. Never create or migrate a store.
+func recoverPrivateFrictionStore(ctx context.Context, root, storeID string) error {
+	marker, marked, err := readFrictionStorageMarkerData(root)
+	if err != nil || !marked || marker.Backend != "sqlite" || !validFrictionStoreID(storeID) || marker.StoreID != storeID {
+		return errors.New("private friction store pin mismatch")
+	}
+	store, err := openFrictionSQLiteContext(ctx, root, false)
+	if err != nil {
+		return errors.New("private friction store recovery failed")
+	}
+	defer store.close()
+	var actual string
+	if err := store.db.QueryRowContext(ctx, "SELECT value FROM metadata WHERE key='store_id'").Scan(&actual); err != nil || actual != storeID {
+		return errors.New("private friction store recovery pin mismatch")
+	}
+	return nil
+}
+
 func startFrictionServiceSync(ctx context.Context, root, reports, storeID string) *frictionServiceSync {
 	tracker := &frictionSyncTracker{
 		source: func() (frictionSourceStamp, error) { return frictionSourceStampAt(reports) },

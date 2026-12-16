@@ -23,15 +23,17 @@ const report=(id="fr-1234abcd",extra={})=>({id,created_at:"2026-12-14T16:30:00Z"
 function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,source_pending,dispositions_state="empty",has_more=false,next_cursor}={}){
  return {state,view,count:reports.length,skipped,omitted,...(source_pending===undefined?{}:{source_pending}),dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
 }
-function harness({fetcher,navigatorRef={onLine:true}}){
+function harness({fetcher,navigatorRef={onLine:true},timers=false}){
  const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-service-filters","friction-filter-workaround","friction-more"];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
  for(const service of ["","Gelt","Brain","Earn Lab"]){const chip=new Element("button");chip.dataset.frictionService=service;elements["friction-service-filters"].append(chip)}
  const documentHandlers={};
  const documentRef={visibilityState:"visible",getElementById:id=>elements[id],createElement:tag=>new Element(tag),addEventListener:(name,handler)=>{documentHandlers[name]=handler}};
- const handlers={};const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
+ const handlers={},pendingTimers=new Map();let nextTimer=0;
+ const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
+ if(timers){windowRef.setTimeout=(handler,delay)=>{const id=++nextTimer;pendingTimers.set(id,{handler,delay});return id};windowRef.clearTimeout=id=>pendingTimers.delete(id)}
  const inbox=createFrictionInbox({documentRef,windowRef,navigatorRef,fetcher,MutationObserverRef:null});
- return {elements,handlers,documentHandlers,documentRef,inbox,navigatorRef};
+ return {elements,handlers,documentHandlers,documentRef,inbox,navigatorRef,pendingTimers};
 }
 function allNodes(root){return [root,...root.children.flatMap(allNodes)]}
 
@@ -242,6 +244,41 @@ test("a late report response cannot refill the inbox after the page is hidden",a
  resolveResponse({ok:true,json:async()=>payload([report("fr-1234abcd",{title:"Late fixture"})])});
  await pending;assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/No cached/);
+});
+
+test("visible inbox polls for new reports, preserves open details, and stops on hide",async()=>{
+ let rows=[report("fr-00000001")],calls=0;
+ const app=harness({timers:true,fetcher:async()=>{calls++;return {ok:true,json:async()=>payload(rows)}}});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(app.elements["friction-reports"].children.length,1);
+ const poll=async()=>{assert.equal(app.pendingTimers.size,1);const [id,{handler,delay}]=app.pendingTimers.entries().next().value;assert.equal(delay,15000);app.pendingTimers.delete(id);await handler()};
+ rows=[report("fr-00000002"),...rows];
+ await poll();assert.equal(calls,2);assert.equal(app.elements["friction-reports"].children.length,2);
+ const list=app.elements["friction-reports"],existing=list.children[0];
+ list.querySelector=selector=>selector==="details[open]"?{}:null;
+ rows=[report("fr-00000003"),...rows];
+ await poll();assert.equal(list.children[0],existing,"quiet refresh must preserve expanded details");
+ assert.match(app.elements["friction-status"].textContent,/New inbox results are available/);
+ await app.inbox.refresh();assert.equal(list.children.length,3,"explicit refresh adopts new results");
+ app.documentRef.visibilityState="hidden";app.documentHandlers.visibilitychange();
+ assert.equal(app.pendingTimers.size,0);assert.equal(list.children.length,0);
+ assert.match(app.elements["friction-status"].textContent,/No cached/);
+});
+
+test("background refresh cannot replace a later filter or refill a locked view",async()=>{
+ let pending,calls=0;
+ const app=harness({timers:true,fetcher:async url=>{
+  calls++;if(calls===2)return new Promise(resolve=>{pending=resolve});
+  return {ok:true,json:async()=>payload([report()],{view:url.includes("view=all")?"all":"triage"})};
+ }});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));
+ const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);
+ const polling=handler();await Promise.resolve();
+ await app.elements["friction-view-all"].handlers.click();
+ pending({ok:true,json:async()=>payload([report("fr-00000009")])});await polling;
+ assert.equal(app.elements["friction-view-all"].getAttribute("aria-pressed"),"true");
+ assert.ok(!allNodes(app.elements["friction-reports"]).some(node=>node.textContent==="fr-00000009"));
+ app.inbox.stop();assert.equal(app.elements["friction-reports"].children.length,0);
 });
 
 test("dashboard links the read-only panel without adding it to offline caches or write controls",()=>{
