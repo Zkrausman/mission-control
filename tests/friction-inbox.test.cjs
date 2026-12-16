@@ -181,6 +181,18 @@ test("an unavailable later page clears accumulated rows in triage and history",a
  }
 });
 
+test("polling restores the first page after an unavailable later page",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ const app=harness({timers:true,fetcher:async url=>({ok:true,json:async()=>url.includes("cursor=")?payload([],{state:"unavailable"}):payload(first,{has_more:true,next_cursor:"page_cursor"})})});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(app.elements["friction-reports"].children.length,100);
+ await app.inbox.loadMore();assert.equal(app.elements["friction-reports"].children.length,0);
+ const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);await handler();
+ assert.equal(app.elements["friction-reports"].children.length,100);
+ assert.match(app.elements["friction-status"].textContent,/100 reports needing triage/);
+ app.inbox.stop();
+});
+
 test("partial or unavailable disposition data stays visible and never implies caught up",async()=>{
  const row=report(),app=harness({fetcher:async()=>({ok:true,json:async()=>payload([row],{state:"partial",omitted:1,dispositions_state:"unavailable"})})});
  await app.inbox.refresh();

@@ -150,9 +150,10 @@
      return;
     }
     const lostFocus=value.state==="unavailable"&&list.contains?.(documentRef.activeElement);
-    if(value.state==="unavailable")reports=[];
+    if(value.state==="unavailable"){reports=[];paged=false;fingerprint=nextFingerprint}
     else if(append){const unique=new Map(reports.map(report=>[report.id,report]));for(const report of value.reports)unique.set(report.id,report);reports=Array.from(unique.values())}else reports=value.reports;
-    if(append)paged=true;else{fingerprint=nextFingerprint;paged=false}
+    if(value.state==="unavailable"){fingerprint=nextFingerprint;paged=false}
+    else if(append)paged=true;else{fingerprint=nextFingerprint;paged=false}
     lastValue=value;notice=false;
     nextCursor=value.next_cursor||"";hasMore=value.has_more;
     renderReports();renderStatus(value);
