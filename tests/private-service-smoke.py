@@ -139,12 +139,15 @@ with tempfile.TemporaryDirectory(prefix="mc476-") as directory:
         disposition.chmod(0o600)
         local("import-dispositions", "--file", str(disposition))
         wait_for(lambda view: any(row.get("disposition") == "no_action_needed" for row in view["reports"]), process)
+        restart_started = time.monotonic()
         process.send_signal(signal.SIGTERM)
         assert process.wait(timeout=10) == 0
         process = start()
         wait_for(lambda view: view["state"] == "ready" and view["count"] == 2 and
                  any(row.get("disposition") == "no_action_needed" for row in view["reports"]), process)
+        restart_ms = round((time.monotonic() - restart_started) * 1000)
         print("PASS: offline unit parse, pin rejection, synthetic append sync, disposition, SIGTERM and restart")
+        print(f"Synthetic stop-to-ready: {restart_ms} ms (includes polling; no systemd or boot timing)")
     finally:
         if process.poll() is None:
             process.terminate()

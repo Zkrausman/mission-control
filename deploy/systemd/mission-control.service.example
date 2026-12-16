@@ -1,6 +1,6 @@
 [Unit]
 Description=Mission Control private friction dashboard
-After=network-online.target tailscaled.service
+After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=60
 StartLimitBurst=5
