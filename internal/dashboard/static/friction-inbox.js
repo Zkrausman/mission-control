@@ -90,11 +90,12 @@
   function validPayload(value){
    const count=value?.reports?.length,skipped=value?.skipped??0,omitted=value?.omitted??0;
    const counters=Number.isInteger(skipped)&&skipped>=0&&Number.isInteger(omitted)&&omitted>=0;
+   const sourcePending=value?.source_pending??false,pendingShape=value?.source_pending===undefined||typeof value.source_pending==="boolean";
    const dispositions=["ready","empty","unavailable"].includes(value?.dispositions_state);
-   const partialReason=skipped+omitted>0||value?.dispositions_state==="unavailable";
+   const partialReason=skipped+omitted>0||value?.dispositions_state==="unavailable"||sourcePending;
    const cursorOK=value?.next_cursor===undefined||typeof value.next_cursor==="string"&&value.next_cursor.length<=256&&/^[A-Za-z0-9_-]*$/.test(value.next_cursor);
    const rowsOK=value&&Array.isArray(value.reports)&&count<=100&&value.reports.every(validReport);
-   return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&count===100)&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
+   return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&pendingShape&&(!sourcePending||value.state==="partial")&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&count===100)&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
   }
   function renderReports(){clear();for(const report of reports)list.append(reportCard(report))}
   function renderStatus(value){
@@ -107,6 +108,7 @@
     if(value.skipped)messages.push(value.skipped+" malformed entr"+(value.skipped===1?"y was":"ies were")+" skipped");
     if(value.omitted)messages.push(value.omitted+" older or over-limit report"+(value.omitted===1?" was":"s were")+" omitted");
     if(value.dispositions_state==="unavailable")messages.push("disposition ledger unavailable; no reports were filtered from triage");
+    if(value.source_pending)messages.push("local report source changed since SQLite sync; new or updated entries may be missing");
     status.textContent="Partial source. Showing "+count+" "+subject+(messages.length?"; "+messages.join("; "):"")+". This view may be incomplete.";
     status.className="section-note friction-state friction-warning";return;
    }

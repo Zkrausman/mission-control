@@ -51,3 +51,5 @@ The dashboard performs only GET requests for these views. It does not write disp
 ## Bounds and incomplete input
 
 The reader limits the source to 2 MiB, 2,000 lines, and 16 KiB per line; each response contains at most 100 reports. Triage filtering and the sidecar join happen before that 100-report page limit, so an older untriaged report can still appear when newer reports have dispositions. Cursor pagination keeps both views bounded. Malformed lines and lines omitted beyond the 2,000-line scan limit are labeled partial. A file over the byte limit or a source that cannot be read is labeled unavailable. Neither state should be read as a complete triage count or an empty inbox.
+
+The proposed whole-source SQLite migration and recovery procedure is documented in [Friction inbox SQLite migration](friction-inbox-migration.md). The migration reader is separate from these UI limits; the legacy JSONL reader remains active until an explicit successful cutover.

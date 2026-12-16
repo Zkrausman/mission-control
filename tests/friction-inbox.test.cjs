@@ -20,8 +20,8 @@ class Element{
  get innerHTML(){return this._html||""}
 }
 const report=(id="fr-1234abcd",extra={})=>({id,created_at:"2026-12-14T16:30:00Z",status:"open",service:"Mission Control",title:"Synthetic report",intent:"Keep the dashboard read-only",details:"Fixture content",workaround:"Retry once",...extra});
-function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,dispositions_state="empty",has_more=false,next_cursor}={}){
- return {state,view,count:reports.length,skipped,omitted,dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
+function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,source_pending,dispositions_state="empty",has_more=false,next_cursor}={}){
+ return {state,view,count:reports.length,skipped,omitted,...(source_pending===undefined?{}:{source_pending}),dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
 }
 function harness({fetcher,navigatorRef={onLine:true}}){
  const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-service-filters","friction-filter-workaround","friction-more"];
@@ -192,6 +192,15 @@ test("partial or unavailable disposition data stays visible and never implies ca
  assert.match(unavailable.elements["friction-status"].textContent,/source unavailable; no reports are shown/);
 });
 
+test("a changed SQLite source is labeled pending sync while known reports stay visible",async()=>{
+ const app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report()],{state:"partial",source_pending:true})})});
+ await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,1);
+ assert.match(app.elements["friction-status"].textContent,/local report source changed since SQLite sync/);
+ assert.match(app.elements["friction-status"].textContent,/new or updated entries may be missing/);
+ assert.match(app.elements["friction-status"].textContent,/view may be incomplete/);
+});
+
 test("clears displayed reports on offline and failed refresh",async()=>{
  let fail=false;
  const app=harness({fetcher:async()=>{if(fail)throw Error("offline");return {ok:true,json:async()=>payload([report()])}}});
@@ -208,6 +217,9 @@ test("invalid responses clear prior items and malformed or over-limit entries ar
  let value=payload([report()]);const app=harness({fetcher:async()=>({ok:true,json:async()=>value})});
  await app.inbox.refresh();assert.equal(app.elements["friction-reports"].children.length,1);
  value={...payload([]),state:"unexpected"};await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,0);
+ assert.match(app.elements["friction-status"].textContent,/unavailable/);
+ value={...payload([report()],{state:"partial"}),source_pending:"yes"};await app.inbox.refresh();
  assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/unavailable/);
  value=payload([report()],{state:"partial",skipped:2,omitted:3});await app.inbox.refresh();

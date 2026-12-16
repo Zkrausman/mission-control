@@ -9,6 +9,7 @@ Use the [README](../README.md) for the product summary and synthetic quickstart.
 | [Knowledge-usage aggregates](knowledge-usage.md) | Implemented optional local input; disabled by default |
 | [Resource coordination](resource-coordination.md) | Implemented managed Linux ledger and read-only dashboard view; records manual observations and never dispatches jobs |
 | [Friction inbox triage](friction-inbox-triage.md) | Implemented private read-only triage and history views with a separate local disposition sidecar |
+| [Friction inbox SQLite migration](friction-inbox-migration.md) | Candidate migration, explicit sync, rollback replay, and private systemd user-service procedure |
 | [Delivery evidence](delivery-evidence.md) | Implemented optional Linux file reader and no-store API; no dashboard panel is included |
 | [React migration preview](../frontend/README.md) | Isolated preview candidate; the installed Go dashboard remains in use |
 | [Approved icon asset](mission-control-icon.md) | Existing compass/radar artwork and asset references |

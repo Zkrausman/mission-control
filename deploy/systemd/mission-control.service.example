@@ -1,0 +1,25 @@
+[Unit]
+Description=Mission Control private friction dashboard
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+Environment=HOME=%h
+WorkingDirectory=%h
+ExecStart=%h/.local/state/mission-control/mission-control local serve-private --state-dir=%h/.local/state/mission-control --revision=@REVISION@ --binary-sha256=@BINARY_SHA256@
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGTERM
+TimeoutStopSec=20s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.local/state/mission-control
+
+[Install]
+WantedBy=default.target
