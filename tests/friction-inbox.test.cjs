@@ -20,18 +20,20 @@ class Element{
  get innerHTML(){return this._html||""}
 }
 const report=(id="fr-1234abcd",extra={})=>({id,created_at:"2026-12-14T16:30:00Z",status:"open",service:"Mission Control",title:"Synthetic report",intent:"Keep the dashboard read-only",details:"Fixture content",workaround:"Retry once",...extra});
-function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,dispositions_state="empty",has_more=false,next_cursor}={}){
- return {state,view,count:reports.length,skipped,omitted,dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
+function payload(reports,{view="triage",state="ready",skipped=0,omitted=0,source_pending,dispositions_state="empty",has_more=false,next_cursor}={}){
+ return {state,view,count:reports.length,skipped,omitted,...(source_pending===undefined?{}:{source_pending}),dispositions_state,has_more,...(next_cursor?{next_cursor}:{}),reports};
 }
-function harness({fetcher,navigatorRef={onLine:true}}){
+function harness({fetcher,navigatorRef={onLine:true},timers=false}){
  const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-service-filters","friction-filter-workaround","friction-more"];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
  for(const service of ["","Gelt","Brain","Earn Lab"]){const chip=new Element("button");chip.dataset.frictionService=service;elements["friction-service-filters"].append(chip)}
  const documentHandlers={};
  const documentRef={visibilityState:"visible",getElementById:id=>elements[id],createElement:tag=>new Element(tag),addEventListener:(name,handler)=>{documentHandlers[name]=handler}};
- const handlers={};const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
+ const handlers={},pendingTimers=new Map();let nextTimer=0;
+ const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
+ if(timers){windowRef.setTimeout=(handler,delay)=>{const id=++nextTimer;pendingTimers.set(id,{handler,delay});return id};windowRef.clearTimeout=id=>pendingTimers.delete(id)}
  const inbox=createFrictionInbox({documentRef,windowRef,navigatorRef,fetcher,MutationObserverRef:null});
- return {elements,handlers,documentHandlers,documentRef,inbox,navigatorRef};
+ return {elements,handlers,documentHandlers,documentRef,inbox,navigatorRef,pendingTimers};
 }
 function allNodes(root){return [root,...root.children.flatMap(allNodes)]}
 
@@ -157,7 +159,7 @@ test("an empty later page keeps accumulated rows and labels them as previously l
  assert.equal(app.elements["friction-reports"].children.length,100,"first page did not render: "+app.elements["friction-status"].textContent+"; calls="+JSON.stringify(calls));
  await app.inbox.loadMore();
  assert.equal(app.elements["friction-reports"].children.length,100,"empty append must retain rows loaded from the earlier page");
- assert.equal(app.elements["friction-status"].textContent,"Showing 100 previously loaded reports needing triage. End of results; refresh to update.");
+ assert.equal(app.elements["friction-status"].textContent,"Showing 100 previously loaded reports needing triage. End of results; refresh to update. Later pages are not checked automatically; refresh to update.");
  assert.doesNotMatch(app.elements["friction-status"].textContent,/No local friction report/);
  assert.deepEqual(calls,[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=triage&cursor=page_cursor","GET"]]);
 });
@@ -179,6 +181,34 @@ test("an unavailable later page clears accumulated rows in triage and history",a
  }
 });
 
+test("polling restores the first page after an unavailable later page",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ const app=harness({timers:true,fetcher:async url=>({ok:true,json:async()=>url.includes("cursor=")?payload([],{state:"unavailable"}):payload(first,{has_more:true,next_cursor:"page_cursor"})})});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(app.elements["friction-reports"].children.length,100);
+ await app.inbox.loadMore();assert.equal(app.elements["friction-reports"].children.length,0);
+ const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);await handler();
+ assert.equal(app.elements["friction-reports"].children.length,100);
+ assert.match(app.elements["friction-status"].textContent,/100 reports needing triage/);
+ app.inbox.stop();
+});
+
+test("paged results remain explicitly historical when only a later page changes",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ const older=[report("fr-00000100"),report("fr-00000101")];let changed=false;
+ const app=harness({timers:true,fetcher:async url=>({ok:true,json:async()=>url.includes("cursor=")?
+  payload(changed?older.slice(1):older):payload(first,{has_more:true,next_cursor:"page_cursor"})})});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));await app.inbox.loadMore();
+ assert.equal(app.elements["friction-reports"].children.length,102);
+ changed=true;
+ for(let i=0;i<2;i++){const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);await handler()}
+ assert.match(app.elements["friction-status"].textContent,/102 previously loaded reports needing triage/);
+ assert.match(app.elements["friction-status"].textContent,/Later pages are not checked automatically; refresh to update/);
+ await app.inbox.refresh();assert.equal(app.elements["friction-reports"].children.length,100);
+ await app.inbox.loadMore();assert.equal(app.elements["friction-reports"].children.length,101);
+ app.inbox.stop();
+});
+
 test("partial or unavailable disposition data stays visible and never implies caught up",async()=>{
  const row=report(),app=harness({fetcher:async()=>({ok:true,json:async()=>payload([row],{state:"partial",omitted:1,dispositions_state:"unavailable"})})});
  await app.inbox.refresh();
@@ -190,6 +220,15 @@ test("partial or unavailable disposition data stays visible and never implies ca
  await unavailable.inbox.refresh();
  assert.equal(unavailable.elements["friction-reports"].children.length,0);
  assert.match(unavailable.elements["friction-status"].textContent,/source unavailable; no reports are shown/);
+});
+
+test("a changed SQLite source is labeled pending sync while known reports stay visible",async()=>{
+ const app=harness({fetcher:async()=>({ok:true,json:async()=>payload([report()],{state:"partial",source_pending:true})})});
+ await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,1);
+ assert.match(app.elements["friction-status"].textContent,/local report source changed since SQLite sync/);
+ assert.match(app.elements["friction-status"].textContent,/new or updated entries may be missing/);
+ assert.match(app.elements["friction-status"].textContent,/view may be incomplete/);
 });
 
 test("clears displayed reports on offline and failed refresh",async()=>{
@@ -208,6 +247,9 @@ test("invalid responses clear prior items and malformed or over-limit entries ar
  let value=payload([report()]);const app=harness({fetcher:async()=>({ok:true,json:async()=>value})});
  await app.inbox.refresh();assert.equal(app.elements["friction-reports"].children.length,1);
  value={...payload([]),state:"unexpected"};await app.inbox.refresh();
+ assert.equal(app.elements["friction-reports"].children.length,0);
+ assert.match(app.elements["friction-status"].textContent,/unavailable/);
+ value={...payload([report()],{state:"partial"}),source_pending:"yes"};await app.inbox.refresh();
  assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/unavailable/);
  value=payload([report()],{state:"partial",skipped:2,omitted:3});await app.inbox.refresh();
@@ -230,6 +272,41 @@ test("a late report response cannot refill the inbox after the page is hidden",a
  resolveResponse({ok:true,json:async()=>payload([report("fr-1234abcd",{title:"Late fixture"})])});
  await pending;assert.equal(app.elements["friction-reports"].children.length,0);
  assert.match(app.elements["friction-status"].textContent,/No cached/);
+});
+
+test("visible inbox polls for new reports, preserves open details, and stops on hide",async()=>{
+ let rows=[report("fr-00000001")],calls=0;
+ const app=harness({timers:true,fetcher:async()=>{calls++;return {ok:true,json:async()=>payload(rows)}}});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(app.elements["friction-reports"].children.length,1);
+ const poll=async()=>{assert.equal(app.pendingTimers.size,1);const [id,{handler,delay}]=app.pendingTimers.entries().next().value;assert.equal(delay,15000);app.pendingTimers.delete(id);await handler()};
+ rows=[report("fr-00000002"),...rows];
+ await poll();assert.equal(calls,2);assert.equal(app.elements["friction-reports"].children.length,2);
+ const list=app.elements["friction-reports"],existing=list.children[0];
+ list.querySelector=selector=>selector==="details[open]"?{}:null;
+ rows=[report("fr-00000003"),...rows];
+ await poll();assert.equal(list.children[0],existing,"quiet refresh must preserve expanded details");
+ assert.match(app.elements["friction-status"].textContent,/New inbox results are available/);
+ await app.inbox.refresh();assert.equal(list.children.length,3,"explicit refresh adopts new results");
+ app.documentRef.visibilityState="hidden";app.documentHandlers.visibilitychange();
+ assert.equal(app.pendingTimers.size,0);assert.equal(list.children.length,0);
+ assert.match(app.elements["friction-status"].textContent,/No cached/);
+});
+
+test("background refresh cannot replace a later filter or refill a locked view",async()=>{
+ let pending,calls=0;
+ const app=harness({timers:true,fetcher:async url=>{
+  calls++;if(calls===2)return new Promise(resolve=>{pending=resolve});
+  return {ok:true,json:async()=>payload([report()],{view:url.includes("view=all")?"all":"triage"})};
+ }});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));
+ const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);
+ const polling=handler();await Promise.resolve();
+ await app.elements["friction-view-all"].handlers.click();
+ pending({ok:true,json:async()=>payload([report("fr-00000009")])});await polling;
+ assert.equal(app.elements["friction-view-all"].getAttribute("aria-pressed"),"true");
+ assert.ok(!allNodes(app.elements["friction-reports"]).some(node=>node.textContent==="fr-00000009"));
+ app.inbox.stop();assert.equal(app.elements["friction-reports"].children.length,0);
 });
 
 test("dashboard links the read-only panel without adding it to offline caches or write controls",()=>{

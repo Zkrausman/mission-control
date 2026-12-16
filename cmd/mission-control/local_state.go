@@ -21,6 +21,14 @@ const localSnapshotFile = "snapshot.json"
 const localPreviousFile = "snapshot.previous.json"
 const maxLocalBinaryBytes = 128 << 20
 
+func defaultLocalState() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".local", "state", "mission-control")
+}
+
 type localConfig struct {
 	Version              int      `json:"version"`
 	Revision             string   `json:"revision"`

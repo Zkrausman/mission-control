@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -29,17 +30,9 @@ type localStatus struct {
 	Addr         string `json:"addr"`
 }
 
-func defaultLocalState() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".local", "state", "mission-control")
-}
-
 func runLocal(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|import-dispositions>")
+		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|import-dispositions|migrate-friction|sync-friction|rollback-friction-store|serve-private>")
 	}
 	action := args[0]
 	flags := flag.NewFlagSet("local "+action, flag.ContinueOnError)
@@ -50,6 +43,13 @@ func runLocal(args []string) error {
 	knowledgeInput := ""
 	deliveryInput := ""
 	dryRun := false
+	apply := false
+	expectedRevision := ""
+	expectedBinarySHA256 := ""
+	expectedStoreID := ""
+	autoSyncFriction := false
+	expectedListen := ""
+	expectedAuthority := ""
 	var authorities proxyAuthorityFlags
 	switch action {
 	case "init":
@@ -64,6 +64,21 @@ func runLocal(args []string) error {
 	case "import-dispositions":
 		flags.StringVar(&input, "file", "", "owner-private friction disposition import file")
 		flags.BoolVar(&dryRun, "dry-run", false, "preview import without writing the disposition store")
+	case "migrate-friction":
+		flags.StringVar(&input, "reports", localFrictionReportsPath(), "append-only local friction report source")
+		flags.BoolVar(&dryRun, "dry-run", false, "preview full-source migration without writing the store")
+	case "sync-friction":
+		flags.StringVar(&input, "reports", localFrictionReportsPath(), "append-only local friction report source")
+		flags.BoolVar(&dryRun, "dry-run", false, "preview a full-source sync without writing the store")
+	case "rollback-friction-store":
+		flags.BoolVar(&apply, "apply", false, "replay dispositions and switch back to the legacy sidecar")
+	case "serve-private":
+		flags.StringVar(&expectedRevision, "revision", "", "required clean source revision pin")
+		flags.StringVar(&expectedBinarySHA256, "binary-sha256", "", "required binary checksum pin")
+		flags.StringVar(&expectedStoreID, "store-id", "", "required friction SQLite store identity pin")
+		flags.BoolVar(&autoSyncFriction, "auto-sync-friction", false, "sync the provisioned friction store while serving")
+		flags.StringVar(&expectedListen, "expected-listen", "", "required fixed loopback address pin for automatic sync")
+		flags.StringVar(&expectedAuthority, "expected-proxy-authority", "", "required exact tailnet authority pin for automatic sync")
 	case "start", "status", "stop", "rollback", "worker":
 	default:
 		return fmt.Errorf("unknown local operation")
@@ -110,7 +125,20 @@ func runLocal(args []string) error {
 		return err
 	}
 	if action == "worker" {
-		return runLocalWorker(root, cfg)
+		return runLocalWorker(root, cfg, false, "", "", "", false)
+	}
+	if action == "serve-private" {
+		if err := validatePrivateServicePin(root, cfg, expectedRevision, expectedBinarySHA256, expectedStoreID); err != nil {
+			return err
+		}
+		if autoSyncFriction {
+			if err := validatePrivateSyncConfig(cfg, expectedListen, expectedAuthority); err != nil {
+				return err
+			}
+		} else if expectedListen != "" || expectedAuthority != "" {
+			return fmt.Errorf("service address and authority pins require auto-sync-friction")
+		}
+		return runLocalWorker(root, cfg, true, expectedRevision, expectedBinarySHA256, expectedStoreID, autoSyncFriction)
 	}
 	lock, err := localLock(root, "management.lock", false)
 	if err != nil {
@@ -162,14 +190,128 @@ func runLocal(args []string) error {
 		}
 		// The management lock acquired above serializes sidecar read/merge/write
 		// across local importer invocations.
-		summary, err := importFrictionDispositions(root, input, dryRun)
+		_, marked, markerErr := readFrictionStorageMode(root)
+		if markerErr != nil {
+			return markerErr
+		}
+		var summary frictionDispositionImportSummary
+		if marked {
+			summary, err = importFrictionDispositionsSQLite(root, input, dryRun)
+		} else {
+			summary, err = importFrictionDispositions(root, input, dryRun)
+		}
 		if err != nil {
 			return err
 		}
 		writeFrictionDispositionImportSummary(os.Stdout, summary, dryRun)
 		return nil
+	case "migrate-friction":
+		if input == "" {
+			return fmt.Errorf("local migrate-friction requires --reports")
+		}
+		if !dryRun {
+			workerLock, err := lockWorkerForFrictionStoreChange(root)
+			if err != nil {
+				return err
+			}
+			defer workerLock.Close()
+		}
+		summary, err := migrateFrictionSQLite(root, input, localFrictionDispositionsPath(root), dryRun)
+		if err != nil {
+			return err
+		}
+		writeFrictionSQLiteImportSummary(os.Stdout, summary, dryRun)
+		return nil
+	case "sync-friction":
+		if input == "" {
+			return fmt.Errorf("local sync-friction requires --reports")
+		}
+		summary, err := syncFrictionSQLite(root, input, dryRun)
+		if err != nil {
+			return err
+		}
+		writeFrictionSQLiteImportSummary(os.Stdout, summary, dryRun)
+		return nil
+	case "rollback-friction-store":
+		if apply {
+			workerLock, err := lockWorkerForFrictionStoreChange(root)
+			if err != nil {
+				return err
+			}
+			defer workerLock.Close()
+		}
+		count, err := rollbackFrictionSQLite(root, localFrictionReportsPath(), apply)
+		if err != nil {
+			return err
+		}
+		if apply {
+			fmt.Fprintf(os.Stdout, "Replayed %d disposition records; SQLite database retained\n", count)
+		} else {
+			fmt.Fprintf(os.Stdout, "Preview: %d disposition records would be replayed; no store changed\n", count)
+		}
+		return nil
 	}
 	return fmt.Errorf("unknown local operation")
+}
+
+func validatePrivateServicePin(root string, cfg localConfig, revision, binarySHA256, storeID string) error {
+	revisionBytes, revisionErr := hex.DecodeString(revision)
+	hashBytes, hashErr := hex.DecodeString(binarySHA256)
+	if revisionErr != nil || len(revisionBytes) != 20 || hashErr != nil || len(hashBytes) != 32 || !validFrictionStoreID(storeID) || cfg.Modified || cfg.Revision != revision || cfg.BinarySHA256 != binarySHA256 || !hasTailscaleServeAuthority(cfg.ProxyAuthorities) {
+		return fmt.Errorf("private service revision or binary pin mismatch")
+	}
+	marker, marked, err := readFrictionStorageMode(root)
+	if err != nil || !marked || marker.StoreID != storeID {
+		return fmt.Errorf("private service friction store pin mismatch")
+	}
+	return nil
+}
+
+func validatePrivateSyncConfig(cfg localConfig, listen, authority string) error {
+	if listen == "" || cfg.Addr != listen || requireLoopback(listen) != nil {
+		return fmt.Errorf("private service loopback address pin mismatch")
+	}
+	_, port, err := net.SplitHostPort(listen)
+	if err != nil || !validPort(port) || len(cfg.ProxyAuthorities) != 1 || cfg.ProxyAuthorities[0] != authority || !validTailscaleServeAuthority(authority) {
+		return fmt.Errorf("private service tailnet authority pin mismatch")
+	}
+	return nil
+}
+
+func hasTailscaleServeAuthority(authorities []string) bool {
+	for _, authority := range authorities {
+		if validTailscaleServeAuthority(authority) {
+			return true
+		}
+	}
+	return false
+}
+
+func waitForTailscaleOwnerLogin(ctx context.Context, lookup func() string, retryInterval time.Duration) (string, error) {
+	if lookup == nil || retryInterval <= 0 {
+		return "", errors.New("invalid tailnet identity wait configuration")
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		login := lookup()
+		if validTailscaleLogin(login) {
+			return login, nil
+		}
+		timer := time.NewTimer(retryInterval)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			return "", ctx.Err()
+		case <-timer.C:
+		}
+	}
 }
 
 func printStatus(status localStatus) error {
@@ -210,6 +352,20 @@ func workerStopped(root string) (bool, error) {
 	}
 	lock.Close()
 	return true, nil
+}
+
+// Store switches hold the same exclusive lifetime lock used by both the
+// managed worker and the direct systemd entry point. This closes the gap
+// between checking that the worker is stopped and installing the marker.
+func lockWorkerForFrictionStoreChange(root string) (*os.File, error) {
+	lock, err := localLock(root, "worker.lock", true)
+	if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+		return nil, fmt.Errorf("stop the private worker before switching the friction store")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return lock, nil
 }
 
 func isStopped(err error) bool {
@@ -339,9 +495,25 @@ func localStop(root string, cfg localConfig) error {
 	return fmt.Errorf("local worker did not stop")
 }
 
-func runLocalWorker(root string, cfg localConfig) error {
+func runLocalWorker(root string, cfg localConfig, requireSQLite bool, expectedRevision, expectedBinarySHA256, expectedStoreID string, autoSyncFriction bool) error {
+	lock, err := localLock(root, "worker.lock", true)
+	if err != nil {
+		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
+	}
+	defer lock.Close()
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 	if err := verifyLocalBinary(root, cfg); err != nil {
 		return err
+	}
+	if autoSyncFriction {
+		revision, modified := localRevision()
+		if os.Geteuid() == 0 || !requireSQLite || modified || revision != expectedRevision {
+			return fmt.Errorf("private service binary revision mismatch")
+		}
+	}
+	if _, err := readManagedSnapshot(root, localSnapshotFile); err != nil {
+		return fmt.Errorf("active snapshot invalid; run local rollback")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -358,11 +530,33 @@ func runLocalWorker(root string, cfg localConfig) error {
 	if !os.SameFile(current, pinned) {
 		return fmt.Errorf("worker must be the pinned binary")
 	}
-	lock, err := localLock(root, "worker.lock", true)
-	if err != nil {
-		return fmt.Errorf("local worker already holds lock or lock unavailable: %w", err)
+	ownerLogin := ""
+	if len(cfg.ProxyAuthorities) > 0 {
+		if requireSQLite {
+			ownerLogin, err = waitForTailscaleOwnerLogin(ctx, tailscaleOwnerLogin, 15*time.Second)
+			if err != nil {
+				return fmt.Errorf("private service stopped before tailnet identity became available")
+			}
+		} else {
+			ownerLogin = tailscaleOwnerLogin()
+		}
 	}
-	defer lock.Close()
+	if autoSyncFriction {
+		if err := recoverPrivateFrictionStore(ctx, root, expectedStoreID); err != nil {
+			return err
+		}
+	}
+	readView, closeFrictionReader, marker, marked, err := frictionInboxReaderForLocalState(root, localFrictionReportsPath(), localFrictionDispositionsPath(root))
+	if err != nil {
+		return err
+	}
+	defer closeFrictionReader()
+	if requireSQLite && (!marked || cfg.Modified || cfg.Revision != expectedRevision || cfg.BinarySHA256 != expectedBinarySHA256 || marker.StoreID != expectedStoreID || !hasTailscaleServeAuthority(cfg.ProxyAuthorities)) {
+		return fmt.Errorf("private service store or release pin mismatch")
+	}
+	if marked && localFrictionReportsPath() == "" {
+		return fmt.Errorf("private friction report source unavailable")
+	}
 	listener, server, err := newDashboardServerWithLoader(managedSnapshotLoader(root), cfg.Addr, cfg.SystemMetrics, cfg.ProxyAuthorities)
 	if err != nil {
 		return err
@@ -389,15 +583,26 @@ func runLocalWorker(root string, cfg localConfig) error {
 	if err := os.Chmod(socket, 0o600); err != nil {
 		return err
 	}
+	if autoSyncFriction {
+		// Check the worker, release, store, listener and tailnet identity before
+		// starting any write. This only syncs an existing store.
+		monitor := startFrictionServiceSync(ctx, root, localFrictionReportsPath(), expectedStoreID)
+		defer func() { cancel(); <-monitor.done }()
+		read := readView
+		readView = func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+			if !monitor.healthy.Load() {
+				return unavailableFrictionSQLiteView(view)
+			}
+			result := read(view, cursor, filter)
+			if !monitor.healthy.Load() {
+				return unavailableFrictionSQLiteView(view)
+			}
+			return result
+		}
+	}
 	server.Handler = knowledgeUsageHandler(server.Handler, cfg.KnowledgeUsagePath, cfg.ProxyAuthorities)
 	server.Handler = deliveryEvidenceHandler(server.Handler, cfg.DeliveryEvidencePath, cfg.ProxyAuthorities)
-	ownerLogin := ""
-	if len(cfg.ProxyAuthorities) > 0 {
-		ownerLogin = tailscaleOwnerLogin()
-	}
-	server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), localFrictionDispositionsPath(root), cfg.ProxyAuthorities, ownerLogin)
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+	server.Handler = frictionInboxHandlerWithReader(server.Handler, cfg.ProxyAuthorities, ownerLogin, readView)
 	status := localStatus{State: "running", Revision: cfg.Revision, BinarySHA256: cfg.BinarySHA256, Addr: cfg.Addr}
 	go func() {
 		for {

@@ -86,7 +86,8 @@ func run(args []string) error {
 		if len(proxyAuthorities) > 0 {
 			ownerLogin = tailscaleOwnerLogin()
 		}
-		server.Handler = frictionInboxHandler(server.Handler, localFrictionReportsPath(), localFrictionDispositionPath(), proxyAuthorities, ownerLogin)
+		readView := frictionInboxReaderForCurrentLocalState(defaultLocalState(), localFrictionReportsPath(), localFrictionDispositionPath())
+		server.Handler = frictionInboxHandlerWithReader(server.Handler, proxyAuthorities, ownerLogin, readView)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		fmt.Printf("Mission Control is serving the supplied snapshot at http://%s (loopback only)\n", listener.Addr())

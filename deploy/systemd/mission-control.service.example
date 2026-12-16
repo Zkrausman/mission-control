@@ -1,0 +1,27 @@
+[Unit]
+Description=Mission Control private friction dashboard
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@OWNER_USER@
+Environment=HOME=@OWNER_HOME@
+Environment=PATH=/usr/bin:/bin
+WorkingDirectory=@OWNER_HOME@
+ExecStart=@STATE_DIR@/mission-control local serve-private --state-dir=@STATE_DIR@ --revision=@REVISION@ --binary-sha256=@BINARY_SHA256@ --store-id=@STORE_ID@ --auto-sync-friction --expected-listen=127.0.0.1:8080 --expected-proxy-authority=@PROXY_AUTHORITY@
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGTERM
+TimeoutStopSec=20s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@STATE_DIR@
+
+[Install]
+WantedBy=multi-user.target

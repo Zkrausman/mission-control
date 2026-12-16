@@ -62,6 +62,7 @@ type frictionInboxView struct {
 	Count             int              `json:"count"`
 	Skipped           int              `json:"skipped,omitempty"`
 	Omitted           int              `json:"omitted,omitempty"`
+	SourcePending     bool             `json:"source_pending,omitempty"`
 	DispositionsState string           `json:"dispositions_state"`
 	HasMore           bool             `json:"has_more"`
 	NextCursor        string           `json:"next_cursor,omitempty"`
@@ -92,6 +93,12 @@ func localFrictionReportsPath() string {
 }
 
 func frictionInboxHandler(next http.Handler, path, dispositionsPath string, authorities []string, ownerLogin string) http.Handler {
+	return frictionInboxHandlerWithReader(next, authorities, ownerLogin, func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+		return readFrictionInboxFilteredView(path, dispositionsPath, view, cursor, filter)
+	})
+}
+
+func frictionInboxHandlerWithReader(next http.Handler, authorities []string, ownerLogin string, readView func(string, frictionCursor, frictionInboxFilter) frictionInboxView) http.Handler {
 	allowed := make(map[string]struct{}, len(authorities))
 	for _, authority := range authorities {
 		if validTailscaleServeAuthority(authority) {
@@ -124,7 +131,7 @@ func frictionInboxHandler(next http.Handler, path, dispositionsPath string, auth
 			http.Error(w, "invalid friction inbox query", http.StatusBadRequest)
 			return
 		}
-		view := readFrictionInboxFilteredView(path, dispositionsPath, viewName, cursor, filter)
+		view := readView(viewName, cursor, filter)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(view)
 	})

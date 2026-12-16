@@ -11,7 +11,8 @@
   const workaroundButton=documentRef?.getElementById("friction-filter-workaround");
   const moreButton=documentRef?.getElementById("friction-more");
   if(!shell||!list||!status||!refreshButton||!triageButton||!allButton||!serviceFilters||!workaroundButton||!moreButton)return {start(){},stop(){},refresh:async()=>{},loadMore:async()=>{}};
-  let controller=null,epoch=0,started=false,activeView="triage",activeService="",hasWorkaround=false,reports=[],nextCursor="",hasMore=false;
+  let controller=null,background=false,epoch=0,started=false,pollTimer=null,fingerprint="",lastValue=null,notice=false,paged=false,activeView="triage",activeService="",hasWorkaround=false,reports=[],nextCursor="",hasMore=false;
+  const pollDelay=15000;
   const scrollableDetails=new Map();
   const node=(tag,cls,text)=>{const element=documentRef.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=String(text);return element};
   const dashboardIsLocked=()=>typeof dashboardLocked!=="undefined"&&dashboardLocked===true;
@@ -39,8 +40,9 @@
   }
   function stop(){
    epoch++;
+   if(pollTimer!==null){windowRef.clearTimeout?.(pollTimer);pollTimer=null}
    if(controller){controller.abort();controller=null}
-   started=false;reports=[];nextCursor="";hasMore=false;clear();setBusy(true);
+   background=false;started=false;fingerprint="";lastValue=null;notice=false;paged=false;reports=[];nextCursor="";hasMore=false;clear();setBusy(true);
    status.textContent="No cached friction reports are shown.";status.className="section-note friction-state";
   }
   function dispositionLabel(report){
@@ -90,11 +92,12 @@
   function validPayload(value){
    const count=value?.reports?.length,skipped=value?.skipped??0,omitted=value?.omitted??0;
    const counters=Number.isInteger(skipped)&&skipped>=0&&Number.isInteger(omitted)&&omitted>=0;
+   const sourcePending=value?.source_pending??false,pendingShape=value?.source_pending===undefined||typeof value.source_pending==="boolean";
    const dispositions=["ready","empty","unavailable"].includes(value?.dispositions_state);
-   const partialReason=skipped+omitted>0||value?.dispositions_state==="unavailable";
+   const partialReason=skipped+omitted>0||value?.dispositions_state==="unavailable"||sourcePending;
    const cursorOK=value?.next_cursor===undefined||typeof value.next_cursor==="string"&&value.next_cursor.length<=256&&/^[A-Za-z0-9_-]*$/.test(value.next_cursor);
    const rowsOK=value&&Array.isArray(value.reports)&&count<=100&&value.reports.every(validReport);
-   return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&count===100)&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
+   return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&pendingShape&&(!sourcePending||value.state==="partial")&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&count===100)&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
   }
   function renderReports(){clear();for(const report of reports)list.append(reportCard(report))}
   function renderStatus(value){
@@ -102,26 +105,33 @@
     status.textContent="Report source unavailable; no reports are shown.";status.className="section-note friction-state friction-warning";return;
    }
    const count=reports.length,plural=count===1?"":"s",subject=activeView==="triage"?"report"+plural+" needing triage":"report"+plural+" in history";
+   const pageCaveat=paged?" Later pages are not checked automatically; refresh to update.":"";
    const messages=[];
    if(value.state==="partial"){
     if(value.skipped)messages.push(value.skipped+" malformed entr"+(value.skipped===1?"y was":"ies were")+" skipped");
     if(value.omitted)messages.push(value.omitted+" older or over-limit report"+(value.omitted===1?" was":"s were")+" omitted");
     if(value.dispositions_state==="unavailable")messages.push("disposition ledger unavailable; no reports were filtered from triage");
-    status.textContent="Partial source. Showing "+count+" "+subject+(messages.length?"; "+messages.join("; "):"")+". This view may be incomplete.";
+    if(value.source_pending)messages.push("local report source changed since SQLite sync; new or updated entries may be missing");
+    status.textContent="Partial source. Showing "+count+(paged?" previously loaded ":" ")+subject+(messages.length?"; "+messages.join("; "):"")+". This view may be incomplete."+pageCaveat;
     status.className="section-note friction-state friction-warning";return;
    }
    if(value.state==="empty"){
-    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update.":activeService||hasWorkaround?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
+    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update."+pageCaveat:activeService||hasWorkaround?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
     status.className="section-note friction-state";return;
    }
-   status.textContent="Showing "+count+" "+subject+(activeService||hasWorkaround?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"");
+   status.textContent="Showing "+count+(paged?" previously loaded ":" ")+subject+(activeService||hasWorkaround?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"")+pageCaveat;
    status.className="section-note friction-state";
   }
-  async function load({cursor="",append=false}={}){
-   if(!visible()||controller||append&&(!hasMore||!nextCursor))return;
-   const requestedView=activeView,requestedService=activeService,requestedWorkaround=hasWorkaround,requestedCursor=append?cursor:"",moreHadFocus=append&&documentRef.activeElement===moreButton,token=++epoch,request=new AbortController();controller=request;setBusy(true);
-   if(!append){reports=[];nextCursor="";hasMore=false;clear()}
-   status.textContent="Refreshing owner-only friction reports…";status.className="section-note friction-state";
+  async function load({cursor="",append=false,quiet=false}={}){
+   if(!visible()||append&&(!hasMore||!nextCursor))return;
+   if(controller){
+    if(quiet||!background)return;
+    controller.abort();controller=null;epoch++;
+   }
+   const requestedView=activeView,requestedService=activeService,requestedWorkaround=hasWorkaround,requestedCursor=append?cursor:"",moreHadFocus=append&&documentRef.activeElement===moreButton,token=++epoch,request=new AbortController();controller=request;if(!quiet)setBusy(true);
+   background=quiet;
+   if(!append&&!quiet){reports=[];nextCursor="";hasMore=false;fingerprint="";lastValue=null;notice=false;paged=false;clear()}
+   if(!quiet){status.textContent="Refreshing owner-only friction reports…";status.className="section-note friction-state"}
    const timeout=setTimeout(()=>request.abort(),5000);
    try{
     const query=new URLSearchParams({view:requestedView});if(requestedService)query.set("service",requestedService);if(requestedWorkaround)query.set("workaround","present");if(requestedCursor)query.set("cursor",requestedCursor);
@@ -130,30 +140,53 @@
     const value=await response.json();
     if(token!==epoch||!visible()||request.signal.aborted)return;
     if(!validPayload(value)||value.view!==requestedView||requestedView!==activeView||requestedService!==activeService||requestedWorkaround!==hasWorkaround)throw Error("invalid friction inbox response");
+    const nextFingerprint=JSON.stringify(value);
+    if(quiet&&nextFingerprint===fingerprint){
+     if(notice&&lastValue){notice=false;renderStatus(lastValue)}
+     return;
+    }
+    if(quiet&&value.state!=="unavailable"&&(paged||list.contains?.(documentRef.activeElement)||list.querySelector?.("details[open]"))){
+     if(!notice){notice=true;status.textContent="New inbox results are available. Use Refresh to update the displayed reports.";
+      status.className="section-note friction-state friction-warning"}
+     return;
+    }
+    const lostFocus=value.state==="unavailable"&&list.contains?.(documentRef.activeElement);
     if(value.state==="unavailable")reports=[];
     else if(append){const unique=new Map(reports.map(report=>[report.id,report]));for(const report of value.reports)unique.set(report.id,report);reports=Array.from(unique.values())}else reports=value.reports;
+    if(value.state==="unavailable"){fingerprint=nextFingerprint;paged=false}
+    else if(append)paged=true;else{fingerprint=nextFingerprint;paged=false}
+    lastValue=value;notice=false;
     nextCursor=value.next_cursor||"";hasMore=value.has_more;
     renderReports();renderStatus(value);
-    if(moreHadFocus&&!hasMore)status.focus?.({preventScroll:true});
+    if(lostFocus||moreHadFocus&&!hasMore)status.focus?.({preventScroll:true});
    }catch{
     if(token===epoch&&visible()){
-     reports=[];nextCursor="";hasMore=false;clear();
+     const lostFocus=list.contains?.(documentRef.activeElement);
+     reports=[];nextCursor="";hasMore=false;fingerprint="";lastValue=null;notice=false;paged=false;clear();
      status.textContent="Friction reports are unavailable. No cached entries are shown.";status.className="section-note friction-state friction-warning";
-     if(moreHadFocus)status.focus?.({preventScroll:true});
+     if(moreHadFocus||lostFocus)status.focus?.({preventScroll:true});
     }
    }finally{
-    clearTimeout(timeout);if(controller===request)controller=null;
+    clearTimeout(timeout);if(controller===request){controller=null;background=false}
     if(token===epoch)setBusy(!visible());
    }
   }
-  function changeView(view){if(controller||!visible()||view===activeView)return Promise.resolve();activeView=view;setViewButtons();return load()}
-  function changeService(service){if(controller||!visible()||service===activeService)return Promise.resolve();activeService=service;setFilterButtons();return load()}
-  function toggleWorkaround(){if(controller||!visible())return Promise.resolve();hasWorkaround=!hasWorkaround;setFilterButtons();return load()}
+  function changeView(view){if(controller&&!background||!visible()||view===activeView)return Promise.resolve();activeView=view;setViewButtons();return load()}
+  function changeService(service){if(controller&&!background||!visible()||service===activeService)return Promise.resolve();activeService=service;setFilterButtons();return load()}
+  function toggleWorkaround(){if(controller&&!background||!visible())return Promise.resolve();hasWorkaround=!hasWorkaround;setFilterButtons();return load()}
   function loadMore(){if(!hasMore||!nextCursor)return Promise.resolve();return load({cursor:nextCursor,append:true})}
   function sync(){
    if(!visible()){stop();return}
    if(started)return;
-   started=true;setBusy(false);load();
+   started=true;setBusy(false);load();schedulePoll();
+  }
+  function schedulePoll(){
+   if(!started||!windowRef.setTimeout||pollTimer!==null)return;
+   pollTimer=windowRef.setTimeout(async()=>{
+    pollTimer=null;
+    if(started&&visible())await load({quiet:true});
+    if(started&&visible())schedulePoll();
+   },pollDelay);
   }
   refreshButton.addEventListener("click",()=>load());
   triageButton.addEventListener("click",()=>changeView("triage"));
