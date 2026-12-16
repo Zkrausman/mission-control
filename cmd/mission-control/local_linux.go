@@ -30,14 +30,6 @@ type localStatus struct {
 	Addr         string `json:"addr"`
 }
 
-func defaultLocalState() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".local", "state", "mission-control")
-}
-
 func runLocal(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|import-dispositions|migrate-friction|sync-friction|rollback-friction-store|serve-private>")

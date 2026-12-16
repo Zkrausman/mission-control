@@ -363,10 +363,14 @@ func loadFrictionDispositionInput(path string) (map[string]frictionDisposition, 
 }
 
 func applyFrictionSQLiteImport(db *sql.DB, reportsPath string, incoming map[string]frictionDisposition, summary *frictionSQLiteImportSummary) error {
-	return applyFrictionSQLiteImportWithHook(db, reportsPath, incoming, summary, nil)
+	return applyFrictionSQLiteImportWithHooks(db, reportsPath, incoming, summary, nil, nil)
 }
 
 func applyFrictionSQLiteImportWithHook(db *sql.DB, reportsPath string, incoming map[string]frictionDisposition, summary *frictionSQLiteImportSummary, beforeCommit func() error) error {
+	return applyFrictionSQLiteImportWithHooks(db, reportsPath, incoming, summary, beforeCommit, nil)
+}
+
+func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming map[string]frictionDisposition, summary *frictionSQLiteImportSummary, beforeCommit, afterSourceRead func() error) error {
 	var committedSummary frictionSQLiteImportSummary
 	conn, err := db.Conn(context.Background())
 	if err != nil {
@@ -414,7 +418,7 @@ func applyFrictionSQLiteImportWithHook(db *sql.DB, reportsPath string, incoming 
 	if _, err := hex.DecodeString(priorSourceSHA256); err != nil {
 		return errors.New("friction source checkpoint is invalid")
 	}
-	stats, err := loadWholeFrictionSource(conn, reportsPath, priorBytes, priorSourceSHA256)
+	stats, err := loadWholeFrictionSourceWithHook(conn, reportsPath, priorBytes, priorSourceSHA256, afterSourceRead)
 	if err != nil {
 		return err
 	}
@@ -508,6 +512,10 @@ func boolString(value bool) string {
 }
 
 func loadWholeFrictionSource(conn *sql.Conn, path string, priorBytes int64, priorSHA256 string) (frictionSourceImportStats, error) {
+	return loadWholeFrictionSourceWithHook(conn, path, priorBytes, priorSHA256, nil)
+}
+
+func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int64, priorSHA256 string, afterSnapshotRead func() error) (frictionSourceImportStats, error) {
 	stats := frictionSourceImportStats{State: "empty"}
 	emptyHash := sha256.Sum256(nil)
 	if path == "" || !safeFrictionPathParents(path) {
@@ -593,6 +601,11 @@ func loadWholeFrictionSource(conn *sql.Conn, path string, priorBytes int64, prio
 		}
 		return stats, errors.New("friction report source read failed")
 	}
+	if afterSnapshotRead != nil {
+		if err := afterSnapshotRead(); err != nil {
+			return stats, errors.New("friction report source changed during import")
+		}
+	}
 	after, err := f.Stat()
 	if err != nil || !os.SameFile(opened, after) || after.Size() < opened.Size() {
 		return stats, errors.New("friction report source changed during import")
@@ -615,7 +628,7 @@ func loadWholeFrictionSource(conn *sql.Conn, path string, priorBytes int64, prio
 	stats.SourceSHA256 = hex.EncodeToString(fullHash.Sum(nil))
 	if len(pendingTail) > 0 {
 		if stats.Pending {
-			stats.Pending = true
+			return stats, errors.New("friction report source changed during import")
 		} else if err := importWholeFrictionLine(conn, pendingTail, &stats); err != nil {
 			return stats, err
 		}

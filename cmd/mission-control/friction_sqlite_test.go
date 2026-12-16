@@ -167,6 +167,65 @@ func TestFrictionSQLiteInterruptedTransactionRollsBackAndCanRetry(t *testing.T) 
 	}
 }
 
+func TestFrictionSQLiteConcurrentAppendCompletingUnterminatedTailRetriesCleanly(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T20:00:00Z")+"\n")
+	sidecar := filepath.Join(stateDir, frictionDispositionFileName)
+	if _, err := migrateFrictionSQLite(stateDir, reports, sidecar, false); err != nil {
+		t.Fatal(err)
+	}
+	checkpointBytes := int64(len(syntheticFrictionJSONL("fr-00000001", "2026-12-15T20:00:00Z") + "\n"))
+	if err := os.WriteFile(reports, []byte(syntheticFrictionJSONL("fr-00000001", "2026-12-15T20:00:00Z")+"\n"+syntheticFrictionJSONL("fr-00000002", "2026-12-15T21:00:00Z")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := openFrictionSQLite(stateDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checkpointSHA string
+	if err := store.db.QueryRow("SELECT value FROM metadata WHERE key='source_sha256'").Scan(&checkpointSHA); err != nil {
+		store.close()
+		t.Fatal(err)
+	}
+	var summary frictionSQLiteImportSummary
+	err = applyFrictionSQLiteImportWithHooks(store.db, reports, nil, &summary, nil, func() error {
+		file, err := os.OpenFile(reports, os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		_, err = file.WriteString("\n" + syntheticFrictionJSONL("fr-00000003", "2026-12-15T22:00:00Z") + "\n")
+		return err
+	})
+	store.close()
+	if err == nil {
+		t.Fatal("source growth after an unterminated valid tail was committed")
+	}
+	store, err = openFrictionSQLite(stateDir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sourceBytes, sourceSHA string
+	var count int
+	if err := store.db.QueryRow("SELECT value FROM metadata WHERE key='source_bytes'").Scan(&sourceBytes); err != nil || sourceBytes != fmt.Sprint(checkpointBytes) {
+		store.close()
+		t.Fatalf("rejected append advanced source checkpoint: bytes=%q err=%v", sourceBytes, err)
+	}
+	if err := store.db.QueryRow("SELECT value FROM metadata WHERE key='source_sha256'").Scan(&sourceSHA); err != nil || sourceSHA != checkpointSHA {
+		store.close()
+		t.Fatalf("rejected append changed source checkpoint hash: hash=%q err=%v", sourceSHA, err)
+	}
+	if err := store.db.QueryRow("SELECT count(*) FROM reports").Scan(&count); err != nil || count != 1 {
+		store.close()
+		t.Fatalf("rejected append changed report rows: count=%d err=%v", count, err)
+	}
+	store.close()
+	if synced, err := syncFrictionSQLite(stateDir, reports, false); err != nil || synced.ReportsAdded != 2 || synced.ReportRows != 3 {
+		t.Fatalf("retry after append race=%+v err=%v", synced, err)
+	}
+}
+
 func TestFrictionSQLiteRejectsConflictingValidStoreWithoutOverwriting(t *testing.T) {
 	stateDir := privateFrictionTestDir(t)
 	sourceDir := privateFrictionTestDir(t)
@@ -409,7 +468,14 @@ func TestFrictionSQLiteWrongStoreAndLostMarkerFailClosed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stateA, frictionStorageMarkerName), markerBBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64)}
+	cfg := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64), ProxyAuthorities: []string{"dashboard.example.ts.net:8443"}}
+	markerB, _, err := readFrictionStorageMarkerData(stateB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validatePrivateServicePin(stateA, cfg, cfg.Revision, cfg.BinarySHA256, markerB.StoreID); err != nil {
+		t.Fatalf("service rejected the matching synthetic marker/database pair: %v", err)
+	}
 	if err := validatePrivateServicePin(stateA, cfg, cfg.Revision, cfg.BinarySHA256, markerA.StoreID); err == nil {
 		t.Fatal("service accepted a different marker/database pair than its rendered store pin")
 	}
@@ -425,6 +491,37 @@ func TestFrictionSQLiteWrongStoreAndLostMarkerFailClosed(t *testing.T) {
 	if _, err := importFrictionDispositionsSQLite(stateA, sidecarB, false); err == nil {
 		t.Fatal("disposition import silently returned to the stale sidecar")
 	}
+}
+
+func TestFrictionDirectServeReaderFollowsOfflineStoreModeChanges(t *testing.T) {
+	stateDir := privateFrictionTestDir(t)
+	sourceDir := privateFrictionTestDir(t)
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z")+"\n")
+	sidecar := writeFrictionFixture(t, stateDir, frictionDispositionFileName,
+		`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"tracked_in_linear","reference":"FLEET-999999","verified":true}]}`)
+	reader := frictionInboxReaderForCurrentLocalState(stateDir, reports, sidecar)
+	readAll := func(want string) {
+		t.Helper()
+		view := reader("all", frictionCursor{}, frictionInboxFilter{})
+		if view.State != "ready" || view.Count != 1 || len(view.Reports) != 1 || view.Reports[0].Disposition != want {
+			t.Fatalf("direct reader state=%q count=%d rows=%d; want disposition %q", view.State, view.Count, len(view.Reports), want)
+		}
+	}
+	readAll("tracked_in_linear")
+	if _, err := migrateFrictionSQLite(stateDir, reports, sidecar, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sidecar, []byte(`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"no_action_needed"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	readAll("tracked_in_linear")
+	if _, err := rollbackFrictionSQLite(stateDir, reports, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sidecar, []byte(`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"no_action_needed"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	readAll("no_action_needed")
 }
 
 func TestFrictionSQLiteRollbackReplaysUnmatchedDispositionsBeforeLegacyFallback(t *testing.T) {

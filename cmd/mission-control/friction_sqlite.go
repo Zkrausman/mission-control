@@ -376,6 +376,77 @@ func frictionInboxReaderForLocalState(stateDir, reportsPath, dispositionsPath st
 	return store.readView, store.close, marker, true, nil
 }
 
+type frictionLocalStorageSnapshot struct {
+	DirectoryPresent bool
+	MarkerPresent    bool
+	SQLite           bool
+	Marker           frictionStorageMarker
+}
+
+func readFrictionLocalStorageSnapshot(stateDir string) (frictionLocalStorageSnapshot, error) {
+	var snapshot frictionLocalStorageSnapshot
+	info, err := os.Lstat(stateDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return snapshot, nil
+	}
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return snapshot, errors.New("private friction state unavailable")
+	}
+	if err := requirePrivateDir(stateDir); err != nil {
+		return snapshot, err
+	}
+	snapshot.DirectoryPresent = true
+	marker, present, err := readFrictionStorageMarkerData(stateDir)
+	if err != nil {
+		return frictionLocalStorageSnapshot{}, err
+	}
+	snapshot.Marker, snapshot.MarkerPresent = marker, present
+	if present && marker.Backend == "sqlite" {
+		if _, err := os.Lstat(frictionSQLitePath(stateDir)); err != nil {
+			return frictionLocalStorageSnapshot{}, errors.New("marked friction store is missing; refusing legacy fallback")
+		}
+		snapshot.SQLite = true
+		return snapshot, nil
+	}
+	if !present {
+		if _, err := os.Lstat(frictionSQLitePath(stateDir)); err == nil {
+			return frictionLocalStorageSnapshot{}, errors.New("SQLite friction store exists without its marker; refusing legacy fallback")
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return frictionLocalStorageSnapshot{}, errors.New("SQLite friction store state is unavailable")
+		}
+	}
+	return snapshot, nil
+}
+
+// Direct `serve` may span an offline migration or rollback. Resolve the backend
+// for every GET and discard the result if its storage mode changed during the
+// read; the managed worker uses its lifetime lock and a fixed reader instead.
+func frictionInboxReaderForCurrentLocalState(stateDir, reportsPath, dispositionsPath string) func(string, frictionCursor, frictionInboxFilter) frictionInboxView {
+	return func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+		before, err := readFrictionLocalStorageSnapshot(stateDir)
+		if err != nil {
+			return unavailableFrictionSQLiteView(view)
+		}
+		var result frictionInboxView
+		if before.SQLite {
+			store, err := openFrictionSQLite(stateDir, true)
+			if err != nil {
+				return unavailableFrictionSQLiteView(view)
+			}
+			store.reportsPath = reportsPath
+			result = store.readView(view, cursor, filter)
+			store.close()
+		} else {
+			result = readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, filter)
+		}
+		after, err := readFrictionLocalStorageSnapshot(stateDir)
+		if err != nil || after != before {
+			return unavailableFrictionSQLiteView(view)
+		}
+		return result
+	}
+}
+
 func (s *frictionSQLiteStore) close() {
 	if s != nil && s.db != nil {
 		_ = s.db.Close()

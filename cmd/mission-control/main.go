@@ -86,14 +86,7 @@ func run(args []string) error {
 		if len(proxyAuthorities) > 0 {
 			ownerLogin = tailscaleOwnerLogin()
 		}
-		readView, closeFrictionReader, _, _, err := frictionInboxReaderForLocalState(defaultLocalState(), localFrictionReportsPath(), localFrictionDispositionPath())
-		if err != nil {
-			readView = func(view string, _ frictionCursor, _ frictionInboxFilter) frictionInboxView {
-				return unavailableFrictionSQLiteView(view)
-			}
-			closeFrictionReader = func() {}
-		}
-		defer closeFrictionReader()
+		readView := frictionInboxReaderForCurrentLocalState(defaultLocalState(), localFrictionReportsPath(), localFrictionDispositionPath())
 		server.Handler = frictionInboxHandlerWithReader(server.Handler, proxyAuthorities, ownerLogin, readView)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
