@@ -612,6 +612,32 @@ func TestFrictionSQLiteRollbackRefusesStaleLegacySource(t *testing.T) {
 	}
 }
 
+func TestFrictionRollbackReportsUncertainMarkerAfterRename(t *testing.T) {
+	state, sourceDir := privateFrictionTestDir(t), privateFrictionTestDir(t)
+	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z")+"\n")
+	if _, err := migrateFrictionSQLite(state, reports, filepath.Join(state, frictionDispositionFileName), false); err != nil {
+		t.Fatal(err)
+	}
+	marker, marked, err := readFrictionStorageMarkerData(state)
+	if err != nil || !marked {
+		t.Fatal("missing synthetic marker", err)
+	}
+	// Simulate the atomic rename succeeding followed by directory sync failing.
+	err = replayFrictionRollback(state, marker.StoreID, map[string]frictionDisposition{}, func(root, backend, id string) error {
+		if err := writeFrictionStorageMarkerBackend(root, backend, id); err != nil {
+			return err
+		}
+		return errors.New("synthetic directory sync failure")
+	})
+	if err == nil || !strings.Contains(err.Error(), "state is uncertain") || !strings.Contains(err.Error(), "before restarting") {
+		t.Fatalf("ambiguous rollback was not reported: %v", err)
+	}
+	current, present, err := readFrictionStorageMarkerData(state)
+	if err != nil || !present || current.Backend != "legacy" {
+		t.Fatalf("synthetic rename did not occur: present=%t err=%v", present, err)
+	}
+}
+
 func TestFrictionSQLiteReadOnlyHandlerPreservesGETOnlyAndSanitizedShape(t *testing.T) {
 	stateDir := privateFrictionTestDir(t)
 	sourceDir := privateFrictionTestDir(t)

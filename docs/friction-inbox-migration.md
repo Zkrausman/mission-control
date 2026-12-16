@@ -100,7 +100,7 @@ sidecar is durable. Keeping that mode marker and SQLite checkpoint prevents a
 missing SQLite marker from silently selecting a stale sidecar. Preview and apply also check
 that the append-only source continues the imported prefix and that the legacy
 reader can represent every current report without partial results. If those
-checks fail, the marker remains and SQLite stays active:
+checks fail before replay, the marker remains and SQLite stays active:
 
 ```sh
 mission-control local rollback-friction-store
@@ -110,8 +110,10 @@ mission-control local rollback-friction-store --apply
 The SQLite database is retained as a checkpoint. Restore the prior pinned
 binary, config and service unit only after the replay command succeeds. The
 older reader then uses the unchanged append-only report file and the replayed
-sidecar. If replay fails, the SQLite marker remains and the SQLite store stays
-active. A later cutover can re-import the current append-only source and the
+sidecar. A write or directory sync failure may occur after a rename. If replay
+or marker installation reports an error, keep the worker stopped, inspect the
+marker and validate both stores and the replayed sidecar before choosing a
+reader. Do not assume the marker stayed unchanged. A later cutover can re-import the current append-only source and the
 replayed sidecar; conflicts still fail closed.
 
 ## Private system service and ongoing sync
@@ -138,7 +140,9 @@ therefore takes the next poll plus the scan/transaction time under normal
 conditions, and longer on retry or an overloaded host. A missing source or
 invalid prefix fails closed. No report or disposition source is rewritten.
 Local disposition imports remain explicit and serialize with SQLite writes.
-The visible, unlocked inbox checks the GET endpoint every 15 seconds. If a
+The visible, unlocked inbox checks the first page of the GET endpoint every
+15 seconds. Loaded later pages are labeled as previously loaded and require
+Refresh to update; changes confined to those pages are not detected. If a
 report detail has focus, is expanded, or the operator has loaded more pages,
 it announces changed results and leaves the displayed page in place until
 Refresh is selected. Hidden, offline and locked views stop polling and clear

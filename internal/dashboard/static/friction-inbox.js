@@ -105,20 +105,21 @@
     status.textContent="Report source unavailable; no reports are shown.";status.className="section-note friction-state friction-warning";return;
    }
    const count=reports.length,plural=count===1?"":"s",subject=activeView==="triage"?"report"+plural+" needing triage":"report"+plural+" in history";
+   const pageCaveat=paged?" Later pages are not checked automatically; refresh to update.":"";
    const messages=[];
    if(value.state==="partial"){
     if(value.skipped)messages.push(value.skipped+" malformed entr"+(value.skipped===1?"y was":"ies were")+" skipped");
     if(value.omitted)messages.push(value.omitted+" older or over-limit report"+(value.omitted===1?" was":"s were")+" omitted");
     if(value.dispositions_state==="unavailable")messages.push("disposition ledger unavailable; no reports were filtered from triage");
     if(value.source_pending)messages.push("local report source changed since SQLite sync; new or updated entries may be missing");
-    status.textContent="Partial source. Showing "+count+" "+subject+(messages.length?"; "+messages.join("; "):"")+". This view may be incomplete.";
+    status.textContent="Partial source. Showing "+count+(paged?" previously loaded ":" ")+subject+(messages.length?"; "+messages.join("; "):"")+". This view may be incomplete."+pageCaveat;
     status.className="section-note friction-state friction-warning";return;
    }
    if(value.state==="empty"){
-    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update.":activeService||hasWorkaround?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
+    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update."+pageCaveat:activeService||hasWorkaround?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
     status.className="section-note friction-state";return;
    }
-   status.textContent="Showing "+count+" "+subject+(activeService||hasWorkaround?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"");
+   status.textContent="Showing "+count+(paged?" previously loaded ":" ")+subject+(activeService||hasWorkaround?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"")+pageCaveat;
    status.className="section-note friction-state";
   }
   async function load({cursor="",append=false,quiet=false}={}){
@@ -150,7 +151,7 @@
      return;
     }
     const lostFocus=value.state==="unavailable"&&list.contains?.(documentRef.activeElement);
-    if(value.state==="unavailable"){reports=[];paged=false;fingerprint=nextFingerprint}
+    if(value.state==="unavailable")reports=[];
     else if(append){const unique=new Map(reports.map(report=>[report.id,report]));for(const report of value.reports)unique.set(report.id,report);reports=Array.from(unique.values())}else reports=value.reports;
     if(value.state==="unavailable"){fingerprint=nextFingerprint;paged=false}
     else if(append)paged=true;else{fingerprint=nextFingerprint;paged=false}

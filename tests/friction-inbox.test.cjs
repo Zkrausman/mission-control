@@ -159,7 +159,7 @@ test("an empty later page keeps accumulated rows and labels them as previously l
  assert.equal(app.elements["friction-reports"].children.length,100,"first page did not render: "+app.elements["friction-status"].textContent+"; calls="+JSON.stringify(calls));
  await app.inbox.loadMore();
  assert.equal(app.elements["friction-reports"].children.length,100,"empty append must retain rows loaded from the earlier page");
- assert.equal(app.elements["friction-status"].textContent,"Showing 100 previously loaded reports needing triage. End of results; refresh to update.");
+ assert.equal(app.elements["friction-status"].textContent,"Showing 100 previously loaded reports needing triage. End of results; refresh to update. Later pages are not checked automatically; refresh to update.");
  assert.doesNotMatch(app.elements["friction-status"].textContent,/No local friction report/);
  assert.deepEqual(calls,[["/api/friction-reports?view=triage","GET"],["/api/friction-reports?view=triage&cursor=page_cursor","GET"]]);
 });
@@ -190,6 +190,22 @@ test("polling restores the first page after an unavailable later page",async()=>
  const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);await handler();
  assert.equal(app.elements["friction-reports"].children.length,100);
  assert.match(app.elements["friction-status"].textContent,/100 reports needing triage/);
+ app.inbox.stop();
+});
+
+test("paged results remain explicitly historical when only a later page changes",async()=>{
+ const first=Array.from({length:100},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ const older=[report("fr-00000100"),report("fr-00000101")];let changed=false;
+ const app=harness({timers:true,fetcher:async url=>({ok:true,json:async()=>url.includes("cursor=")?
+  payload(changed?older.slice(1):older):payload(first,{has_more:true,next_cursor:"page_cursor"})})});
+ app.inbox.start();await new Promise(resolve=>setImmediate(resolve));await app.inbox.loadMore();
+ assert.equal(app.elements["friction-reports"].children.length,102);
+ changed=true;
+ for(let i=0;i<2;i++){const [id,{handler}]=app.pendingTimers.entries().next().value;app.pendingTimers.delete(id);await handler()}
+ assert.match(app.elements["friction-status"].textContent,/102 previously loaded reports needing triage/);
+ assert.match(app.elements["friction-status"].textContent,/Later pages are not checked automatically; refresh to update/);
+ await app.inbox.refresh();assert.equal(app.elements["friction-reports"].children.length,100);
+ await app.inbox.loadMore();assert.equal(app.elements["friction-reports"].children.length,101);
  app.inbox.stop();
 });
 

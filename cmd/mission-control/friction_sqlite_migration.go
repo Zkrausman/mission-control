@@ -977,15 +977,22 @@ func rollbackFrictionSQLite(stateDir, reportsPath string, apply bool) (int, erro
 	if !apply {
 		return len(records), nil
 	}
+	if err := replayFrictionRollback(stateDir, marker.StoreID, records, writeFrictionStorageMarkerBackend); err != nil {
+		return 0, err
+	}
+	return len(records), nil
+}
+
+func replayFrictionRollback(stateDir, storeID string, records map[string]frictionDisposition, writeMarker func(string, string, string) error) error {
 	if err := writeFrictionDispositionFile(stateDir, records); err != nil {
-		return 0, errors.New("friction dispositions could not be replayed")
+		return errors.New("legacy disposition replay may be incomplete; verify sidecar and storage marker before restarting")
 	}
 	// The sidecar is durable before atomically switching the marker to legacy.
 	// The SQLite database and its identity remain as a rollback checkpoint.
-	if err := writeFrictionStorageMarkerBackend(stateDir, "legacy", marker.StoreID); err != nil {
-		return 0, errors.New("legacy disposition replay saved but storage mode marker remains unchanged")
+	if err := writeMarker(stateDir, "legacy", storeID); err != nil {
+		return errors.New("legacy disposition replay saved; storage marker state is uncertain, verify marker and both stores before restarting")
 	}
-	return len(records), nil
+	return nil
 }
 
 func writeFrictionSQLiteImportSummary(w io.Writer, summary frictionSQLiteImportSummary, dryRun bool) {
