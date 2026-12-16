@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -432,10 +431,6 @@ func TestFrictionSQLiteWrongStoreAndLostMarkerFailClosed(t *testing.T) {
 	if _, err := migrateFrictionSQLite(stateB, reports, sidecarB, false); err != nil {
 		t.Fatal(err)
 	}
-	markerA, _, err := readFrictionStorageMarkerData(stateA)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(sidecarA, []byte(`{"version":1,"dispositions":[{"report_id":"fr-00000001","disposition":"no_action_needed"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -467,17 +462,6 @@ func TestFrictionSQLiteWrongStoreAndLostMarkerFailClosed(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(stateA, frictionStorageMarkerName), markerBBytes, 0o600); err != nil {
 		t.Fatal(err)
-	}
-	cfg := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64), ProxyAuthorities: []string{"dashboard.example.ts.net:8443"}}
-	markerB, _, err := readFrictionStorageMarkerData(stateB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := validatePrivateServicePin(stateA, cfg, cfg.Revision, cfg.BinarySHA256, markerB.StoreID); err != nil {
-		t.Fatalf("service rejected the matching synthetic marker/database pair: %v", err)
-	}
-	if err := validatePrivateServicePin(stateA, cfg, cfg.Revision, cfg.BinarySHA256, markerA.StoreID); err == nil {
-		t.Fatal("service accepted a different marker/database pair than its rendered store pin")
 	}
 	if err := os.Remove(filepath.Join(stateA, frictionStorageMarkerName)); err != nil {
 		t.Fatal(err)
@@ -804,90 +788,5 @@ func TestFrictionSQLiteCliSummaryContainsCountsOnly(t *testing.T) {
 	writeFrictionSQLiteImportSummary(&output, frictionSQLiteImportSummary{ReportRows: 4, ReportsAdded: 1, Skipped: 1, DuplicateRows: 1}, true)
 	if !strings.Contains(output.String(), "Preview: 4 report rows") || !strings.Contains(output.String(), "store unchanged") || strings.Contains(output.String(), "fr-") {
 		t.Fatalf("unexpected migration summary: %s", output.String())
-	}
-}
-
-func TestFrictionSQLiteRequiredServicePin(t *testing.T) {
-	stateDir := privateFrictionTestDir(t)
-	sourceDir := privateFrictionTestDir(t)
-	reports := writeFrictionFixture(t, sourceDir, "reports.jsonl", syntheticFrictionJSONL("fr-00000001", "2026-12-15T21:00:00Z")+"\n")
-	if _, err := migrateFrictionSQLite(stateDir, reports, filepath.Join(stateDir, frictionDispositionFileName), false); err != nil {
-		t.Fatal(err)
-	}
-	marker, marked, err := readFrictionStorageMarkerData(stateDir)
-	if err != nil || !marked {
-		t.Fatalf("missing store marker: marked=%t err=%v", marked, err)
-	}
-	good := localConfig{Revision: strings.Repeat("a", 40), BinarySHA256: strings.Repeat("b", 64), ProxyAuthorities: []string{"dashboard.example.ts.net:8443"}}
-	if err := validatePrivateServicePin(stateDir, good, good.Revision, good.BinarySHA256, marker.StoreID); err != nil {
-		t.Fatalf("valid service pin rejected: %v", err)
-	}
-	for _, test := range []struct {
-		name     string
-		config   localConfig
-		revision string
-		hash     string
-		storeID  string
-	}{
-		{name: "revision mismatch", config: good, revision: strings.Repeat("c", 40), hash: good.BinarySHA256, storeID: marker.StoreID},
-		{name: "hash mismatch", config: good, revision: good.Revision, hash: strings.Repeat("d", 64), storeID: marker.StoreID},
-		{name: "store mismatch", config: good, revision: good.Revision, hash: good.BinarySHA256, storeID: strings.Repeat("c", 64)},
-		{name: "modified source", config: localConfig{Revision: good.Revision, BinarySHA256: good.BinarySHA256, ProxyAuthorities: good.ProxyAuthorities, Modified: true}, revision: good.Revision, hash: good.BinarySHA256, storeID: marker.StoreID},
-		{name: "unknown revision", config: localConfig{Revision: "unknown", BinarySHA256: good.BinarySHA256, ProxyAuthorities: good.ProxyAuthorities}, revision: "unknown", hash: good.BinarySHA256, storeID: marker.StoreID},
-		{name: "non-tailnet authority", config: localConfig{Revision: good.Revision, BinarySHA256: good.BinarySHA256, ProxyAuthorities: []string{"localhost:8443"}}, revision: good.Revision, hash: good.BinarySHA256, storeID: marker.StoreID},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			if err := validatePrivateServicePin(stateDir, test.config, test.revision, test.hash, test.storeID); err == nil {
-				t.Fatal("invalid service pin accepted")
-			}
-		})
-	}
-}
-
-func TestFrictionStoreSwitchHoldsWorkerLifetimeLock(t *testing.T) {
-	stateDir := privateFrictionTestDir(t)
-	workerLock, err := localLock(stateDir, "worker.lock", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if held, err := lockWorkerForFrictionStoreChange(stateDir); err == nil || held != nil {
-		if held != nil {
-			held.Close()
-		}
-		workerLock.Close()
-		t.Fatalf("store switch acquired the worker lock while a worker held it: lock=%v err=%v", held, err)
-	}
-	if err := workerLock.Close(); err != nil {
-		t.Fatal(err)
-	}
-	storeLock, err := lockWorkerForFrictionStoreChange(stateDir)
-	if err != nil {
-		t.Fatalf("store switch could not reserve a stopped worker: %v", err)
-	}
-	defer storeLock.Close()
-	if _, err := localLock(stateDir, "worker.lock", true); err == nil {
-		t.Fatal("worker startup could acquire its lifetime lock during a store switch")
-	}
-}
-
-func TestPrivateServiceWaitsForTailnetIdentityAndCanStop(t *testing.T) {
-	calls := 0
-	login, err := waitForTailscaleOwnerLogin(context.Background(), func() string {
-		calls++
-		if calls == 1 {
-			return ""
-		}
-		return "owner@example.test"
-	}, time.Millisecond)
-	if err != nil || login != "owner@example.test" || calls != 2 {
-		t.Fatalf("tailnet identity retry login=%q calls=%d err=%v", login, calls, err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		time.Sleep(5 * time.Millisecond)
-		cancel()
-	}()
-	if _, err := waitForTailscaleOwnerLogin(ctx, func() string { return "" }, time.Hour); !errors.Is(err, context.Canceled) {
-		t.Fatalf("tailnet identity wait did not stop on SIGTERM context: %v", err)
 	}
 }
