@@ -21,3 +21,4 @@ jobs:
       - run: node --test tests/*.test.cjs
       - run: go build -o /tmp/mission-control-test ./cmd/mission-control
       - run: python3 tests/local-deploy-smoke.py /tmp/mission-control-test
+      - run: python3 tests/private-service-smoke.py /tmp/mission-control-test

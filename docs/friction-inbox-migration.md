@@ -114,23 +114,55 @@ sidecar. If replay fails, the SQLite marker remains and the SQLite store stays
 active. A later cutover can re-import the current append-only source and the
 replayed sidecar; conflicts still fail closed.
 
-## Private systemd user unit
+## Private system service and ongoing sync
 
 [`deploy/systemd/mission-control.service.example`](../deploy/systemd/mission-control.service.example)
-is a user-service template. Render `@REVISION@` and `@BINARY_SHA256@` from the
-exact initialized managed state, and `@STORE_ID@` from the exact SQLite marker.
-The `serve-private` entry point checks those pins against the state config,
-binary, marker and database, requires a clean known revision, and opens the
-store read-only. It does not run migration or create a database at boot. It
-keeps the configured loopback address and waits for the configured tailnet
-identity before serving; systemd sends SIGTERM for graceful shutdown.
+is a system unit that runs as the unprivileged owner. It starts at
+`multi-user.target` without user lingering. Render `@OWNER_USER@`,
+`@OWNER_HOME@`, `@STATE_DIR@`, `@PROXY_AUTHORITY@`, `@REVISION@`,
+`@BINARY_SHA256@` and `@STORE_ID@` from the approved owner, exact initialized
+release and SQLite marker. Use absolute paths without whitespace or systemd
+specifier characters. The authority is the single exact configured tailnet
+hostname and port; the listener is pinned to `127.0.0.1:8080`.
 
-Install or enable the unit only after the exact migration, rollback path and
-unit have been independently reviewed and preflighted. A systemd user service
-starts when the user's manager starts. Starting it at boot while the user is
-logged out requires user lingering; enabling lingering is a separate host
-setting and was not changed for this candidate. Do not change Tailscale Serve,
-ACLs or Funnel as part of this procedure.
+`serve-private` checks the release, binary, store, address and authority pins,
+rejects root for automatic sync, and waits for the existing tailnet identity.
+It never migrates or creates a store at startup. The dashboard remains GET only.
+The service syncs the already provisioned SQLite store on startup and checks
+source metadata every five seconds. A changed source triggers the existing
+whole-source transaction; a full validation also runs every five minutes.
+The inbox is unavailable during a sync or after a failure, and retries use
+5, 10, 20, then at most 30 seconds of backoff, checked on the polling tick.
+Concurrent appends or SQLite contention can require another retry. Visibility
+therefore takes the next poll plus the scan/transaction time under normal
+conditions, and longer on retry or an overloaded host. A missing source or
+invalid prefix fails closed. No report or disposition source is rewritten.
+Local disposition imports remain explicit and serialize with SQLite writes.
+
+### Installation and rollback (administrator action)
+
+First validate the exact clean binary, config, marker, current source and
+dispositions using the migration preview and the existing private rollback
+checkpoint. Render the unit outside systemd and run `systemd-analyze verify`
+on it. Keep the old binary, config and launch instructions privately. Only
+after the reviewed migration and a successful preview, stop the old worker,
+apply the migration if needed, and verify the new marker and complete counts.
+Install the rendered unit as a root-owned system unit, reload the system
+manager, then start it. Check the loopback listener, private Serve HTTPS,
+owner-authorized inbox and current counts before enabling it for boot. Never
+run two workers against the same state. No Tailscale, ACL, Funnel or lingering
+changes are required.
+
+If startup or verification fails, stop the new service and disable its boot
+enablement if it was enabled. For a rollback to a legacy reader, run the
+`rollback-friction-store` preview and `--apply` above while the worker is
+stopped; restore the prior pinned binary/config and launch only after replay
+succeeds. For a prior SQLite-capable release, retain the matching store and
+marker and verify its pins before restarting. Keep the source and SQLite
+checkpoint. A failed replay leaves SQLite authoritative; do not start a stale
+legacy reader. Service downtime spans the stop, any required migration/replay,
+and startup/readiness checks. Measure that window during the approved cutover;
+it depends on the current source size and host load.
 
 ## Acceptance boundary
 

@@ -135,16 +135,27 @@ func migrateFrictionSQLite(stateDir, reportsPath, dispositionsPath string, dryRu
 }
 
 func syncFrictionSQLite(stateDir, reportsPath string, dryRun bool) (frictionSQLiteImportSummary, error) {
+	return syncFrictionSQLiteContext(context.Background(), stateDir, reportsPath, dryRun, "")
+}
+
+func syncFrictionSQLiteContext(ctx context.Context, stateDir, reportsPath string, dryRun bool, expectedStoreID string) (frictionSQLiteImportSummary, error) {
 	var summary frictionSQLiteImportSummary
 	marked, err := readFrictionStorageMarker(stateDir)
 	if err != nil || !marked {
 		return summary, errors.New("SQLite friction store is not enabled")
 	}
-	store, err := openFrictionSQLite(stateDir, dryRun)
+	store, err := openFrictionSQLiteContext(ctx, stateDir, dryRun)
 	if err != nil {
 		return summary, err
 	}
 	defer store.close()
+	if expectedStoreID != "" {
+		var storeID string
+		err := store.db.QueryRowContext(ctx, "SELECT value FROM metadata WHERE key='store_id'").Scan(&storeID)
+		if err != nil || !validFrictionStoreID(expectedStoreID) || storeID != expectedStoreID {
+			return summary, errors.New("friction store identity mismatch")
+		}
+	}
 	if dryRun {
 		memory, err := openFrictionMemoryStore()
 		if err != nil {
@@ -154,12 +165,12 @@ func syncFrictionSQLite(stateDir, reportsPath string, dryRun bool) (frictionSQLi
 		if err := copyFrictionSQLiteState(store.db, memory); err != nil {
 			return summary, errors.New("friction store unavailable")
 		}
-		if err := applyFrictionSQLiteImport(memory, reportsPath, nil, &summary); err != nil {
+		if err := applyFrictionSQLiteImportContext(ctx, memory, reportsPath, nil, &summary, nil, nil); err != nil {
 			return frictionSQLiteImportSummary{}, err
 		}
 		return summary, nil
 	}
-	if err := applyFrictionSQLiteImport(store.db, reportsPath, nil, &summary); err != nil {
+	if err := applyFrictionSQLiteImportContext(ctx, store.db, reportsPath, nil, &summary, nil, nil); err != nil {
 		return frictionSQLiteImportSummary{}, err
 	}
 	return summary, nil
@@ -371,13 +382,17 @@ func applyFrictionSQLiteImportWithHook(db *sql.DB, reportsPath string, incoming 
 }
 
 func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming map[string]frictionDisposition, summary *frictionSQLiteImportSummary, beforeCommit, afterSourceRead func() error) error {
+	return applyFrictionSQLiteImportContext(context.Background(), db, reportsPath, incoming, summary, beforeCommit, afterSourceRead)
+}
+
+func applyFrictionSQLiteImportContext(ctx context.Context, db *sql.DB, reportsPath string, incoming map[string]frictionDisposition, summary *frictionSQLiteImportSummary, beforeCommit, afterSourceRead func() error) error {
 	var committedSummary frictionSQLiteImportSummary
-	conn, err := db.Conn(context.Background())
+	conn, err := db.Conn(ctx)
 	if err != nil {
 		return errors.New("friction store unavailable")
 	}
 	defer conn.Close()
-	if _, err := conn.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		return errors.New("friction store is busy or unavailable")
 	}
 	committed := false
@@ -386,29 +401,29 @@ func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming
 			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
 		}
 	}()
-	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE incoming_reports (
+	if _, err := conn.ExecContext(ctx, `CREATE TEMP TABLE incoming_reports (
 		id TEXT PRIMARY KEY,created_at TEXT NOT NULL,created_at_ns INTEGER NOT NULL,status TEXT NOT NULL,
 		service TEXT NOT NULL,title TEXT NOT NULL,intent TEXT NOT NULL,details TEXT NOT NULL,workaround TEXT NOT NULL
 	) WITHOUT ROWID`); err != nil {
 		return errors.New("friction import could not start")
 	}
-	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE seen_report_ids(id TEXT PRIMARY KEY) WITHOUT ROWID`); err != nil {
+	if _, err := conn.ExecContext(ctx, `CREATE TEMP TABLE seen_report_ids(id TEXT PRIMARY KEY) WITHOUT ROWID`); err != nil {
 		return errors.New("friction import could not start")
 	}
-	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE prior_reports (
+	if _, err := conn.ExecContext(ctx, `CREATE TEMP TABLE prior_reports (
 		id TEXT PRIMARY KEY,created_at TEXT NOT NULL,created_at_ns INTEGER NOT NULL,status TEXT NOT NULL,
 		service TEXT NOT NULL,title TEXT NOT NULL,intent TEXT NOT NULL,details TEXT NOT NULL,workaround TEXT NOT NULL
 	) WITHOUT ROWID`); err != nil {
 		return errors.New("friction import could not start")
 	}
-	if _, err := conn.ExecContext(context.Background(), `CREATE TEMP TABLE prior_seen_report_ids(id TEXT PRIMARY KEY) WITHOUT ROWID`); err != nil {
+	if _, err := conn.ExecContext(ctx, `CREATE TEMP TABLE prior_seen_report_ids(id TEXT PRIMARY KEY) WITHOUT ROWID`); err != nil {
 		return errors.New("friction import could not start")
 	}
 	var priorSourceBytes, priorSourceSHA256 string
-	if err := conn.QueryRowContext(context.Background(), "SELECT value FROM metadata WHERE key='source_bytes'").Scan(&priorSourceBytes); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT value FROM metadata WHERE key='source_bytes'").Scan(&priorSourceBytes); err != nil {
 		return errors.New("friction source state unavailable")
 	}
-	if err := conn.QueryRowContext(context.Background(), "SELECT value FROM metadata WHERE key='source_sha256'").Scan(&priorSourceSHA256); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT value FROM metadata WHERE key='source_sha256'").Scan(&priorSourceSHA256); err != nil {
 		return errors.New("friction source state unavailable")
 	}
 	priorBytes, err := strconv.ParseInt(priorSourceBytes, 10, 64)
@@ -418,7 +433,7 @@ func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming
 	if _, err := hex.DecodeString(priorSourceSHA256); err != nil {
 		return errors.New("friction source checkpoint is invalid")
 	}
-	stats, err := loadWholeFrictionSourceWithHook(conn, reportsPath, priorBytes, priorSourceSHA256, afterSourceRead)
+	stats, err := loadWholeFrictionSourceContext(ctx, conn, reportsPath, priorBytes, priorSourceSHA256, afterSourceRead)
 	if err != nil {
 		return err
 	}
@@ -428,14 +443,14 @@ func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming
 	if stats.HadSource && stats.SourceSize < priorBytes {
 		return errors.New("friction report source is shorter than the last import")
 	}
-	if err := verifyExistingFrictionReportsMatchPrefix(conn); err != nil {
+	if err := verifyExistingFrictionReportsMatchPrefix(ctx, conn); err != nil {
 		return err
 	}
-	merge, err := mergeIncomingFrictionReports(conn)
+	merge, err := mergeIncomingFrictionReports(ctx, conn)
 	if err != nil {
 		return errors.New("friction report merge failed")
 	}
-	current, err := loadFrictionDispositionsFromConn(conn)
+	current, err := loadFrictionDispositionsFromConnContext(ctx, conn)
 	if err != nil {
 		return errors.New("friction disposition store unavailable")
 	}
@@ -451,7 +466,7 @@ func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming
 			if existing, ok := current[id]; ok && sameFrictionDisposition(existing, record) {
 				continue
 			}
-			if _, err := conn.ExecContext(context.Background(), `INSERT INTO dispositions(report_id,disposition,reference,verified)
+			if _, err := conn.ExecContext(ctx, `INSERT INTO dispositions(report_id,disposition,reference,verified)
 				VALUES(?,?,?,?) ON CONFLICT(report_id) DO UPDATE SET disposition=excluded.disposition,reference=excluded.reference,verified=excluded.verified`,
 				record.ReportID, record.Disposition, record.Reference, record.Verified); err != nil {
 				return errors.New("friction dispositions could not be saved")
@@ -463,20 +478,20 @@ func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming
 		sourceState = "empty"
 	}
 	var priorReports int
-	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM reports").Scan(&priorReports); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM reports").Scan(&priorReports); err != nil {
 		return errors.New("friction store summary unavailable")
 	}
 	if !stats.HadSource && priorReports > 0 {
 		return errors.New("friction report source is missing; refusing stale sync")
 	}
-	if _, err := conn.ExecContext(context.Background(), `INSERT INTO metadata(key,value) VALUES
+	if _, err := conn.ExecContext(ctx, `INSERT INTO metadata(key,value) VALUES
 		('source_state',?),('source_skipped',?),('source_omitted','0'),('source_pending',?),('source_bytes',?),('source_mtime_ns',?),('source_sha256',?)
 		ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE metadata.value<>excluded.value`,
 		sourceState, strconv.Itoa(stats.Skipped+stats.Duplicates), boolString(stats.Pending), strconv.FormatInt(stats.SourceSize, 10), strconv.FormatInt(stats.SourceMtimeNS, 10), stats.SourceSHA256); err != nil {
 		return errors.New("friction source state could not be saved")
 	}
 	var total int
-	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM reports").Scan(&total); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM reports").Scan(&total); err != nil {
 		return errors.New("friction store summary unavailable")
 	}
 	committedSummary.ReportsAdded = merge.Added
@@ -494,7 +509,7 @@ func applyFrictionSQLiteImportWithHooks(db *sql.DB, reportsPath string, incoming
 			return errors.New("friction import interrupted before commit")
 		}
 	}
-	if _, err := conn.ExecContext(context.Background(), "COMMIT"); err != nil {
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
 		return errors.New("friction import could not commit")
 	}
 	committed = true
@@ -511,11 +526,7 @@ func boolString(value bool) string {
 	return "0"
 }
 
-func loadWholeFrictionSource(conn *sql.Conn, path string, priorBytes int64, priorSHA256 string) (frictionSourceImportStats, error) {
-	return loadWholeFrictionSourceWithHook(conn, path, priorBytes, priorSHA256, nil)
-}
-
-func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int64, priorSHA256 string, afterSnapshotRead func() error) (frictionSourceImportStats, error) {
+func loadWholeFrictionSourceContext(ctx context.Context, conn *sql.Conn, path string, priorBytes int64, priorSHA256 string, afterSnapshotRead func() error) (frictionSourceImportStats, error) {
 	stats := frictionSourceImportStats{State: "empty"}
 	emptyHash := sha256.Sum256(nil)
 	if path == "" || !safeFrictionPathParents(path) {
@@ -554,6 +565,9 @@ func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int
 	var priorStats frictionSourceImportStats
 	var pendingTail []byte
 	for {
+		if err := ctx.Err(); err != nil {
+			return stats, err
+		}
 		part, readErr := reader.ReadSlice('\n')
 		_, _ = fullHash.Write(part)
 		if prefixRemaining > 0 {
@@ -569,7 +583,7 @@ func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int
 				if newline < 0 {
 					break
 				}
-				if err := importWholeFrictionLineTo(conn, priorLine[:newline], &priorStats, "prior_reports", "prior_seen_report_ids"); err != nil {
+				if err := importWholeFrictionLineTo(ctx, conn, priorLine[:newline], &priorStats, "prior_reports", "prior_seen_report_ids"); err != nil {
 					return stats, err
 				}
 				priorLine = priorLine[newline+1:]
@@ -584,7 +598,7 @@ func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int
 			return stats, errors.New("friction report line exceeds migration limit")
 		}
 		if readErr == nil {
-			if err := importWholeFrictionLine(conn, line[:len(line)-1], &stats); err != nil {
+			if err := importWholeFrictionLineTo(ctx, conn, line[:len(line)-1], &stats, "incoming_reports", "seen_report_ids"); err != nil {
 				return stats, err
 			}
 			line = line[:0]
@@ -614,7 +628,7 @@ func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int
 		return stats, errors.New("friction report source history changed since the last import")
 	}
 	if len(priorLine) > 0 {
-		if err := importWholeFrictionLineTo(conn, priorLine, &priorStats, "prior_reports", "prior_seen_report_ids"); err != nil {
+		if err := importWholeFrictionLineTo(ctx, conn, priorLine, &priorStats, "prior_reports", "prior_seen_report_ids"); err != nil {
 			return stats, err
 		}
 	}
@@ -629,7 +643,7 @@ func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int
 	if len(pendingTail) > 0 {
 		if stats.Pending {
 			return stats, errors.New("friction report source changed during import")
-		} else if err := importWholeFrictionLine(conn, pendingTail, &stats); err != nil {
+		} else if err := importWholeFrictionLineTo(ctx, conn, pendingTail, &stats, "incoming_reports", "seen_report_ids"); err != nil {
 			return stats, err
 		}
 	}
@@ -641,18 +655,18 @@ func loadWholeFrictionSourceWithHook(conn *sql.Conn, path string, priorBytes int
 	return stats, nil
 }
 
-func verifyExistingFrictionReportsMatchPrefix(conn *sql.Conn) error {
+func verifyExistingFrictionReportsMatchPrefix(ctx context.Context, conn *sql.Conn) error {
 	var mismatches int
-	if err := conn.QueryRowContext(context.Background(), `SELECT count(*) FROM reports r LEFT JOIN prior_reports i ON i.id=r.id
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM reports r LEFT JOIN prior_reports i ON i.id=r.id
 		WHERE i.id IS NULL OR r.created_at<>i.created_at OR r.created_at_ns<>i.created_at_ns OR r.status<>i.status OR
 		r.service<>i.service OR r.title<>i.title OR r.intent<>i.intent OR r.details<>i.details OR r.workaround<>i.workaround`).Scan(&mismatches); err != nil {
 		return errors.New("friction store could not be compared with its source")
 	}
 	var priorCount, reportCount int
-	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM prior_reports").Scan(&priorCount); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM prior_reports").Scan(&priorCount); err != nil {
 		return errors.New("friction source prefix could not be counted")
 	}
-	if err := conn.QueryRowContext(context.Background(), "SELECT count(*) FROM reports").Scan(&reportCount); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM reports").Scan(&reportCount); err != nil {
 		return errors.New("friction store could not be counted")
 	}
 	if mismatches != 0 || reportCount != priorCount {
@@ -661,11 +675,7 @@ func verifyExistingFrictionReportsMatchPrefix(conn *sql.Conn) error {
 	return nil
 }
 
-func importWholeFrictionLine(conn *sql.Conn, data []byte, stats *frictionSourceImportStats) error {
-	return importWholeFrictionLineTo(conn, data, stats, "incoming_reports", "seen_report_ids")
-}
-
-func importWholeFrictionLineTo(conn *sql.Conn, data []byte, stats *frictionSourceImportStats, reportsTable, seenTable string) error {
+func importWholeFrictionLineTo(ctx context.Context, conn *sql.Conn, data []byte, stats *frictionSourceImportStats, reportsTable, seenTable string) error {
 	if !((reportsTable == "incoming_reports" && seenTable == "seen_report_ids") || (reportsTable == "prior_reports" && seenTable == "prior_seen_report_ids")) {
 		return errors.New("invalid internal friction import table")
 	}
@@ -679,14 +689,14 @@ func importWholeFrictionLineTo(conn *sql.Conn, data []byte, stats *frictionSourc
 		return nil
 	}
 	stats.ValidRows++
-	seen, err := conn.ExecContext(context.Background(), "INSERT OR IGNORE INTO "+seenTable+"(id) VALUES(?)", report.ID)
+	seen, err := conn.ExecContext(ctx, "INSERT OR IGNORE INTO "+seenTable+"(id) VALUES(?)", report.ID)
 	if err != nil {
 		return err
 	}
 	if n, _ := seen.RowsAffected(); n == 0 {
 		stats.Duplicates++
 	}
-	_, err = conn.ExecContext(context.Background(), `INSERT INTO `+reportsTable+`(id,created_at,created_at_ns,status,service,title,intent,details,workaround)
+	_, err = conn.ExecContext(ctx, `INSERT INTO `+reportsTable+`(id,created_at,created_at_ns,status,service,title,intent,details,workaround)
 		VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET created_at=excluded.created_at,created_at_ns=excluded.created_at_ns,status=excluded.status,
 		service=excluded.service,title=excluded.title,intent=excluded.intent,details=excluded.details,workaround=excluded.workaround`,
 		report.ID, report.CreatedAt, report.CreatedAtNS, report.Status, report.Service, report.Title, report.Intent, report.Details, report.Workaround)
@@ -695,7 +705,7 @@ func importWholeFrictionLineTo(conn *sql.Conn, data []byte, stats *frictionSourc
 
 type frictionReportMergeCounts struct{ Added, Updated, Unchanged int }
 
-func mergeIncomingFrictionReports(conn *sql.Conn) (frictionReportMergeCounts, error) {
+func mergeIncomingFrictionReports(ctx context.Context, conn *sql.Conn) (frictionReportMergeCounts, error) {
 	var counts frictionReportMergeCounts
 	queries := []struct {
 		target *int
@@ -710,11 +720,11 @@ func mergeIncomingFrictionReports(conn *sql.Conn) (frictionReportMergeCounts, er
 			r.title=i.title AND r.intent=i.intent AND r.details=i.details AND r.workaround=i.workaround`},
 	}
 	for _, item := range queries {
-		if err := conn.QueryRowContext(context.Background(), item.query).Scan(item.target); err != nil {
+		if err := conn.QueryRowContext(ctx, item.query).Scan(item.target); err != nil {
 			return counts, err
 		}
 	}
-	if _, err := conn.ExecContext(context.Background(), `INSERT INTO reports(id,created_at,created_at_ns,status,service,title,intent,details,workaround)
+	if _, err := conn.ExecContext(ctx, `INSERT INTO reports(id,created_at,created_at_ns,status,service,title,intent,details,workaround)
 		SELECT id,created_at,created_at_ns,status,service,title,intent,details,workaround FROM incoming_reports WHERE 1
 		ON CONFLICT(id) DO UPDATE SET created_at=excluded.created_at,created_at_ns=excluded.created_at_ns,status=excluded.status,
 		service=excluded.service,title=excluded.title,intent=excluded.intent,details=excluded.details,workaround=excluded.workaround
@@ -726,7 +736,11 @@ func mergeIncomingFrictionReports(conn *sql.Conn) (frictionReportMergeCounts, er
 }
 
 func loadFrictionDispositionsFromConn(conn *sql.Conn) (map[string]frictionDisposition, error) {
-	rows, err := conn.QueryContext(context.Background(), `SELECT report_id,disposition,reference,verified FROM dispositions`)
+	return loadFrictionDispositionsFromConnContext(context.Background(), conn)
+}
+
+func loadFrictionDispositionsFromConnContext(ctx context.Context, conn *sql.Conn) (map[string]frictionDisposition, error) {
+	rows, err := conn.QueryContext(ctx, `SELECT report_id,disposition,reference,verified FROM dispositions`)
 	if err != nil {
 		return nil, err
 	}
