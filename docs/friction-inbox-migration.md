@@ -38,7 +38,8 @@ holds it through the store switch, so the managed or direct systemd entry point
 cannot start against the old store during marker installation. The report file
 is opened as a stable prefix. If it grows during the scan and the captured
 prefix ends with an unterminated record, the SQLite transaction aborts without
-advancing its checkpoint; retry sync after the append completes. If growth is
+advancing its checkpoint; after the append completes, retry migration for the
+first cutover or sync for an already active SQLite store. If growth is
 observed after a complete-line snapshot, the import commits only that prefix as
 partial/pending, and the next explicit sync catches up. A later append is also
 detected by the GET freshness check. The append-only report writer is not
