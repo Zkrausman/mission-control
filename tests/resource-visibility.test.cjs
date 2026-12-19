@@ -36,10 +36,13 @@ test("legacy resource freshness renders even when no pressure sample is availabl
  const start=script.indexOf("function updatePressureAge(){"),end=script.indexOf("\nfunction svgEl(",start);
  assert.ok(start>=0&&end>start);
  const nodes=new Map();
+ const events=[];
  const $=id=>{if(!nodes.has(id))nodes.set(id,{replaceChildren(){},append(){}});return nodes.get(id)};
  const context={state:{snapshot:{}},lastPressureSample:null,pressureAge:()=>"unknown",$,
-  MissionResources:{advisory},el:()=>({}),titleCase:s=>s,metricDate:()=>""};
+  MissionResources:{advisory},el:()=>({}),titleCase:s=>s,metricDate:()=>"",
+  Event,window:{dispatchEvent:event=>events.push(event.type)}};
  runInNewContext(script.slice(start,end)+"\nupdatePressureAge();",context);
  assert.equal($("resource-freshness").textContent,"Sample unavailable");
  assert.match($("heavy-job-advice").textContent,/Unknown/);
+ assert.deepEqual(events,["mission-pressure-updated"]);
 });
