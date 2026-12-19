@@ -43,6 +43,22 @@ test("CI requires fresh exact-head observations and uses the latest run per chec
  s.projects[0].observed_at="";
  assert.equal(M.ci(s,rev,"g",now).label,"Unavailable");
 });
+test("CI cannot pass when an exact-head workflow has an unorderable run",()=>{
+ const pass={id:"pass",project_id:"g",kind:"ci",name:"Build",observed_at:fresh,unused:{anything:[1,null]}};
+ const fail={id:"fail",project_id:"g",kind:"ci",name:"Build"};
+ const revision={pass:{relation:"current",current_status:"passed"},fail:{relation:"current",current_status:"failed"}};
+ const snapshot={projects:[{id:"g",head_sha:"1".repeat(40),observed_at:fresh}],evidence:[pass,fail]};
+ for(const observed_at of [undefined,"not a timestamp","2099-01-01T00:00:00Z"]){
+  fail.observed_at=observed_at;
+  assert.equal(M.ci(snapshot,revision,"g",now).label,"Incomplete");
+  snapshot.evidence.reverse();
+  assert.equal(M.ci(snapshot,revision,"g",now).label,"Incomplete");
+ }
+ fail.observed_at="2026-12-16T10:00:00Z";
+ assert.equal(M.ci(snapshot,revision,"g",now).label,"Passing");
+ fail.name="Other";fail.observed_at=fresh;
+ assert.equal(M.ci(snapshot,revision,"g",now).label,"Failing");
+});
 test("missing and stale work, pressure and dates never imply health",()=>{
  assert.equal(M.work({tasks:[{project_id:"g",status:"in_progress",updated_at:old}]},"g",now).label,"Stale work");
  assert.equal(M.work({tasks:[{project_id:"g",status:"in_progress"}]},"g",now).label,"Status unavailable");
