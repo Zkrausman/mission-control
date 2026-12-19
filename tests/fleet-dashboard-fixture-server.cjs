@@ -6,6 +6,7 @@ const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=
   ".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png",".ico":"image/x-icon",".md":"text/plain"};
 function startServer(){
   let mode="ready";
+  const replacementAt=new Date().toISOString();
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,"http://127.0.0.1");
     res.setHeader("Cache-Control","no-store");
@@ -22,6 +23,23 @@ function startServer(){
       if(mode==="partial"||mode==="unavailable"||mode==="paged"){
         view.snapshot={synthetic:true,version:"1",generated_at:view.snapshot.generated_at,projects:[],evidence:[],reviews:[],tasks:[]};
         view.revision_evidence={};
+      }
+      if(mode==="stale"){
+        view.snapshot.generated_at="2026-12-08T23:48:46Z";
+        for(const p of view.snapshot.projects)p.observed_at=view.snapshot.generated_at;
+        view.last_good_at=view.last_attempt_at="2026-12-19T03:52:09Z";
+        view.stale=true;
+      }
+      if(mode==="replacement"||mode==="failed-replacement"){
+        view.snapshot.generated_at=replacementAt;
+        view.last_good_at=view.last_attempt_at=replacementAt;
+        if(mode==="failed-replacement"){
+          view.refresh_state="failed";view.stale=true;
+          view.last_attempt_at=new Date().toISOString();
+        }
+      }
+      if(mode==="missing-time"){
+        delete view.snapshot.generated_at;view.stale=true;
       }
       return json(view);
     }

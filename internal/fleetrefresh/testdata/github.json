@@ -1,0 +1,8 @@
+{
+  "repository":{"full_name":"__REPO__","default_branch":"main","private":false,"visibility":"public","description":"Unused provider text","extra":{"arbitrary":[1,{"x":true}]}},
+  "ref":{"object":{"sha":"__HEAD__","extra":true}},
+  "runs":{"total_count":1,"workflow_runs":[{"id":31,"workflow_id":11,"head_sha":"__HEAD__","status":"completed","conclusion":"success","updated_at":"__OBSERVED__","name":"Unused provider text","extra":[1,2]}]},
+  "open":[{"number":7,"state":"open","created_at":"2026-12-08T23:48:46Z","head":{"sha":"__HEAD__"},"title":"Unused provider text","extra":{"nested":true}}],
+  "closed":[{"number":6,"state":"closed","created_at":"2026-12-08T23:48:46Z","merged_at":"__OBSERVED__","title":"Unused provider text"}],
+  "reviews":[{"state":"APPROVED","commit_id":"__HEAD__","submitted_at":"__OBSERVED__","user":{"login":"synthetic-reviewer"},"body":"Unused provider text"}]
+}

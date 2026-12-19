@@ -109,15 +109,33 @@
       byId("health-note").textContent=health.detail;
     }
   }
+  function renderDataTime(now=Date.now()) {
+    if(!state.view||!byId("snapshot-time"))return;
+    const data=M.dataTime(state.view,now);
+    for(const [id,at] of [["snapshot-time",data.generated],["sync-time",data.read]]){
+      const target=byId(id);
+      if(!target)continue;
+      if(M.time(at)===null){
+        target.textContent="unavailable";target.removeAttribute("datetime");target.removeAttribute("title");
+      }else{
+        target.textContent=timeText(at);target.dateTime=at;target.title=at;
+      }
+    }
+    byId("data-freshness").textContent=data.age==="stale"?" · Stale":"";
+    byId("read-label").textContent=data.readLabel;
+  }
   function renderSummary() {
     const root=byId("fleet-kpis");
     if(!root||!state.view||!state.snapshot)return;
     const view=state.view,s=view.snapshot,now=Date.now();
     const age=M.snapshotAge(view,now);
     const work=age!=="fresh"?{value:age==="stale"?"Stale":"Unavailable",note:"Work observations need refresh"}:knownWork(s,now);
-    const pulls=s.pull_requests;
-    const observed=Array.isArray(pulls)&&pulls.some(p=>["open","merged","closed"].includes(p.status));
-    const open=age!=="fresh"?(age==="stale"?"Stale":"Unavailable"):observed?String(pulls.filter(p=>p.status==="open").length):"Unavailable";
+    const freshProjects=new Set((s.projects||[]).filter(p=>M.age(p.observed_at,now)==="fresh").map(p=>p.id));
+    const pulls=Array.isArray(s.pull_requests)?s.pull_requests.filter(p=>freshProjects.has(p.project_id)):[];
+    const observed=pulls.some(p=>["open","merged","closed"].includes(p.status));
+    const openCount=pulls.filter(p=>p.status==="open").length;
+    // The snapshot has bounded PR observations and no exhaustive coverage marker.
+    const open=age!=="fresh"?(age==="stale"?"Stale":"Unavailable"):openCount?openCount+"+":observed?"Incomplete":"Unavailable";
     const datedMerges=Array.isArray(pulls)?pulls.filter(p=>p.status==="merged"&&M.time(p.merged_at)!==null):[];
     const today=new Date(now).toISOString().slice(0,10);
     const todayCount=datedMerges.filter(p=>new Date(p.merged_at).toISOString().slice(0,10)===today).length;
@@ -152,15 +170,16 @@
     meta.append(node("span","","Observed "),timeNode(project?.observed_at,now));
     card.append(meta,node("p","service-description",project?.description||"No service summary supplied."));
     const prList=node("div","service-prs");
-    const rows=project?M.pulls(view.snapshot,project.id):[];
+    const prAge=M.age(project?.observed_at,now);
+    const rows=project&&age==="fresh"&&prAge==="fresh"?M.pulls(view.snapshot,project.id):[];
     // A review with a verified GitHub pull URL is useful evidence, but its
     // review status does not establish whether the pull request is open.
-    const fallback=project&&!rows.length?(view.snapshot.reviews||[])
+    const fallback=project&&age==="fresh"&&prAge==="fresh"&&!rows.length?(view.snapshot.reviews||[])
       .filter(r=>r.project_id===project.id&&M.githubPull(r.provenance?.reference))
       .map(r=>({key:r.id,title:r.title,status:"review",at:r.observed_at,url:M.githubPull(r.provenance.reference)}))
       .sort(M.newest):[];
     const shown=(rows.length?rows:fallback).slice(0,3);
-    if(!shown.length)prList.append(node("p","service-empty","PR observations unavailable"));
+    if(!shown.length)prList.append(node("p","service-empty",age==="stale"||prAge==="stale"?"PR observations stale":"PR observations unavailable"));
     for(const pr of shown){
       const row=node("div","service-pr");
       const label=pr.status==="review"?"Review":titleCase(pr.status);
@@ -233,6 +252,7 @@
   setInterval(()=>{
     if(!state.view||!byId("fleet-kpis"))return;
     const now=Date.now(),view=state.view,age=M.snapshotAge(view,now);
+    renderDataTime(now);
     for(const t of document.querySelectorAll("time.source-time"))t.textContent=M.relative(t.dateTime,now);
     for(const card of document.querySelectorAll(".service-card[data-project]")){
       const work=age==="stale"?{label:"Stale snapshot",tone:"warn"}:age==="unknown"?{label:"Status unavailable",tone:"neutral"}:M.work(view.snapshot,card.dataset.project,now);
@@ -244,11 +264,8 @@
     renderSummary();
   },60000);
   if(state.snapshot){renderSummary();renderServices();renderActivity()}
-  // The sync time is the last successful source load, not the browser clock.
+  // Reading the file never changes its generation time.
   window.addEventListener("mission-view-rendered",()=>{
-    const target=byId("sync-time"),at=state.view?.last_good_at;
-    if(!target)return;
-    target.textContent=M.time(at)===null?"unavailable":timeText(at);
-    if(M.time(at)!==null){target.dateTime=at;target.title=timeText(at)}
+    renderDataTime();
   });
 })();

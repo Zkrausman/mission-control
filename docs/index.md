@@ -6,6 +6,7 @@ Use the [README](../README.md) for the product summary and synthetic quickstart.
 
 | Guide | Scope and status |
 |---|---|
+| [Fleet snapshot refresh](fleet-snapshot-refresh.md) | Reviewed owner-run collection, replacement and rollback |
 | [Knowledge-usage aggregates](knowledge-usage.md) | Implemented optional local input; disabled by default |
 | [Resource coordination](resource-coordination.md) | Implemented managed Linux ledger and read-only dashboard view; records manual observations and never dispatches jobs |
 | [Friction inbox triage](friction-inbox-triage.md) | Implemented private read-only triage and history views with a separate local disposition sidecar |

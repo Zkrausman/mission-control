@@ -51,11 +51,12 @@
       <header class="dashboard-header">
         <div class="header-inner">
           <a class="dashboard-brand" href="#overview" aria-label="Mission Control overview"><span class="dashboard-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="4"/><path d="M16 2v7m0 14v7M2 16h7m14 0h7"/></svg></span>
-            <div class="brand-text">
             <h1 id="main-title">Mission Control</h1>
-              <span class="sync-label">Synced <time id="sync-time">unavailable</time></span>
-            </div>
           </a>
+          <div class="header-times">
+            <span class="sync-label">Data as of <time id="snapshot-time">unavailable</time><span id="data-freshness"></span></span>
+            <span class="read-label"><span id="read-label">Last read</span> <time id="sync-time">unavailable</time></span>
+          </div>
           <div class="header-actions"><span id="health-pill" class="health-pill tone-neutral"><span id="snapshot-dot" class="health-dot"></span><span id="snapshot-label">Health unknown</span></span>
             <button id="refresh" type="button" class="refresh-button" aria-label="Refresh dashboard"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 8a8 8 0 1 0 1 7M20 3v5h-5"/></svg><span>Refresh</span></button>
           </div>

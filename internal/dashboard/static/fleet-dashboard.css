@@ -46,7 +46,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   align-items: center;
 }
 .dashboard-brand { gap: 11px; min-width: 0; }
-.brand-text { min-width: 0; }
+.header-times { margin-right: auto; min-width: 0; }
 .dashboard-mark {
   display: grid;
   place-items: center;
@@ -60,7 +60,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 }
 .dashboard-mark svg { width: 29px; height: 29px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .dashboard-brand h1 { margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.035em; font-weight: 720; white-space: nowrap; }
-.sync-label { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-label { display: block; color: var(--muted); font-size: 12px; line-height: 1.25; }
+.read-label { display: block; color: var(--muted); font-size: 11px; line-height: 1.25; }
+#data-freshness { color: var(--amber); }
 .header-actions { gap: 10px; flex: none; }
 .health-pill, .fleet-chip {
   width: fit-content;
@@ -333,12 +335,16 @@ footer { border-top: 1px solid var(--line); margin-top: 8px; padding: 14px 0 0; 
 @media (max-width: 760px) {
   html { scroll-padding-top: calc(74px + env(safe-area-inset-top)); }
   .dashboard-header { top: env(safe-area-inset-top); }
-  .header-inner { min-height: 62px; padding: 7px max(14px, env(safe-area-inset-right)) 7px max(14px, env(safe-area-inset-left)); gap: 8px; }
+  .header-inner { min-height: 62px; padding: 7px max(14px, env(safe-area-inset-right)) 7px max(14px, env(safe-area-inset-left)); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand actions" "times times"; gap: 3px 8px; }
+  .dashboard-brand { grid-area: brand; }
+  .header-actions { grid-area: actions; justify-self: end; }
+  .header-times { grid-area: times; display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; }
   .dashboard-brand { gap: 8px; }
   .dashboard-mark { width: 36px; height: 36px; border-radius: 10px; }
   .dashboard-mark svg { width: 25px; height: 25px; }
   .dashboard-brand h1 { font-size: 16px; }
   .sync-label { font-size: 10px; }
+  .read-label { font-size: 10px; }
   .header-actions { gap: 6px; }
   .health-pill { max-width: 115px; padding: 6px 8px; font-size: 10px; gap: 5px; }
   .refresh-button { min-height: 44px; min-width: 44px; justify-content: center; padding: 0; }

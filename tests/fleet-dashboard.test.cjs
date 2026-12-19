@@ -6,6 +6,16 @@ const Attention=require("../internal/dashboard/static/attention.js");
 const now=Date.parse("2026-12-16T12:00:00Z");
 const fresh="2026-12-16T11:30:00Z",old="2026-12-14T10:00:00Z";
 
+test("data generation and read time remain independent across rereads and failures",()=>{
+ const view={snapshot:{generated_at:"2026-12-08T23:48:46Z"},last_good_at:"2026-12-19T03:52:09Z",refresh_state:"ready"};
+ const at=Date.parse(view.last_good_at);
+ assert.deepEqual(M.dataTime(view,at),{generated:"2026-12-08T23:48:46Z",age:"stale",read:view.last_good_at,readLabel:"Last read"});
+ const failed=M.dataTime({...view,refresh_state:"failed",last_attempt_at:"2026-12-19T04:00:00Z"},at);
+ assert.equal(failed.generated,view.snapshot.generated_at);assert.equal(failed.readLabel,"Read failed");
+ assert.equal(M.dataTime({...view,snapshot:{}},at).age,"unknown");
+ assert.equal(M.dataTime({...view,snapshot:{generated_at:"2099-01-01T00:00:00Z"}},at).generated,null);
+});
+
 test("pins exact service names and leaves other projects separate",()=>{
  const p=[{id:"g",name:"example/Gelt"},{id:"m",name:"mission-control"},{id:"x",name:"Gelt Tools"}];
  const result=M.pinned(p);
@@ -19,6 +29,10 @@ test("CI requires fresh exact-head observations and uses the latest run per chec
   {id:"other",project_id:"g",kind:"ci",name:"Other",observed_at:old}]};
  const rev={old:{relation:"current",current_status:"failed"},new:{relation:"current",current_status:"passed"},other:{relation:"historical",current_status:"unknown"}};
  assert.equal(M.ci(s,rev,"g",now).label,"Passing");
+ s.evidence.push({id:"unknown",project_id:"g",kind:"ci",name:"Unidentified",observed_at:fresh});
+ rev.unknown={relation:"unknown",current_status:"unknown"};
+ assert.equal(M.ci(s,rev,"g",now).label,"Incomplete");
+ s.evidence.pop();delete rev.unknown;
  s.evidence[2].observed_at=fresh;rev.other={relation:"current",current_status:"failed"};
  assert.equal(M.ci(s,rev,"g",now).label,"Failing");
  s.evidence[1].observed_at=old;s.evidence[0].observed_at=old;rev.other.relation="historical";
