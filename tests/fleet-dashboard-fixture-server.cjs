@@ -1,0 +1,46 @@
+"use strict";
+const http=require("node:http"),fs=require("node:fs"),path=require("node:path");
+const {fixture,friction,metrics}=require("./fixtures/fleet-dashboard.cjs");
+const base=path.resolve(__dirname,"../internal/dashboard/static");
+const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",
+  ".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png",".ico":"image/x-icon",".md":"text/plain"};
+function startServer(){
+  let mode="ready";
+  const server=http.createServer((req,res)=>{
+    const url=new URL(req.url,"http://127.0.0.1");
+    res.setHeader("Cache-Control","no-store");
+    res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    function json(value){res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value))}
+    if(req.method!=="GET"){res.writeHead(405);res.end();return}
+    if(url.pathname==="/api/health")return json({status:"available"});
+    if(url.pathname==="/api/view"){
+      const view=fixture();
+      if(mode==="empty"){
+        view.snapshot={synthetic:true,version:"1",generated_at:view.snapshot.generated_at,projects:[],evidence:[],reviews:[],tasks:[]};
+        view.revision_evidence={};
+      }
+      if(mode==="partial"||mode==="unavailable"||mode==="paged"){
+        view.snapshot={synthetic:true,version:"1",generated_at:view.snapshot.generated_at,projects:[],evidence:[],reviews:[],tasks:[]};
+        view.revision_evidence={};
+      }
+      return json(view);
+    }
+    if(url.pathname==="/api/friction-reports")return json(friction(mode,url.searchParams.get("view")||"triage"));
+    if(url.pathname==="/api/system-metrics")return json(mode==="empty"?{enabled:false,pressure:{},resources:{}}:metrics());
+    if(url.pathname==="/api/knowledge-usage"||url.pathname==="/api/coordination")return json({state:"unavailable",reason:"Synthetic source unavailable"});
+    const relative=url.pathname==="/"?"/index.html":url.pathname;
+    let file;
+    try{file=path.resolve(base,"."+decodeURIComponent(relative))}catch{res.writeHead(400);res.end();return}
+    if(!file.startsWith(base+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){
+      res.writeHead(404);res.end();return;
+    }
+    res.setHeader("Content-Type",types[path.extname(file)]||"application/octet-stream");
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(resolve=>server.listen(0,"127.0.0.1",()=>resolve({
+    url:"http://127.0.0.1:"+server.address().port,setMode:value=>{mode=value},
+    close:()=>new Promise(done=>server.close(done))
+  })));
+}
+module.exports={startServer};
+if(require.main===module)startServer().then(s=>process.stdout.write(s.url+"\n"));

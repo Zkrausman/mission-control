@@ -87,7 +87,7 @@ function selectProject(id) {
   renderFiltered();
   $("drill-heading").setAttribute("tabindex", "-1");
   $("drill-heading").focus({preventScroll:true});
-  $("drilldown").scrollIntoView({block:"start",behavior:"instant"});
+  goToSection("drilldown");
 }
 
 function projectButton(project) {
@@ -220,6 +220,7 @@ function updateAcknowledgement(key,wasAcknowledged) {
   acknowledged=wasAcknowledged?MissionAttention.restore(acknowledged,key):MissionAttention.acknowledge(acknowledged,key);
   persistAcknowledgements();
   renderAttention(projectMap());
+  window.dispatchEvent(new Event("mission-attention-changed"));
   $("attention-reason").focus();
 }
 
@@ -352,23 +353,25 @@ function renderMilestones(projects) {
 }
 
 function renderDecisions(projects) {
-  const root=$("decision-list");root.replaceChildren();
+  const root=$("decision-list"),history=$("decision-history-list");root.replaceChildren();history.replaceChildren();
   const items=(state.snapshot.decisions||[]).filter(item=>recordMatches(item,projects.get(item.project_id),"decisions"));
   items.sort((a,b)=>Number(b.status==="pending")-Number(a.status==="pending")||(Date.parse(b.observed_at)||0)-(Date.parse(a.observed_at)||0));
   $("decision-pending").textContent=items.filter(d=>d.status==="pending").length+" pending / "+items.length+" shown";
-  if(!items.length){root.append(emptyState("No matching decision observations","Supply owner asks in a validated snapshot. Missing decisions are unknown."));return}
+  if(!items.some(item=>item.status==="pending"))root.append(emptyState("No pending decision observations","Missing decisions are unknown."));
+  if(!items.some(item=>item.status!=="pending"))history.append(el("p","section-note","No matching decision history supplied."));
   for(const item of items){
     const card=el("article","decision-card");
     const heading=el("div","drill-row");heading.append(el("strong","",item.title),statusPill(item.status));card.append(heading);
     card.append(el("p","secondary-cell",projects.get(item.project_id)?.name||"Unknown project"));
     const why=el("div","decision-detail");why.append(el("span","eyebrow","Rationale"),el("p","",item.rationale));
     const scope=el("div","decision-detail");scope.append(el("span","eyebrow","Scope"),el("p","",item.scope));
-    card.append(why,scope);
-    const age=freshness(item.observed_at);card.append(el("p",`freshness ${age.className}`,age.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
+    const detail=el("details","decision-disclosure");
+    detail.append(el("summary","","Disposition and evidence"),why,scope);
+    const age=freshness(item.observed_at);detail.append(el("p",`freshness ${age.className}`,age.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
     if(item.approval_url&&/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/(pull|actions\/runs)\/[1-9][0-9]{0,18}$/.test(item.approval_url)){
-      const link=el("a","source-link decision-link","Open supplied GitHub approval page ↗");link.href=item.approval_url;link.target="_blank";link.rel="noopener noreferrer";card.append(link);
-    }else card.append(el("p","secondary-cell","No official approval link supplied"));
-    root.append(card);
+      const link=el("a","source-link decision-link","Open supplied GitHub approval page ↗");link.href=item.approval_url;link.target="_blank";link.rel="noopener noreferrer";detail.append(link);
+    }else detail.append(el("p","secondary-cell","No official approval link supplied"));
+    card.append(detail);(item.status==="pending"?root:history).append(card);
   }
 }
 
@@ -755,20 +758,11 @@ matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",event=>
 function render() {
   const snapshot = state.snapshot;
   const projects = projectMap();
-  $("data-mode").textContent=snapshot.synthetic ? "SYNTHETIC DEMO" : "SUPPLIED SNAPSHOT";
+  $("data-mode").hidden=!snapshot.synthetic;
   renderMissionMap();renderDeliveryAnalytics();renderFleetTimeline(true);renderMatrix(projects);renderAttention(projects);renderTimeline(projects);
-  const timestamp = snapshot.generated_at;
-  $("generated-at").textContent = dateLabel(timestamp);
-  const snapshotAge = freshness(timestamp);
-  if (state.view.stale && snapshotAge.className === "fresh") { snapshotAge.label="Stale";snapshotAge.className="stale"; }
-  $("snapshot-label").textContent = snapshotAge.className === "unknown" ? "SNAPSHOT AGE UNKNOWN" : `${snapshotAge.label.toUpperCase()} SNAPSHOT`;
-  $("snapshot-dot").className = `state-dot ${snapshotAge.className}`;
-  $("project-count").textContent = String((snapshot.projects || []).length);
-  $("evidence-count").textContent = String((snapshot.evidence || []).length);
-  $("review-count").textContent = String((snapshot.reviews || []).length);
-  $("task-count").textContent = String((snapshot.tasks || []).filter((item) => ["stalled", "awaiting_owner"].includes(item.status)).length);
   renderProjects();
   renderFiltered(projects);
+  window.dispatchEvent(new Event("mission-view-rendered"));
 }
 
 function renderFiltered(projects = projectMap()) {
@@ -833,6 +827,7 @@ function updatePressureAge(){
   $("heavy-job-advice").className="job-advice "+(advisoryState==="caution"?"job-warn":advisoryState==="low_observed_pressure"?"job-low":"job-unknown");
   const root=$("heavy-job-reasons");root.replaceChildren();
   for(const reason of usable?p.advisory.reasons: [age==="disabled"?"Local metrics not enabled":"Sample again to obtain fresh comparable observations."])root.append(el("li","",reason));
+  window.dispatchEvent(new Event("mission-pressure-updated"));
 }
 function svgEl(tag,attrs={}){
   const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
@@ -1142,20 +1137,10 @@ function goToSection(id){
     applyLayout();saveViewPreferences();
   }
   const section=$(id);if(!section)return;
-  for(const link of document.querySelectorAll(".nav-link")){
-    const active=link.getAttribute("href")==="#"+id;
-    link.classList.toggle("active",active);
-    if(active)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current");
-  }
+  window.MissionDashboardNavigation?.openSection(id,true);
   const focus=section.querySelector("h1,h2")||section;
   focus.setAttribute("tabindex","-1");focus.focus({preventScroll:true});
   section.scrollIntoView({block:"start",behavior:"instant"});
-}
-for(const link of document.querySelectorAll('.nav-link,a[href="#pressure-trends"]')){
-  link.addEventListener("click",event=>{
-    const id=link.getAttribute("href")?.slice(1);
-    if(id&&$(id)){event.preventDefault();goToSection(id)}
-  });
 }
 document.addEventListener("keydown",event=>{
   if(dashboardLocked)return;
