@@ -1,309 +1,735 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b1420">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Mission Control">
-  <title>Mission Control · Delivery</title>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico">
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="/knowledge.css">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/coordination.css">
-  <link rel="stylesheet" href="/friction-inbox.css">
-  <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
-  <script src="/knowledge-usage.js" defer></script>
-  <script src="/knowledge-panel.js" defer></script>
-  <script src="/attention.js" defer></script>
-  <script src="/views.js" defer></script>
-  <script src="/mission-map.js" defer></script>
-  <script src="/analytics.js" defer></script>
-  <script src="/fleet-timeline.js" defer></script>
-  <script src="/connectivity.js" defer></script>
-  <script src="/pwa.js" defer></script>
-  <script src="/mobile-nav.js" defer></script>
-  <script src="/resource-visibility.js" defer></script>
-  <script src="/app.js" defer></script>
-  <script src="/coordination.js" defer></script>
-  <script src="/coordination-panel.js" defer></script>
-  <script src="/friction-inbox.js" defer></script>
-</head>
-<body>
-  <main id="availability-screen" class="availability-screen" aria-live="polite">
-    <div class="availability-card">
-      <img src="/icons/icon-192.png" width="72" height="72" alt="">
-      <p class="availability-kicker">MISSION CONTROL · PRIVATE CONNECTION</p>
-      <h1 id="availability-title" tabindex="-1">Dashboard unavailable until connected</h1>
-      <p id="availability-message">Connecting to the private server. No local copy of dashboard data is used.</p>
-      <a class="availability-button" href="/">Try again</a>
-    </div>
-  </main>
-  <div class="shell" id="dashboard-shell" hidden>
-    <a href="#main-title" class="skip-link">Skip to dashboard</a>
-    <aside class="sidebar" aria-label="Main navigation">
-      <a class="brand" href="#overview" aria-label="Mission Control overview">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span>mission<span class="brand-light">control</span><small>DELIVERY DESK</small></span>
-      </a>
-      <details id="mobile-navigation" class="mobile-navigation" open>
-        <summary>Sections</summary>
-        <div class="mobile-navigation-panel">
-          <div class="nav-caption">MISSION CHANNELS</div>
-          <nav aria-label="Dashboard sections">
-            <a class="nav-link active" href="#overview" aria-current="location" aria-keyshortcuts="Alt+Shift+1"><span class="nav-icon">◫</span>Overview</a>
-            <a class="nav-link" href="#mission-map"><span class="nav-icon">◎</span>Mission map</a>
-            <a class="nav-link" href="#delivery-analytics"><span class="nav-icon">▥</span>Delivery analytics</a>
-            <a class="nav-link" href="#knowledge-usage"><span class="nav-icon">▤</span>Knowledge usage</a>
-            <a class="nav-link" href="#fleet-timeline"><span class="nav-icon">◴</span>Fleet timeline</a>
-            <a class="nav-link" href="#attention-panel" aria-keyshortcuts="Alt+Shift+2"><span class="nav-icon">◉</span>Attention inbox</a>
-            <a class="nav-link" href="#friction-inbox"><span class="nav-icon">▧</span>Friction inbox</a>
-            <a class="nav-link" href="#evidence" aria-keyshortcuts="Alt+Shift+3"><span class="nav-icon">⌁</span>CI &amp; test evidence</a>
-            <a class="nav-link" href="#reviews" aria-keyshortcuts="Alt+Shift+4"><span class="nav-icon">▤</span>Reviews</a>
-            <a class="nav-link" href="#tasks" aria-keyshortcuts="Alt+Shift+5"><span class="nav-icon">◷</span>Task history</a>
-            <a class="nav-link" href="#milestones" aria-keyshortcuts="Alt+Shift+6"><span class="nav-icon">◇</span>Milestones</a>
-            <a class="nav-link" href="#system-pressure" aria-keyshortcuts="Alt+Shift+7"><span class="nav-icon">◈</span>System pressure</a>
-            <a class="nav-link" href="#resource-coordination"><span class="nav-icon">◷</span>Resource coordination</a>
-            <a class="nav-link" href="#view-settings" aria-keyshortcuts="Alt+Shift+8"><span class="nav-icon">⊞</span>Saved views</a>
-            <a class="nav-link" href="#decisions" aria-keyshortcuts="Alt+Shift+9"><span class="nav-icon">◇</span>Decision inbox</a>
-          </nav>
-        </div>
-      </details>
-      <div class="sidebar-bottom">
-        <div class="local-note"><span class="local-dot"></span><span><strong>Local snapshot</strong><small>Read only · local data</small></span></div>
-        <div class="sidebar-version">MISSION CONTROL <span>M17</span></div>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#070c09">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mission Control">
+    <title>Mission Control · Fleet</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="/knowledge.css">
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/coordination.css">
+    <link rel="stylesheet" href="/friction-inbox.css">
+    <link rel="stylesheet" href="/fleet-dashboard.css">
+    <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
+    <script src="/knowledge-usage.js" defer></script>
+    <script src="/knowledge-panel.js" defer></script>
+    <script src="/attention.js" defer></script>
+    <script src="/views.js" defer></script>
+    <script src="/mission-map.js" defer></script>
+    <script src="/analytics.js" defer></script>
+    <script src="/fleet-timeline.js" defer></script>
+    <script src="/connectivity.js" defer></script>
+    <script src="/pwa.js" defer></script>
+    <script src="/resource-visibility.js" defer></script>
+    <script src="/fleet-dashboard-model.js" defer></script>
+    <script src="/app.js" defer></script>
+    <script src="/coordination.js" defer></script>
+    <script src="/coordination-panel.js" defer></script>
+    <script src="/friction-inbox.js" defer></script>
+    <script src="/fleet-dashboard.js" defer></script>
+  </head>
+  <body>
+    <main id="availability-screen" class="availability-screen" aria-live="polite">
+      <div class="availability-card">
+        <img src="/icons/icon-192.png" width="72" height="72" alt="">
+        <p class="availability-kicker">MISSION CONTROL · PRIVATE CONNECTION</p>
+        <h1 id="availability-title" tabindex="-1">Dashboard unavailable until connected</h1>
+        <p id="availability-message">Connecting to the private server. No local copy of dashboard data is used.</p>
+        <a class="availability-button" href="/">Try again</a>
       </div>
-    </aside>
-
-    <main id="overview" class="main">
-      <header class="topbar">
-        <div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div>
-        <div class="snapshot-state" role="status"><span id="snapshot-dot" class="state-dot"></span><span id="snapshot-label">SNAPSHOT VIEW</span></div>
-      </header>
-      <div class="refresh-strip"><p id="refresh-state" role="status">Reading local snapshot…</p><button id="refresh" type="button" class="clear-button">Refresh snapshot</button><a href="/api/view" class="api-link">JSON view ↗</a></div>
-      <details id="install-guide" class="install-guide">
-        <summary>Install Mission Control on your phone</summary>
-        <p>Connect to your private Tailscale server. On Android Chrome, use the browser menu to install the web app. On iPhone Safari, open Share, choose Add to Home Screen, and enable Open as Web App when offered.</p>
-        <p id="install-state">The home-screen app requires a live private connection. It never stores dashboard observations for offline use.</p>
-        <button id="install-app" class="clear-button" type="button" hidden>Install Mission Control</button>
-      </details>
-      <section class="intro">
-        <div>
-          <div class="eyebrow">OPERATIONS / DELIVERY INTELLIGENCE</div>
-          <h1 id="main-title" tabindex="-1">Mission Control<span class="heading-period">.</span></h1>
-          <p class="lede">Project signals, exact revision evidence, and the decisions that need your attention.</p>
-        </div>
-        <div class="intro-meta"><span id="data-mode" class="mode-badge">Loading snapshot</span><div class="updated-box"><span class="updated-icon">↻</span><span><small>Snapshot generated</small><strong id="generated-at">Unknown</strong></span></div></div>
-      </section>
-
-      <section class="metrics" aria-label="Snapshot summary">
-        <article class="metric-card"><div class="metric-top"><span>PROJECTS</span><span class="metric-icon violet">◫</span></div><strong id="project-count" class="metric-number">—</strong><small>Included in this snapshot</small></article>
-        <article class="metric-card"><div class="metric-top"><span>CI &amp; TEST SIGNALS</span><span class="metric-icon blue">⌁</span></div><strong id="evidence-count" class="metric-number">—</strong><small id="evidence-note">Supplied evidence records</small></article>
-        <article class="metric-card"><div class="metric-top"><span>REVIEWS</span><span class="metric-icon amber">▤</span></div><strong id="review-count" class="metric-number">—</strong><small>Supplied review records</small></article>
-        <article class="metric-card"><div class="metric-top"><span>STALLED / AWAITING</span><span class="metric-icon coral">◷</span></div><strong id="task-count" class="metric-number">—</strong><small>Explicit task status only</small></article>
-      </section>
-
-      <section id="mission-map" class="panel map-panel" aria-labelledby="map-heading">
-        <div class="panel-heading"><div><div class="eyebrow">LIVE SNAPSHOT / MISSION GEOMETRY</div><h2 id="map-heading">Mission map</h2></div><span id="map-freshness" class="live-caption">Snapshot age unknown</span></div>
-        <p class="section-note">Interactive observed projects, declared milestone prerequisites and latest dated CI/test events or an explicitly undated observation. Refresh the snapshot to update; motion reflects changes in the view, not simulated activity.</p>
-        <div class="map-controls"><button id="map-previous" class="clear-button" type="button">Previous projects</button><span id="map-page" role="status" class="soft-count">—</span><button id="map-next" class="clear-button" type="button">Next projects</button><span class="map-legend"><i class="membership-swatch"></i> Membership <i class="dependency-swatch"></i> Declared prerequisite</span></div>
-        <div id="map-scroller" class="map-scroller" tabindex="0" role="region" aria-label="Scrollable mission map"><div id="map-canvas"></div></div>
-        <p id="map-coverage" class="section-note"></p>
-        <div id="map-detail" class="map-detail" aria-label="Selected map observation"></div>
-      </section>
-      <div class="operations-grid">
-        <section class="panel command-panel" aria-labelledby="matrix-heading">
-          <div class="panel-heading"><div><div class="eyebrow">01 / REVISION EVIDENCE</div><h2 id="matrix-heading">Project health matrix</h2></div><span class="live-caption">Exact-head observations</span></div>
-          <p class="section-note">Counts describe supplied records, not merge readiness. Historical and unverified runs never count as passing the head.</p>
-          <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Project evidence matrix"><table class="matrix"><thead><tr><th scope="col">PROJECT / HEAD</th><th scope="col">PASS</th><th scope="col">FAIL</th><th scope="col">PENDING / RUN</th><th scope="col">SKIP / NEUTRAL</th><th scope="col">OTHER / UNKNOWN</th><th scope="col">BLOCKERS</th></tr></thead><tbody id="matrix-rows"></tbody></table></div>
-          <div id="matrix-cards" class="mobile-card-list" role="region" aria-label="Project health cards"></div>
-        </section>
-        <section id="attention-panel" class="panel attention-panel" aria-labelledby="attention-heading">
-          <div class="panel-heading"><div><div class="eyebrow">02 / DECISION QUEUE</div><h2 id="attention-heading">Attention inbox</h2></div><span class="soft-count" id="attention-count">—</span></div>
-          <div class="inbox-controls">
-            <label>Reason <select id="attention-reason"><option value="">All reasons</option><option value="failed">Exact-head failure</option><option value="owner">Owner decision</option><option value="blocked">Stalled</option><option value="review">Review changes</option><option value="stale">Stale observation</option></select></label>
-            <label>Project <select id="attention-project"><option value="">All projects</option></select></label>
-            <label class="inbox-toggle"><input type="checkbox" id="attention-show-ack"> Show acknowledged</label>
-          </div>
-          <p id="attention-info" class="section-note" role="status"></p>
-          <a id="owner-asks-link" class="source-link section-note" href="#decisions">Owner decision observations</a>
-          <div id="attention-list" class="attention-list" tabindex="0" role="region" aria-label="Scrollable attention inbox items"></div>
-        </section>
-        <section id="friction-inbox" class="panel friction-panel" aria-labelledby="friction-heading">
-          <div class="panel-heading"><div><div class="eyebrow">LOCAL FLEET REPORTS</div><h2 id="friction-heading">Friction inbox</h2></div><button id="friction-refresh" type="button" class="clear-button">Refresh reports</button></div>
-          <p class="section-note">Owner only · read only · the source file stays on this machine; the owner sees a bounded, sanitized summary. Machine metadata is omitted; displayed text is bounded and common secrets, local paths, addresses, and links are redacted.</p>
-          <div class="friction-view-controls" role="group" aria-label="Friction report view">
-            <button id="friction-view-triage" type="button" class="clear-button" aria-pressed="true">Needs triage</button>
-            <button id="friction-view-all" type="button" class="clear-button" aria-pressed="false">All / History</button>
-          </div>
-          <div class="friction-filter-row">
-            <div id="friction-service-filters" class="friction-filter-chips" role="group" aria-label="Filter reports by service">
-              <button type="button" class="clear-button" data-friction-service="" aria-pressed="true">All</button>
-              <button type="button" class="clear-button" data-friction-service="Gelt" aria-pressed="false">Gelt</button>
-              <button type="button" class="clear-button" data-friction-service="Brain" aria-pressed="false">Brain</button>
-              <button type="button" class="clear-button" data-friction-service="Earn Lab" aria-pressed="false">Earn Lab</button>
-            </div>
-            <button id="friction-filter-workaround" type="button" class="clear-button" aria-pressed="false">Has-Workaround</button>
-          </div>
-          <p id="friction-status" class="section-note" role="status" aria-live="polite" tabindex="-1">Friction reports unavailable until the owner connection is verified.</p>
-          <ol id="friction-reports" class="friction-reports" aria-label="Local friction reports"></ol>
-          <button id="friction-more" type="button" class="clear-button friction-more" hidden>Load more reports</button>
-        </section>
-      <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
-        <div class="panel-heading"><div><div class="eyebrow">LOCAL RESOURCE SIGNALS</div><h2 id="pressure-heading">System pressure</h2></div><button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
-        <p id="metrics-state" role="status" class="section-note">Reading local metric availability…</p>
-        <div class="resource-headroom">
-          <div class="panel-heading resource-heading"><div><div class="eyebrow">MEMORY &amp; TEMPORARY STORAGE</div><h3>Measured headroom</h3></div><span id="resource-freshness" class="freshness unknown">Sample unavailable</span></div>
-          <strong id="resource-advice" class="job-advice job-unknown">Unknown · no fresh capacity evidence</strong>
-          <ul id="resource-reasons" class="resource-reasons"></ul>
-          <div id="capacity-cards" class="pressure-grid"></div>
-          <p class="section-note">Conservative advisory thresholds only. No workload is authorized or dispatched.</p>
-        </div>
-        <div id="pressure-cards" class="pressure-grid resource-other"></div><a href="#pressure-trends" class="source-link section-note">View stall trends &amp; paging →</a>
-      </section>
-      </div>
-      <section id="pressure-trends" class="panel pressure-trends" aria-labelledby="pressure-trends-heading">
-        <div class="panel-heading"><div><div class="eyebrow">LOCAL PRESSURE STALL SIGNALS</div><h2 id="pressure-trends-heading">Stall trends &amp; paging</h2></div><button id="pressure-refresh" class="clear-button" type="button" disabled>Sample metrics</button></div>
-        <p id="pressure-freshness" class="freshness unknown" role="status">Waiting for local metrics</p>
-        <div id="stall-trends" class="psi-grid"></div>
-        <div class="paging-advice-grid">
-          <section class="psi-card"><h3>Paging deltas</h3><p id="paging-source" class="secondary-cell">No comparable interval</p><div id="paging-deltas" class="psi-windows"></div></section>
-          <section class="psi-card"><h3>Heavy-job readiness · advisory only</h3><strong id="heavy-job-advice" class="job-advice job-unknown">Unknown</strong><ul id="heavy-job-reasons"></ul><p class="section-note">Observation-based guidance only. No work is dispatched or authorized.</p></section>
-        </div>
-      </section>
-      <section id="resource-coordination" class="panel coordination-panel" aria-labelledby="coordination-heading">
-        <div class="panel-heading"><div><div class="eyebrow">MANUAL LOCAL RESERVATIONS</div><h2 id="coordination-heading">Resource coordination</h2></div><button id="coordination-refresh" type="button" class="clear-button" disabled>Refresh coordination</button></div>
-        <p class="section-note">Cooperative queue only. All lifecycle observations are supplied locally by an operator. No job is started, terminated, authorized or automatically reassigned.</p>
-        <p id="coordination-status" class="section-note" role="status">Coordination availability unknown</p>
-        <div class="coordination-grid">
-          <section class="coordination-card"><h3>Single reservation slot</h3><strong id="coordination-lease" class="job-advice job-unknown">Unknown</strong><div id="coordination-active"></div><p class="section-note">Expired leases require manual owner confirmation; the slot stays held.</p></section>
-          <section class="coordination-card"><h3>Measured memory context</h3><strong id="coordination-memory" class="job-advice job-unknown">Unknown</strong><p id="coordination-memory-values" class="secondary-cell"></p><ul id="coordination-memory-reasons"></ul><a href="#system-pressure" class="source-link">View local pressure observations →</a></section>
-          <section class="coordination-card"><h3>FIFO pending requests</h3><p id="coordination-queue-count" class="secondary-cell">Unknown</p><ol id="coordination-queue" class="coordination-record-list"></ol></section>
-          <section class="coordination-card"><h3>Persistent job history</h3><p id="coordination-history-count" class="secondary-cell">Unknown</p><div class="map-controls"><button id="coordination-newer" type="button" class="clear-button" disabled>Newer</button><button id="coordination-older" type="button" class="clear-button" disabled>Older</button></div><ol id="coordination-history" class="coordination-record-list"></ol></section>
-        </div>
-      </section>
-      <section id="delivery-analytics" class="panel analytics-panel" aria-labelledby="analytics-heading">
-        <div class="panel-heading"><div><div class="eyebrow">EVIDENCE-BASED DELIVERY INTELLIGENCE</div><h2 id="analytics-heading">Delivery analytics</h2></div><span id="analytics-freshness" class="live-caption">Snapshot age unknown</span></div>
-        <p class="section-note">Explicit supplied observations only. Missing records are not zero activity, and these partial histories cannot establish a fleet-wide rate.</p>
-        <label class="analytics-filter">Project <select id="analytics-project"><option value="">All supplied projects</option></select></label>
-        <div id="analytics-cards" class="analytics-grid"></div>
-        <div class="map-controls"><button id="analytics-previous" class="clear-button" type="button">Newer days</button><span id="analytics-page" role="status" class="soft-count">—</span><button id="analytics-next" class="clear-button" type="button">Older days</button></div>
-        <div class="analytics-charts">
-          <section class="analytics-card"><h3>Observed PR throughput · supplied merges</h3><p class="section-note">Counts by UTC merge date, not an estimate of total PR activity.</p><div id="analytics-throughput"></div></section>
-          <section class="analytics-card"><h3>Reported CI/test quality · by observation day</h3><p id="analytics-quality-note" class="section-note"></p><div id="analytics-quality"></div></section>
-        </div>
-        <section class="analytics-card"><h3>Recurring blockers</h3><p class="section-note">Repeated entries into stalled or awaiting-owner states in supplied histories; current blockers alone are not recurrence evidence.</p><ul id="analytics-blockers" class="analytics-blockers"></ul></section>
-        <details class="analytics-card analytics-sources"><summary>Supplied pull-request lifecycle evidence</summary><ul id="analytics-pr-sources" class="analytics-blockers"></ul></details>
-      </section>
-      <section id="fleet-timeline" class="panel fleet-panel" aria-labelledby="fleet-heading">
-        <div class="panel-heading"><div><div class="eyebrow">CHRONOLOGICAL OBSERVATION LEDGER</div><h2 id="fleet-heading">Fleet timeline</h2></div><span id="fleet-freshness" class="live-caption">Snapshot age unknown</span></div>
-        <p class="section-note">Observation chronology, newest first. Supplied source references accompany each event; this is not independent verification or a complete activity history. Undated observations remain separate.</p>
-        <div class="fleet-filters"><label>Project <select id="fleet-project"><option value="">All projects</option></select></label><label>Event <select id="fleet-type"><option value="">All observations</option><option value="milestone">Milestones</option><option value="failure">CI / test failures</option><option value="decision">Owner decisions</option><option value="merge">PR merges</option><option value="task">Task history</option></select></label><label>Search <input id="fleet-search" type="search" maxlength="120" placeholder="Find event or source"></label></div>
-        <div class="map-controls"><button id="fleet-previous" type="button" class="clear-button">Newer events</button><span id="fleet-count" role="status" class="soft-count">—</span><button id="fleet-next" type="button" class="clear-button">Older events</button></div>
-        <div id="fleet-events" class="fleet-events"></div>
-      </section>
-      <section id="knowledge-usage" class="panel knowledge-panel" aria-labelledby="knowledge-heading">
-        <div class="panel-heading"><div><div class="eyebrow">OPTIONAL LOCAL AGGREGATES</div><h2 id="knowledge-heading">Knowledge usage</h2></div><button id="knowledge-refresh" type="button" class="clear-button" disabled>Refresh knowledge usage</button></div>
-        <p class="section-note">Read-only provider-reported aggregate observations. Unknown is not zero. No query, document or event data is loaded.</p>
-        <p id="knowledge-status" class="section-note freshness unknown" role="status">Knowledge usage availability unknown</p><p id="knowledge-window" class="secondary-cell"></p>
-        <div class="knowledge-overview">
-          <section class="knowledge-card"><h3>Provider search observations</h3><p class="section-note">Sum only when each provider supplies a mode; not distinct user searches.</p><div id="knowledge-search-summary"></div></section>
-          <section class="knowledge-card"><h3>Deduplicated review groups across providers</h3><p class="section-note">Only explicitly supplied cross-provider aggregates; no inferred deduplication.</p><div id="knowledge-cross-reviewed"></div></section>
-        </div>
-        <div class="map-controls"><button id="knowledge-previous" class="clear-button" type="button" disabled>Previous providers</button><span id="knowledge-coverage" class="soft-count">Unknown</span><button id="knowledge-next" class="clear-button" type="button" disabled>Next providers</button></div>
-        <div id="knowledge-providers" class="knowledge-providers"></div>
-      </section>
-      <section id="portfolio" class="projects-panel panel">
-        <div class="panel-heading"><div><div class="eyebrow">PORTFOLIO</div><h2>Projects in view</h2></div><span id="project-total" class="soft-count">—</span></div>
-        <div id="projects" class="project-grid"><div class="loading">Loading supplied snapshot…</div></div>
-      </section>
-
-      <div class="operations-grid second-grid">
-        <section class="panel drill-panel" id="drilldown" aria-labelledby="drill-heading">
-          <div class="panel-heading"><div><div class="eyebrow">03 / PROJECT INTELLIGENCE</div><h2 id="drill-heading">Project drilldown</h2></div><span class="live-caption">Read only</span></div>
-          <p id="drill-prompt" class="section-note">Select a project to inspect its evidence, source, and freshness.</p>
-          <div id="drill-content"></div>
-        </section>
-        <section id="recent-observations" class="panel timeline-panel" aria-labelledby="timeline-heading">
-          <div class="panel-heading"><div><div class="eyebrow">04 / OBSERVATION LOG</div><h2 id="timeline-heading">Recent changes</h2></div><span class="live-caption">Supplied timestamps</span></div>
-          <ol id="timeline" class="timeline"></ol>
-        </section>
-      </div>
-      <div class="filter-bar" aria-label="Filter records">
-        <div class="filter-label"><span class="filter-glyph">⌕</span>FILTER VIEW</div>
-        <label class="search-wrap"><span class="sr-only">Search records</span><span class="search-icon">⌕</span><input id="search" aria-keyshortcuts="/" maxlength="120" type="search" placeholder="Search projects and records…" autocomplete="off"></label>
-        <label><span class="sr-only">Filter by project</span><select id="project-filter"><option value="">All projects</option></select></label>
-        <label><span class="sr-only">Filter by status</span><select id="status-filter"><option value="">All statuses</option></select></label>
-        <button id="clear-filters" class="clear-button" type="button">Clear</button>
-      </div>
-
-      <section id="view-settings" class="panel view-settings" aria-labelledby="view-heading">
-        <div class="panel-heading"><div><div class="eyebrow">WORKSPACE PERSONALIZATION</div><h2 id="view-heading">Saved views &amp; layout</h2></div><span class="live-caption">Local browser</span></div>
-        <div class="settings-grid">
-          <div>
-            <h3>Display layout</h3>
-            <label>Density <select id="view-density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-            <fieldset class="panel-toggles"><legend>Show panels</legend>
-              <label><input type="checkbox" id="toggle-mission-map" checked> Mission map</label>
-              <label><input type="checkbox" id="toggle-delivery-analytics" checked> Delivery analytics</label>
-              <label><input type="checkbox" id="toggle-fleet-timeline" checked> Fleet timeline</label>
-              <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
-              <label><input type="checkbox" id="toggle-pressure-trends" checked> Stall trends</label>
-              <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
-              <label><input type="checkbox" id="toggle-recent-observations" checked> Recent observations</label>
-              <label><input type="checkbox" id="toggle-milestones" checked> Milestones</label>
-            </fieldset>
-            <button id="reset-layout" class="clear-button" type="button">Reset layout</button>
-          </div>
-          <div>
-            <h3>Named filter views · this session</h3>
-            <label>View name <input id="view-name" type="text" maxlength="40" placeholder="e.g. Release focus"></label>
-            <button id="save-view" class="clear-button" type="button">Save current view</button>
-            <label>Saved views <select id="saved-view-select"><option value="">Choose a saved view</option></select></label>
-            <div class="view-actions"><button id="load-view" class="clear-button" type="button">Load</button><button id="delete-view" class="clear-button" type="button">Delete</button></div>
-          </div>
-          <div class="shortcut-list">
-            <h3>Keyboard navigation</h3>
-            <p><kbd>/</kbd> Focus search</p><p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1–9</kbd> Navigate sections in sidebar order.</p>
-            <p>Shortcuts work outside form controls; standard Tab navigation is always available.</p>
-          </div>
-        </div>
-        <button id="clear-local-data" class="clear-button" type="button">Clear local preferences</button>
-        <p id="views-storage" class="section-note"></p><p id="view-message" role="status" class="section-note"></p>
-      </section>
-      <section id="decisions" class="panel decision-panel" aria-labelledby="decision-heading">
-        <div class="panel-heading"><div><div class="eyebrow">OWNER OBSERVATIONS</div><h2 id="decision-heading">Decision inbox</h2></div><span id="decision-pending" class="soft-count">—</span></div>
-        <p class="section-note">Recorded owner asks and observed outcomes. This inbox does not submit or infer approval.</p>
-        <div id="decision-list" class="decision-grid"></div>
-      </section>
-      <section id="milestones" class="data-panel panel milestone-panel" aria-labelledby="milestone-heading">
-        <div class="panel-heading"><div><div class="eyebrow">05 / DELIVERY ROADMAP</div><h2 id="milestone-heading">Milestones &amp; dependencies</h2></div><span class="soft-count" id="milestone-total">—</span></div>
-        <p class="section-note">Ordered by supplied due date; statuses and history are owner observations. Arrows describe declared prerequisites, not predicted delivery.</p>
-        <div class="milestone-layout"><div id="milestone-list" class="milestone-list"></div><div class="dependency-panel"><h3>Dependency map</h3><div id="dependency-graph" class="dependency-graph"></div></div></div>
-      </section>
-      <section id="evidence" class="data-panel panel">
-        <div class="panel-heading"><div><div class="eyebrow">DELIVERY SIGNALS</div><h2>CI &amp; test evidence</h2></div><span id="evidence-total" class="soft-count">—</span></div>
-        <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">CHECK</th><th scope="col">PROJECT</th><th scope="col">TYPE</th><th scope="col">HEAD STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="evidence-rows"><tr><td colspan="6" class="loading">Loading…</td></tr></tbody></table></div>
-        <div id="evidence-cards" class="mobile-card-list" role="region" aria-label="CI and test evidence cards"></div>
-      </section>
-      <section id="reviews" class="data-panel panel">
-        <div class="panel-heading"><div><div class="eyebrow">REVIEW FLOW</div><h2>Reviews</h2></div><span id="review-total" class="soft-count">—</span></div>
-        <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">REVIEW</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">OBSERVED</th><th scope="col">PROVENANCE</th></tr></thead><tbody id="review-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
-        <div id="review-cards" class="mobile-card-list" role="region" aria-label="Review cards"></div>
-      </section>
-      <section id="tasks" class="data-panel panel">
-        <div class="panel-heading"><div><div class="eyebrow">WORK TO UNBLOCK</div><h2>Owner-supplied tasks &amp; history</h2></div><span id="task-total" class="soft-count">—</span></div>
-        <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records"><table><thead><tr><th scope="col">TASK</th><th scope="col">PROJECT</th><th scope="col">STATUS</th><th scope="col">LAST UPDATED</th><th scope="col">PROVENANCE / HISTORY</th></tr></thead><tbody id="task-rows"><tr><td colspan="5" class="loading">Loading…</td></tr></tbody></table></div>
-        <div id="task-cards" class="mobile-card-list" role="region" aria-label="Active task cards"></div>
-      </section>
-      <footer><span>MISSION CONTROL <b>·</b> M17</span><span>Read-only local view · Unknown means current evidence is unavailable.</span></footer>
     </main>
-  </div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-</body>
+    <div class="shell" id="dashboard-shell" hidden>
+      <a href="#main-content" class="skip-link">Skip to dashboard</a>
+      <header class="dashboard-header">
+        <div class="header-inner">
+          <a class="dashboard-brand" href="#overview" aria-label="Mission Control overview"><span class="dashboard-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="4"/><path d="M16 2v7m0 14v7M2 16h7m14 0h7"/></svg></span>
+            <div class="brand-text">
+            <h1 id="main-title">Mission Control</h1>
+              <span class="sync-label">Synced <time id="sync-time">unavailable</time></span>
+            </div>
+          </a>
+          <div class="header-actions"><span id="health-pill" class="health-pill tone-neutral"><span id="snapshot-dot" class="health-dot"></span><span id="snapshot-label">Health unknown</span></span>
+            <button id="refresh" type="button" class="refresh-button" aria-label="Refresh dashboard"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 8a8 8 0 1 0 1 7M20 3v5h-5"/></svg><span>Refresh</span></button>
+          </div>
+        </div>
+        <p id="refresh-state" class="sr-only" role="status">Reading local snapshot</p>
+      </header>
+      <main id="main-content" class="dashboard-main" tabindex="-1">
+        <nav class="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
+          <button id="tab-overview" type="button" role="tab" aria-controls="overview" aria-selected="true" data-tab="overview">Overview</button>
+          <button id="tab-inbox" type="button" role="tab" aria-controls="inbox" aria-selected="false" tabindex="-1" data-tab="inbox">Inbox <span id="inbox-badge" class="tab-badge" hidden></span></button>
+          <button id="tab-activity" type="button" role="tab" aria-controls="activity" aria-selected="false" tabindex="-1" data-tab="activity">Activity</button>
+          <button id="tab-system" type="button" role="tab" aria-controls="system" aria-selected="false" tabindex="-1" data-tab="system">System</button>
+        </nav>
+        <!-- FLEET-490: overview is limited to summary, services, and attention/merges. -->
+        <section id="overview" class="dashboard-page" data-dashboard-page role="tabpanel" aria-labelledby="tab-overview">
+          <div class="page-heading">
+            <div>
+              <p class="page-kicker">Fleet dashboard</p>
+              <h2>Overview</h2>
+            </div>
+            <span id="data-mode" class="demo-label" hidden>Synthetic demo</span></div>
+          <section class="overview-band" aria-label="Fleet summary">
+            <div id="fleet-kpis" class="fleet-kpis"></div>
+          </section>
+          <section class="overview-band" aria-labelledby="services-heading">
+            <div class="band-heading">
+              <div>
+                <p class="page-kicker">Service signals</p>
+                <h3 id="services-heading">Fleet services</h3>
+              </div>
+              <span class="band-note">Source observations</span></div>
+            <div id="service-cards" class="service-grid"></div>
+            <details id="other-services" class="dashboard-details other-services" hidden>
+              <summary>Other services</summary>
+              <div id="other-service-cards" class="service-grid details-content"></div>
+            </details>
+          </section>
+          <section class="overview-band overview-briefs" aria-label="Attention and recent merges">
+            <article class="brief-card">
+              <div class="brief-heading">
+                <h3>Attention</h3>
+                <a href="#inbox">Open inbox <span aria-hidden="true">→</span></a>
+              </div>
+              <div id="overview-attention"></div>
+            </article>
+            <article class="brief-card">
+              <div class="brief-heading">
+                <h3>Last merged</h3>
+                <a href="#activity">Activity <span aria-hidden="true">→</span></a>
+              </div>
+              <div id="overview-merges"></div>
+            </article>
+          </section>
+        </section>
+        <section id="inbox" class="dashboard-page" data-dashboard-page role="tabpanel" aria-labelledby="tab-inbox" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="page-kicker">Owner queue</p>
+              <h2>Inbox</h2>
+            </div>
+          </div>
+          <p id="inbox-count-note" class="page-note">Friction and blocker coverage unavailable</p>
+          <section id="friction-inbox" class="panel friction-panel" aria-labelledby="friction-heading">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">LOCAL FLEET REPORTS</div>
+                <h2 id="friction-heading">Friction inbox</h2>
+              </div>
+              <button id="friction-refresh" type="button" class="clear-button">Refresh reports</button>
+            </div>
+            <p class="section-note">Owner-only, read-only summaries. Machine metadata is omitted. Common secrets, paths, addresses and links are redacted.</p>
+            <div class="friction-view-controls" role="group" aria-label="Friction report view" hidden>
+              <button id="friction-view-triage" type="button" class="clear-button" aria-pressed="true">Needs triage</button>
+            </div>
+            <div class="friction-filter-row">
+              <div id="friction-service-filters" class="friction-filter-chips" role="group" aria-label="Filter reports by service">
+                <button type="button" class="clear-button" data-friction-service="" aria-pressed="true">All</button>
+                <button type="button" class="clear-button" data-friction-service="Gelt" aria-pressed="false">Gelt</button>
+                <button type="button" class="clear-button" data-friction-service="Brain" aria-pressed="false">Brain</button>
+                <button type="button" class="clear-button" data-friction-service="Earn Lab" aria-pressed="false">Earn Lab</button>
+              </div>
+              <button id="friction-filter-workaround" type="button" class="clear-button" aria-pressed="false">Has-Workaround</button>
+            </div>
+            <p id="friction-status" class="section-note" role="status" aria-live="polite" tabindex="-1">Friction reports unavailable until the owner connection is verified.</p>
+            <details id="friction-history" class="dashboard-details">
+              <summary id="friction-view-all">Report history</summary>
+              <div id="friction-history-content" class="details-content"></div>
+            </details>
+            <div id="friction-current">
+              <ol id="friction-reports" class="friction-reports" aria-label="Local friction reports"></ol>
+              <button id="friction-more" type="button" class="clear-button friction-more" hidden>Load more reports</button>
+            </div>
+          </section>
+          <section id="attention-panel" class="panel attention-panel" aria-labelledby="attention-heading">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">02 / DECISION QUEUE</div>
+                <h2 id="attention-heading">Attention inbox</h2>
+              </div>
+              <span class="soft-count" id="attention-count">—</span></div>
+            <div class="inbox-controls">
+              <label>Reason
+                <select id="attention-reason">
+                  <option value="">All reasons</option>
+                  <option value="failed">Exact-head failure</option>
+                  <option value="owner">Owner decision</option>
+                  <option value="blocked">Stalled</option>
+                  <option value="review">Review changes</option>
+                  <option value="stale">Stale observation</option>
+                </select>
+              </label>
+              <label>Project
+                <select id="attention-project">
+                  <option value="">All projects</option>
+                </select>
+              </label>
+              <label class="inbox-toggle"><input type="checkbox" id="attention-show-ack"> Show acknowledged</label>
+            </div>
+            <p id="attention-info" class="section-note" role="status"></p>
+            <a id="owner-asks-link" class="source-link section-note" href="#decisions">Owner decision observations</a>
+            <div id="attention-list" class="attention-list" tabindex="0" role="region" aria-label="Scrollable attention inbox items"></div>
+          </section>
+          <section id="decisions" class="panel decision-panel" aria-labelledby="decision-heading">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">OWNER OBSERVATIONS</div>
+                <h2 id="decision-heading">Decision inbox</h2>
+              </div>
+              <span id="decision-pending" class="soft-count">—</span></div>
+            <p class="section-note">Recorded owner asks and observed outcomes. This inbox does not submit or infer approval.</p>
+            <div id="decision-list" class="decision-grid"></div>
+            <details class="dashboard-details">
+              <summary>Decision history</summary>
+              <div id="decision-history-list" class="decision-grid details-content"></div>
+            </details>
+          </section>
+        </section>
+        <section id="activity" class="dashboard-page" data-dashboard-page role="tabpanel" aria-labelledby="tab-activity" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="page-kicker">Delivery observations</p>
+              <h2>Activity</h2>
+            </div>
+          </div>
+          <section class="panel activity-panel" aria-labelledby="activity-heading">
+            <div class="band-heading">
+              <div>
+                <p class="page-kicker">Chronology</p>
+                <h3 id="activity-heading">Latest activity</h3>
+              </div>
+              <label class="activity-filter">Filter
+                <select id="activity-filter">
+                  <option value="">All events</option>
+                  <option value="merge">Merges</option>
+                  <option value="pull">Open PRs</option>
+                  <option value="ci">CI and tests</option>
+                  <option value="review">Reviews</option>
+                  <option value="task">Tasks</option>
+                  <option value="decision">Decisions</option>
+                  <option value="milestone">Milestones</option>
+                </select>
+              </label>
+            </div>
+            <ol id="activity-events" class="activity-events"></ol>
+            <p id="activity-undated" class="section-note"></p>
+            <button id="activity-show-all" class="clear-button" type="button" hidden>Show all</button>
+          </section>
+          <details class="dashboard-details">
+            <summary>Fleet timeline</summary>
+            <div class="details-content">
+              <section id="fleet-timeline" class="panel fleet-panel" aria-labelledby="fleet-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">CHRONOLOGICAL OBSERVATION LEDGER</div>
+                    <h2 id="fleet-heading">Fleet timeline</h2>
+                  </div>
+                  <span id="fleet-freshness" class="live-caption">Snapshot age unknown</span></div>
+                <p class="section-note">Observation chronology, newest first. Supplied source references accompany each event; this is not independent verification or a complete activity history. Undated observations remain separate.</p>
+                <div class="fleet-filters">
+                  <label>Project
+                    <select id="fleet-project">
+                      <option value="">All projects</option>
+                    </select>
+                  </label>
+                  <label>Event
+                    <select id="fleet-type">
+                      <option value="">All observations</option>
+                      <option value="milestone">Milestones</option>
+                      <option value="failure">CI / test failures</option>
+                      <option value="decision">Owner decisions</option>
+                      <option value="merge">PR merges</option>
+                      <option value="task">Task history</option>
+                    </select>
+                  </label>
+                  <label>Search <input id="fleet-search" type="search" maxlength="120" placeholder="Find event or source"></label>
+                </div>
+                <div class="map-controls">
+                  <button id="fleet-previous" type="button" class="clear-button">Newer events</button>
+                  <span id="fleet-count" role="status" class="soft-count">—</span>
+                  <button id="fleet-next" type="button" class="clear-button">Older events</button>
+                </div>
+                <div id="fleet-events" class="fleet-events"></div>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>CI, reviews and task evidence</summary>
+            <div class="details-content">
+              <section id="project-matrix" class="panel command-panel" aria-labelledby="matrix-heading">
+                <div class="panel-heading">
+                  <div>
+                    <p class="page-kicker">Revision evidence</p>
+                    <h2 id="matrix-heading">Project health matrix</h2>
+                  </div>
+                </div>
+                <p class="section-note">Counts describe supplied records. Only exact-head observations count as current.</p>
+                <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Project evidence matrix">
+                  <table class="matrix">
+                    <thead>
+                      <tr>
+                        <th scope="col">Project / head</th>
+                        <th scope="col">Pass</th>
+                        <th scope="col">Fail</th>
+                        <th scope="col">Pending / run</th>
+                        <th scope="col">Skip / neutral</th>
+                        <th scope="col">Other / unknown</th>
+                        <th scope="col">Blockers</th>
+                      </tr>
+                    </thead>
+                    <tbody id="matrix-rows"></tbody>
+                  </table>
+                </div>
+                <div id="matrix-cards" class="mobile-card-list" role="region" aria-label="Project health cards"></div>
+              </section>
+              <section id="evidence" class="data-panel panel">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">DELIVERY SIGNALS</div>
+                    <h2>CI &amp; test evidence</h2>
+                  </div>
+                  <span id="evidence-total" class="soft-count">—</span></div>
+                <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">CHECK</th>
+                        <th scope="col">PROJECT</th>
+                        <th scope="col">TYPE</th>
+                        <th scope="col">HEAD STATUS</th>
+                        <th scope="col">OBSERVED</th>
+                        <th scope="col">PROVENANCE</th>
+                      </tr>
+                    </thead>
+                    <tbody id="evidence-rows">
+                      <tr>
+                        <td colspan="6" class="loading">Loading…</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div id="evidence-cards" class="mobile-card-list" role="region" aria-label="CI and test evidence cards"></div>
+              </section>
+              <section id="reviews" class="data-panel panel">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">REVIEW FLOW</div>
+                    <h2>Reviews</h2>
+                  </div>
+                  <span id="review-total" class="soft-count">—</span></div>
+                <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">REVIEW</th>
+                        <th scope="col">PROJECT</th>
+                        <th scope="col">STATUS</th>
+                        <th scope="col">OBSERVED</th>
+                        <th scope="col">PROVENANCE</th>
+                      </tr>
+                    </thead>
+                    <tbody id="review-rows">
+                      <tr>
+                        <td colspan="5" class="loading">Loading…</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div id="review-cards" class="mobile-card-list" role="region" aria-label="Review cards"></div>
+              </section>
+              <section id="tasks" class="data-panel panel">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">WORK TO UNBLOCK</div>
+                    <h2>Owner-supplied tasks &amp; history</h2>
+                  </div>
+                  <span id="task-total" class="soft-count">—</span></div>
+                <div class="table-scroll desktop-records" tabindex="0" role="region" aria-label="Scrollable records">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">TASK</th>
+                        <th scope="col">PROJECT</th>
+                        <th scope="col">STATUS</th>
+                        <th scope="col">LAST UPDATED</th>
+                        <th scope="col">PROVENANCE / HISTORY</th>
+                      </tr>
+                    </thead>
+                    <tbody id="task-rows">
+                      <tr>
+                        <td colspan="5" class="loading">Loading…</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div id="task-cards" class="mobile-card-list" role="region" aria-label="Active task cards"></div>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>Project records</summary>
+            <div class="details-content">
+              <div class="filter-bar" aria-label="Filter records">
+                <div class="filter-label"><span class="filter-glyph">⌕</span>FILTER VIEW</div>
+                <label class="search-wrap"><span class="sr-only">Search records</span><span class="search-icon">⌕</span><input id="search" aria-keyshortcuts="/" maxlength="120" type="search" placeholder="Search projects and records…" autocomplete="off"></label>
+                <label><span class="sr-only">Filter by project</span>
+                  <select id="project-filter">
+                    <option value="">All projects</option>
+                  </select>
+                </label>
+                <label><span class="sr-only">Filter by status</span>
+                  <select id="status-filter">
+                    <option value="">All statuses</option>
+                  </select>
+                </label>
+                <button id="clear-filters" class="clear-button" type="button">Clear</button>
+              </div>
+              <section class="panel drill-panel" id="drilldown" aria-labelledby="drill-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">03 / PROJECT INTELLIGENCE</div>
+                    <h2 id="drill-heading">Project drilldown</h2>
+                  </div>
+                  <span class="live-caption">Read only</span></div>
+                <p id="drill-prompt" class="section-note">Select a project to inspect its evidence, source, and freshness.</p>
+                <div id="drill-content"></div>
+              </section>
+              <section id="recent-observations" class="panel timeline-panel" aria-labelledby="timeline-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">04 / OBSERVATION LOG</div>
+                    <h2 id="timeline-heading">Recent changes</h2>
+                  </div>
+                  <span class="live-caption">Supplied timestamps</span></div>
+                <ol id="timeline" class="timeline"></ol>
+              </section>
+            </div>
+          </details>
+        </section>
+        <section id="system" class="dashboard-page" data-dashboard-page role="tabpanel" aria-labelledby="tab-system" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="page-kicker">Local observations</p>
+              <h2>System</h2>
+            </div>
+          </div>
+          <section id="system-pressure" class="panel pressure-panel" aria-labelledby="pressure-heading">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">LOCAL RESOURCE SIGNALS</div>
+                <h2 id="pressure-heading">System pressure</h2>
+              </div>
+              <button id="metrics-refresh" class="clear-button" type="button" disabled>Sample metrics</button>
+            </div>
+            <p id="metrics-state" role="status" class="section-note">Reading local metric availability…</p>
+            <div class="resource-headroom">
+              <div class="panel-heading resource-heading">
+                <div>
+                  <div class="eyebrow">MEMORY &amp; TEMPORARY STORAGE</div>
+                  <h3>Measured headroom</h3>
+                </div>
+                <span id="resource-freshness" class="freshness unknown">Sample unavailable</span></div>
+              <strong id="resource-advice" class="job-advice job-unknown">Unknown · no fresh capacity evidence</strong>
+              <ul id="resource-reasons" class="resource-reasons"></ul>
+              <div id="capacity-cards" class="pressure-grid"></div>
+              <p class="section-note">Conservative advisory thresholds only. No workload is authorized or dispatched.</p>
+            </div>
+            <details class="dashboard-details">
+              <summary>CPU, GPU and disk readings</summary>
+              <div class="details-content">
+                <div id="pressure-cards" class="pressure-grid resource-other"></div>
+              </div>
+            </details>
+            <a href="#pressure-trends" class="source-link section-note">View stall trends &amp; paging →</a>
+          </section>
+          <section id="knowledge-usage" class="panel knowledge-panel" aria-labelledby="knowledge-heading">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">OPTIONAL LOCAL AGGREGATES</div>
+                <h2 id="knowledge-heading">Knowledge usage</h2>
+              </div>
+              <button id="knowledge-refresh" type="button" class="clear-button" disabled>Refresh knowledge usage</button>
+            </div>
+            <p class="section-note">Read-only provider-reported aggregate observations. Unknown is not zero. No query, document or event data is loaded.</p>
+            <p id="knowledge-status" class="section-note freshness unknown" role="status">Knowledge usage availability unknown</p>
+            <p id="knowledge-window" class="secondary-cell"></p>
+            <div class="knowledge-overview">
+              <section class="knowledge-card">
+                <h3>Provider search observations</h3>
+                <p class="section-note">Sum only when each provider supplies a mode; not distinct user searches.</p>
+                <div id="knowledge-search-summary"></div>
+              </section>
+              <section class="knowledge-card">
+                <h3>Deduplicated review groups across providers</h3>
+                <p class="section-note">Only explicitly supplied cross-provider aggregates; no inferred deduplication.</p>
+                <div id="knowledge-cross-reviewed"></div>
+              </section>
+            </div>
+            <details class="dashboard-details">
+              <summary>Provider detail</summary>
+              <div class="details-content">
+                <div class="map-controls">
+                  <button id="knowledge-previous" class="clear-button" type="button" disabled>Previous providers</button>
+                  <span id="knowledge-coverage" class="soft-count">Unknown</span>
+                  <button id="knowledge-next" class="clear-button" type="button" disabled>Next providers</button>
+                </div>
+                <div id="knowledge-providers" class="knowledge-providers"></div>
+              </div>
+            </details>
+          </section>
+          <details class="dashboard-details">
+            <summary>Stall trends and paging</summary>
+            <div class="details-content">
+              <section id="pressure-trends" class="panel pressure-trends" aria-labelledby="pressure-trends-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">LOCAL PRESSURE STALL SIGNALS</div>
+                    <h2 id="pressure-trends-heading">Stall trends &amp; paging</h2>
+                  </div>
+                  <button id="pressure-refresh" class="clear-button" type="button" disabled>Sample metrics</button>
+                </div>
+                <p id="pressure-freshness" class="freshness unknown" role="status">Waiting for local metrics</p>
+                <div id="stall-trends" class="psi-grid"></div>
+                <div class="paging-advice-grid">
+                  <section class="psi-card">
+                    <h3>Paging deltas</h3>
+                    <p id="paging-source" class="secondary-cell">No comparable interval</p>
+                    <div id="paging-deltas" class="psi-windows"></div>
+                  </section>
+                  <section class="psi-card">
+                    <h3>Heavy-job readiness · advisory only</h3>
+                    <strong id="heavy-job-advice" class="job-advice job-unknown">Unknown</strong>
+                    <ul id="heavy-job-reasons"></ul>
+                    <p class="section-note">Observation-based guidance only. No work is dispatched or authorized.</p>
+                  </section>
+                </div>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>Resource coordination</summary>
+            <div class="details-content">
+              <section id="resource-coordination" class="panel coordination-panel" aria-labelledby="coordination-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">MANUAL LOCAL RESERVATIONS</div>
+                    <h2 id="coordination-heading">Resource coordination</h2>
+                  </div>
+                  <button id="coordination-refresh" type="button" class="clear-button" disabled>Refresh coordination</button>
+                </div>
+                <p class="section-note">Cooperative queue only. All lifecycle observations are supplied locally by an operator. No job is started, terminated, authorized or automatically reassigned.</p>
+                <p id="coordination-status" class="section-note" role="status">Coordination availability unknown</p>
+                <div class="coordination-grid">
+                  <section class="coordination-card">
+                    <h3>Single reservation slot</h3>
+                    <strong id="coordination-lease" class="job-advice job-unknown">Unknown</strong>
+                    <div id="coordination-active"></div>
+                    <p class="section-note">Expired leases require manual owner confirmation; the slot stays held.</p>
+                  </section>
+                  <section class="coordination-card">
+                    <h3>Measured memory context</h3>
+                    <strong id="coordination-memory" class="job-advice job-unknown">Unknown</strong>
+                    <p id="coordination-memory-values" class="secondary-cell"></p>
+                    <ul id="coordination-memory-reasons"></ul>
+                    <a href="#system-pressure" class="source-link">View local pressure observations →</a>
+                  </section>
+                  <section class="coordination-card">
+                    <h3>FIFO pending requests</h3>
+                    <p id="coordination-queue-count" class="secondary-cell">Unknown</p>
+                    <ol id="coordination-queue" class="coordination-record-list"></ol>
+                  </section>
+                  <section class="coordination-card">
+                    <h3>Persistent job history</h3>
+                    <p id="coordination-history-count" class="secondary-cell">Unknown</p>
+                    <div class="map-controls">
+                      <button id="coordination-newer" type="button" class="clear-button" disabled>Newer</button>
+                      <button id="coordination-older" type="button" class="clear-button" disabled>Older</button>
+                    </div>
+                    <ol id="coordination-history" class="coordination-record-list"></ol>
+                  </section>
+                </div>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>Delivery analytics</summary>
+            <div class="details-content">
+              <section id="delivery-analytics" class="panel analytics-panel" aria-labelledby="analytics-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">EVIDENCE-BASED DELIVERY INTELLIGENCE</div>
+                    <h2 id="analytics-heading">Delivery analytics</h2>
+                  </div>
+                  <span id="analytics-freshness" class="live-caption">Snapshot age unknown</span></div>
+                <p class="section-note">Explicit supplied observations only. Missing records are not zero activity, and these partial histories cannot establish a fleet-wide rate.</p>
+                <label class="analytics-filter">Project
+                  <select id="analytics-project">
+                    <option value="">All supplied projects</option>
+                  </select>
+                </label>
+                <div id="analytics-cards" class="analytics-grid"></div>
+                <div class="map-controls">
+                  <button id="analytics-previous" class="clear-button" type="button">Newer days</button>
+                  <span id="analytics-page" role="status" class="soft-count">—</span>
+                  <button id="analytics-next" class="clear-button" type="button">Older days</button>
+                </div>
+                <div class="analytics-charts">
+                  <section class="analytics-card">
+                    <h3>Observed PR throughput · supplied merges</h3>
+                    <p class="section-note">Counts by UTC merge date, not an estimate of total PR activity.</p>
+                    <div id="analytics-throughput"></div>
+                  </section>
+                  <section class="analytics-card">
+                    <h3>Reported CI/test quality · by observation day</h3>
+                    <p id="analytics-quality-note" class="section-note"></p>
+                    <div id="analytics-quality"></div>
+                  </section>
+                </div>
+                <section class="analytics-card">
+                  <h3>Recurring blockers</h3>
+                  <p class="section-note">Repeated entries into stalled or awaiting-owner states in supplied histories; current blockers alone are not recurrence evidence.</p>
+                  <ul id="analytics-blockers" class="analytics-blockers"></ul>
+                </section>
+                <details class="analytics-card analytics-sources">
+                  <summary>Supplied pull-request lifecycle evidence</summary>
+                  <ul id="analytics-pr-sources" class="analytics-blockers"></ul>
+                </details>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>Milestones and dependencies</summary>
+            <div class="details-content">
+              <section id="milestones" class="data-panel panel milestone-panel" aria-labelledby="milestone-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">05 / DELIVERY ROADMAP</div>
+                    <h2 id="milestone-heading">Milestones &amp; dependencies</h2>
+                  </div>
+                  <span class="soft-count" id="milestone-total">—</span></div>
+                <p class="section-note">Ordered by supplied due date; statuses and history are owner observations. Arrows describe declared prerequisites, not predicted delivery.</p>
+                <div class="milestone-layout">
+                  <div id="milestone-list" class="milestone-list"></div>
+                  <div class="dependency-panel">
+                    <h3>Dependency map</h3>
+                    <div id="dependency-graph" class="dependency-graph"></div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>Saved views and layout</summary>
+            <div class="details-content">
+              <section id="view-settings" class="panel view-settings" aria-labelledby="view-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">WORKSPACE PERSONALIZATION</div>
+                    <h2 id="view-heading">Saved views &amp; layout</h2>
+                  </div>
+                  <span class="live-caption">Local browser</span></div>
+                <div class="settings-grid">
+                  <div>
+                    <h3>Display layout</h3>
+                    <label>Density
+                      <select id="view-density">
+                        <option value="comfortable">Comfortable</option>
+                        <option value="compact">Compact</option>
+                      </select>
+                    </label>
+                    <fieldset class="panel-toggles">
+                      <legend>Show panels</legend>
+                      <label><input type="checkbox" id="toggle-mission-map" checked> Mission map</label>
+                      <label><input type="checkbox" id="toggle-delivery-analytics" checked> Delivery analytics</label>
+                      <label><input type="checkbox" id="toggle-fleet-timeline" checked> Fleet timeline</label>
+                      <label><input type="checkbox" id="toggle-system-pressure" checked> System pressure</label>
+                      <label><input type="checkbox" id="toggle-pressure-trends" checked> Stall trends</label>
+                      <label><input type="checkbox" id="toggle-portfolio" checked> Project cards</label>
+                      <label><input type="checkbox" id="toggle-recent-observations" checked> Recent observations</label>
+                      <label><input type="checkbox" id="toggle-milestones" checked> Milestones</label>
+                    </fieldset>
+                    <button id="reset-layout" class="clear-button" type="button">Reset layout</button>
+                  </div>
+                  <div>
+                    <h3>Named filter views · this session</h3>
+                    <label>View name <input id="view-name" type="text" maxlength="40" placeholder="e.g. Release focus"></label>
+                    <button id="save-view" class="clear-button" type="button">Save current view</button>
+                    <label>Saved views
+                      <select id="saved-view-select">
+                        <option value="">Choose a saved view</option>
+                      </select>
+                    </label>
+                    <div class="view-actions">
+                      <button id="load-view" class="clear-button" type="button">Load</button>
+                      <button id="delete-view" class="clear-button" type="button">Delete</button>
+                    </div>
+                  </div>
+                  <div class="shortcut-list">
+                    <h3>Keyboard navigation</h3>
+                    <p><kbd>/</kbd> Focus search</p>
+                    <p><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>1–9</kbd> Navigate sections in sidebar order.</p>
+                    <p>Shortcuts work outside form controls; standard Tab navigation is always available.</p>
+                  </div>
+                </div>
+                <button id="clear-local-data" class="clear-button" type="button">Clear local preferences</button>
+                <p id="views-storage" class="section-note"></p>
+                <p id="view-message" role="status" class="section-note"></p>
+              </section>
+              <section id="portfolio" class="projects-panel panel">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">PORTFOLIO</div>
+                    <h2>Projects in view</h2>
+                  </div>
+                  <span id="project-total" class="soft-count">—</span></div>
+                <div id="projects" class="project-grid">
+                  <div class="loading">Loading supplied snapshot…</div>
+                </div>
+              </section>
+            </div>
+          </details>
+          <details class="dashboard-details">
+            <summary>Mission map</summary>
+            <div class="details-content">
+              <section id="mission-map" class="panel map-panel" aria-labelledby="map-heading">
+                <div class="panel-heading">
+                  <div>
+                    <div class="eyebrow">LIVE SNAPSHOT / MISSION GEOMETRY</div>
+                    <h2 id="map-heading">Mission map</h2>
+                  </div>
+                  <span id="map-freshness" class="live-caption">Snapshot age unknown</span></div>
+                <p class="section-note">Interactive observed projects, declared milestone prerequisites and latest dated CI/test events or an explicitly undated observation. Refresh the snapshot to update; motion reflects changes in the view, not simulated activity.</p>
+                <div class="map-controls">
+                  <button id="map-previous" class="clear-button" type="button">Previous projects</button>
+                  <span id="map-page" role="status" class="soft-count">—</span>
+                  <button id="map-next" class="clear-button" type="button">Next projects</button>
+                  <span class="map-legend"><i class="membership-swatch"></i> Membership <i class="dependency-swatch"></i> Declared prerequisite</span></div>
+                <div id="map-scroller" class="map-scroller" tabindex="0" role="region" aria-label="Scrollable mission map">
+                  <div id="map-canvas"></div>
+                </div>
+                <p id="map-coverage" class="section-note"></p>
+                <div id="map-detail" class="map-detail" aria-label="Selected map observation"></div>
+              </section>
+            </div>
+          </details>
+          <details id="install-guide" class="install-guide">
+            <summary>Install Mission Control on your phone</summary>
+            <p>Connect to your private Tailscale server. On Android Chrome, use the browser menu to install the web app. On iPhone Safari, open Share, choose Add to Home Screen, and enable Open as Web App when offered.</p>
+            <p id="install-state">The home-screen app requires a live private connection. It never stores dashboard observations for offline use.</p>
+            <button id="install-app" class="clear-button" type="button" hidden>Install Mission Control</button>
+          </details>
+        </section>
+        <footer><span>Mission Control</span><span>Private local observations</span></footer>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
 </html>

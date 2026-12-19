@@ -10,8 +10,11 @@
   const serviceFilters=documentRef?.getElementById("friction-service-filters");
   const workaroundButton=documentRef?.getElementById("friction-filter-workaround");
   const moreButton=documentRef?.getElementById("friction-more");
+  const history=documentRef?.getElementById("friction-history");
+  const currentSlot=documentRef?.getElementById("friction-current");
+  const historySlot=documentRef?.getElementById("friction-history-content");
   if(!shell||!list||!status||!refreshButton||!triageButton||!allButton||!serviceFilters||!workaroundButton||!moreButton)return {start(){},stop(){},refresh:async()=>{},loadMore:async()=>{}};
-  let controller=null,background=false,epoch=0,started=false,pollTimer=null,fingerprint="",lastValue=null,notice=false,paged=false,activeView="triage",activeService="",hasWorkaround=false,reports=[],nextCursor="",hasMore=false;
+  let controller=null,summaryController=null,background=false,epoch=0,started=false,pollTimer=null,fingerprint="",lastValue=null,notice=false,paged=false,activeView="triage",activeService="",hasWorkaround=false,reports=[],nextCursor="",hasMore=false;
   const pollDelay=15000;
   const scrollableDetails=new Map();
   const node=(tag,cls,text)=>{const element=documentRef.createElement(tag);if(cls)element.className=cls;if(text!==undefined)element.textContent=String(text);return element};
@@ -32,7 +35,8 @@
   }
   function setViewButtons(){
    triageButton.setAttribute("aria-pressed",String(activeView==="triage"));
-   allButton.setAttribute("aria-pressed",String(activeView==="all"));
+   if(history&&triageButton.parentElement)triageButton.parentElement.hidden=activeView==="triage";
+   if(!history)allButton.setAttribute("aria-pressed",String(activeView==="all"));
   }
   function setFilterButtons(){
    for(const button of serviceFilters.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.frictionService===activeService));
@@ -42,6 +46,7 @@
    epoch++;
    if(pollTimer!==null){windowRef.clearTimeout?.(pollTimer);pollTimer=null}
    if(controller){controller.abort();controller=null}
+   stopSummaryRead();publishSummary(null);
    background=false;started=false;fingerprint="";lastValue=null;notice=false;paged=false;reports=[];nextCursor="";hasMore=false;clear();setBusy(true);
    status.textContent="No cached friction reports are shown.";status.className="section-note friction-state";
   }
@@ -61,9 +66,11 @@
    heading.append(title,node("span","friction-report-id",report.id));item.append(heading);
    if(expandable){const titleDetails=node("details","friction-title-details");titleDetails.append(node("summary","","Show full title"),node("p","friction-full-title",report.title));item.append(titleDetails)}
    item.append(node("p","friction-report-meta",[report.service||"Service unknown","Source status: Open","Reported "+formatDate(report.created_at)].join(" · ")));
-   item.append(node("p","friction-disposition",dispositionLabel(report)));
+   const disclosure=node("details","friction-report-disclosure");
+   disclosure.append(node("summary","","Disposition and evidence"));
+   disclosure.append(node("p","friction-disposition",dispositionLabel(report)));
    const hasWorkaround=Boolean(report.workaround&&report.workaround.trim());
-   item.append(node("span","friction-severity "+(hasWorkaround?"has-workaround":"hard-blocker"),hasWorkaround?"Workaround":"Hard Blocker · no workaround supplied"));
+   disclosure.append(node("span","friction-severity "+(hasWorkaround?"has-workaround":"hard-blocker"),hasWorkaround?"Workaround":"Hard Blocker · no workaround supplied"));
    const fields=node("div","friction-report-fields");
    for(const [label,value] of [["Intent",report.intent],["Details",report.details],["Workaround",report.workaround]]){
     if(!value)continue;
@@ -72,7 +79,7 @@
     details.addEventListener("toggle",()=>updateScrollableDetail(details,scrollEntry));
     details.append(summary,description);row.append(details);fields.append(row);
    }
-   item.append(fields);return item;
+   disclosure.append(fields);item.append(disclosure);return item;
   }
   function formatDate(value){const date=new Date(value);return Number.isFinite(date.valueOf())?date.toLocaleString():"Unknown time"}
   function validReport(report){
@@ -100,6 +107,31 @@
    return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&pendingShape&&(!sourcePending||value.state==="partial")&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&count===100)&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
   }
   function renderReports(){clear();for(const report of reports)list.append(reportCard(report))}
+  // Only the unfiltered first page can describe the triage count. No report text
+  // or disposition data leaves the inbox through this event.
+  function publishSummary(value){
+   if(typeof windowRef.dispatchEvent!=="function"||typeof root.CustomEvent!=="function")return;
+   const complete=!!value&&["ready","empty"].includes(value.state)&&!value.has_more&&
+    !(value.skipped||value.omitted||value.source_pending)&&value.dispositions_state!=="unavailable";
+   const detail=value?{state:value.state,count:value.count,hasMore:value.has_more,complete}:null;
+   windowRef.dispatchEvent(new root.CustomEvent("mission-friction-summary",{detail}));
+  }
+  function stopSummaryRead(){if(summaryController){summaryController.abort();summaryController=null}}
+  async function readTriageSummary(){
+   if(typeof windowRef.dispatchEvent!=="function"||typeof root.CustomEvent!=="function")return;
+   stopSummaryRead();
+   const request=new AbortController();summaryController=request;
+   const timeout=setTimeout(()=>request.abort(),5000);
+   try{
+    const response=await fetcher("/api/friction-reports?view=triage",{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal:request.signal});
+    if(!response.ok)throw Error("friction summary unavailable");
+    const value=await response.json();
+    if(summaryController!==request||request.signal.aborted||!visible())return;
+    if(!validPayload(value)||value.view!=="triage")throw Error("invalid friction summary");
+    publishSummary(value);
+   }catch{if(summaryController===request&&visible())publishSummary(null)}
+   finally{clearTimeout(timeout);if(summaryController===request)summaryController=null}
+  }
   function renderStatus(value){
    if(value.state==="unavailable"){
     status.textContent="Report source unavailable; no reports are shown.";status.className="section-note friction-state friction-warning";return;
@@ -129,6 +161,11 @@
     controller.abort();controller=null;epoch++;
    }
    const requestedView=activeView,requestedService=activeService,requestedWorkaround=hasWorkaround,requestedCursor=append?cursor:"",moreHadFocus=append&&documentRef.activeElement===moreButton,token=++epoch,request=new AbortController();controller=request;if(!quiet)setBusy(true);
+   const unfiltered=requestedView==="triage"&&!requestedService&&!requestedWorkaround;
+   if(!append){
+    if(unfiltered)stopSummaryRead();
+    else readTriageSummary();
+   }
    background=quiet;
    if(!append&&!quiet){reports=[];nextCursor="";hasMore=false;fingerprint="";lastValue=null;notice=false;paged=false;clear()}
    if(!quiet){status.textContent="Refreshing owner-only friction reports…";status.className="section-note friction-state"}
@@ -140,6 +177,7 @@
     const value=await response.json();
     if(token!==epoch||!visible()||request.signal.aborted)return;
     if(!validPayload(value)||value.view!==requestedView||requestedView!==activeView||requestedService!==activeService||requestedWorkaround!==hasWorkaround)throw Error("invalid friction inbox response");
+    if(unfiltered&&!append)publishSummary(value);
     const nextFingerprint=JSON.stringify(value);
     if(quiet&&nextFingerprint===fingerprint){
      if(notice&&lastValue){notice=false;renderStatus(lastValue)}
@@ -161,6 +199,7 @@
     if(lostFocus||moreHadFocus&&!hasMore)status.focus?.({preventScroll:true});
    }catch{
     if(token===epoch&&visible()){
+     if(unfiltered&&!append)publishSummary(null);
      const lostFocus=list.contains?.(documentRef.activeElement);
      reports=[];nextCursor="";hasMore=false;fingerprint="";lastValue=null;notice=false;paged=false;clear();
      status.textContent="Friction reports are unavailable. No cached entries are shown.";status.className="section-note friction-state friction-warning";
@@ -171,7 +210,20 @@
     if(token===epoch)setBusy(!visible());
    }
   }
-  function changeView(view){if(controller&&!background||!visible()||view===activeView)return Promise.resolve();activeView=view;setViewButtons();return load()}
+  function changeView(view){
+   if(!visible())return Promise.resolve();
+   if(view===activeView)return Promise.resolve();
+   if(controller&&!background){
+    if(!history)return Promise.resolve();
+    controller.abort();controller=null;epoch++;
+   }
+   activeView=view;
+   if(history&&currentSlot&&historySlot){
+    history.open=view==="all";
+    (view==="all"?historySlot:currentSlot).append(list,moreButton);
+   }
+   setViewButtons();return load()
+  }
   function changeService(service){if(controller&&!background||!visible()||service===activeService)return Promise.resolve();activeService=service;setFilterButtons();return load()}
   function toggleWorkaround(){if(controller&&!background||!visible())return Promise.resolve();hasWorkaround=!hasWorkaround;setFilterButtons();return load()}
   function loadMore(){if(!hasMore||!nextCursor)return Promise.resolve();return load({cursor:nextCursor,append:true})}
@@ -190,7 +242,8 @@
   }
   refreshButton.addEventListener("click",()=>load());
   triageButton.addEventListener("click",()=>changeView("triage"));
-  allButton.addEventListener("click",()=>changeView("all"));
+  if(history)history.addEventListener("toggle",()=>changeView(history.open?"all":"triage"));
+  else allButton.addEventListener("click",()=>changeView("all"));
   serviceFilters.addEventListener("click",event=>{const button=event.target?.closest?.("button[data-friction-service]");if(button)return changeService(button.dataset.frictionService||"")});
   workaroundButton.addEventListener("click",()=>toggleWorkaround());
   moreButton.addEventListener("click",()=>loadMore());
