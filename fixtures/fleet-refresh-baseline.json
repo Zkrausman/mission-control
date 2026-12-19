@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "version": "1",
+  "generated_at": "2026-12-08T23:48:46Z",
+  "projects": [
+    {"id":"mission","name":"example/mission-control","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","observed_at":"2026-12-08T23:48:46Z"},
+    {"id":"paper","name":"PaperDesk","observed_at":"2026-12-08T23:48:46Z","description":"Sanitized status projection"}
+  ],
+  "evidence": [
+    {"id":"old-ci","project_id":"mission","kind":"ci","head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Old check","status":"passed","observed_at":"2026-12-08T23:48:46Z","provenance":{"source":"Synthetic CI"}}
+  ],
+  "reviews": [],
+  "tasks": [
+    {"id":"paper-status","project_id":"paper","title":"Sanitized status","status":"unknown","updated_at":"2026-12-08T23:48:46Z","provenance":{"source":"Synthetic projection"}}
+  ],
+  "decisions": [],
+  "milestones": [],
+  "pull_requests": []
+}

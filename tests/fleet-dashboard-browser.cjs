@@ -112,6 +112,38 @@ async function main(){
       assert.ok(await cdp.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'));
       process.stdout.write(mode+" state verified\n");
     }
+    for(const [width,height,mobile] of [[1280,900,false],[390,844,true]]){
+      await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+      await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:mobile});
+      server.setMode("stale");
+      await cdp.send("Page.navigate",{url:server.url+"/?fixture=stale-"+width});
+      await cdp.wait('document.getElementById("snapshot-time")?.dateTime==="2026-12-08T23:48:46Z"');
+      assert.equal(await cdp.evaluate('document.getElementById("sync-time").dateTime'),"2026-12-19T03:52:09Z");
+      assert.equal(await cdp.evaluate('document.getElementById("data-freshness").textContent')," · Stale");
+      assert.equal(await cdp.evaluate('document.getElementById("snapshot-label").textContent'),"Stale data");
+      await noOverflow();
+      await cdp.evaluate('document.getElementById("refresh").click()');
+      await cdp.wait('!document.getElementById("refresh").disabled');
+      assert.equal(await cdp.evaluate('document.getElementById("snapshot-time").dateTime'),"2026-12-08T23:48:46Z");
+      server.setMode("replacement");
+      await cdp.evaluate('document.getElementById("refresh").click()');
+      await cdp.wait('document.getElementById("snapshot-time").dateTime!=="2026-12-08T23:48:46Z" && !document.getElementById("refresh").disabled');
+      const replacement=await cdp.evaluate('document.getElementById("snapshot-time").dateTime');
+      assert.equal(await cdp.evaluate('document.getElementById("data-freshness").textContent'),"");
+      await noOverflow();
+      server.setMode("failed-replacement");
+      await cdp.evaluate('document.getElementById("refresh").click()');
+      await cdp.wait('document.getElementById("read-label").textContent==="Read failed"');
+      assert.equal(await cdp.evaluate('document.getElementById("snapshot-time").dateTime'),replacement);
+      assert.equal(await cdp.evaluate('document.getElementById("snapshot-label").textContent'),"Refresh failed");
+      await noOverflow();
+      server.setMode("missing-time");
+      await cdp.evaluate('document.getElementById("refresh").click()');
+      await cdp.wait('document.getElementById("snapshot-time").textContent==="unavailable"');
+      assert.equal(await cdp.evaluate('document.getElementById("snapshot-label").textContent'),"Health unknown");
+      await noOverflow();
+      process.stdout.write(width+" freshness transitions verified\n");
+    }
     await cdp.evaluate('window.dispatchEvent(new Event("offline"))');
     await cdp.wait('!document.getElementById("availability-screen").hidden && document.getElementById("dashboard-shell").hidden');
     assert.equal(await cdp.evaluate('document.getElementById("dashboard-shell").children.length'),0);

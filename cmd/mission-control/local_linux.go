@@ -32,7 +32,7 @@ type localStatus struct {
 
 func runLocal(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|import-dispositions|migrate-friction|sync-friction|rollback-friction-store|serve-private>")
+		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|refresh-snapshot|import-dispositions|migrate-friction|sync-friction|rollback-friction-store|serve-private>")
 	}
 	action := args[0]
 	flags := flag.NewFlagSet("local "+action, flag.ContinueOnError)
@@ -51,6 +51,8 @@ func runLocal(args []string) error {
 	expectedListen := ""
 	expectedAuthority := ""
 	var authorities proxyAuthorityFlags
+	var fleetProjects fleetSourceFlags
+	previewFleet := false
 	switch action {
 	case "init":
 		flags.StringVar(&input, "snapshot", "", "explicit validated snapshot input")
@@ -61,6 +63,9 @@ func runLocal(args []string) error {
 		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
 	case "replace":
 		flags.StringVar(&input, "snapshot", "", "explicit replacement snapshot")
+	case "refresh-snapshot":
+		flags.Var(&fleetProjects, "project", "approved NAME=OWNER/REPOSITORY mapping, repeated for Gelt, Brain and Mission Control")
+		flags.BoolVar(&previewFleet, "preview", false, "print the private candidate without replacing the snapshot")
 	case "import-dispositions":
 		flags.StringVar(&input, "file", "", "owner-private friction disposition import file")
 		flags.BoolVar(&dryRun, "dry-run", false, "preview import without writing the disposition store")
@@ -123,6 +128,9 @@ func runLocal(args []string) error {
 	cfg, err := loadLocalConfig(root)
 	if err != nil {
 		return err
+	}
+	if action == "refresh-snapshot" {
+		return runFleetRefresh(root, fleetProjects, previewFleet)
 	}
 	if action == "worker" {
 		return runLocalWorker(root, cfg, false, "", "", "", false)

@@ -44,6 +44,7 @@ The optional GitHub importer makes bounded public read requests only for the rep
 |---|---|
 | [Documentation map](docs/index.md) | Repository guides, schemas, and feature status |
 | [Mission Control wiki](https://github.com/Zkrausman/mission-control/wiki) | Getting started, architecture, privacy, operations, and contributing |
+| [Fleet snapshot refresh](docs/fleet-snapshot-refresh.md) | Reviewed owner-run collection, replacement and rollback |
 | [Knowledge-usage contract](docs/knowledge-usage.md) | Optional aggregate input, validation, freshness, and local setup |
 | [Resource coordination](docs/resource-coordination.md) | Managed Linux ledger and read-only dashboard view |
 | [Friction inbox triage](docs/friction-inbox-triage.md) | Private triage/history views and local disposition import |

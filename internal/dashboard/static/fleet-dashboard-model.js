@@ -22,6 +22,13 @@
     if(observed==="unknown")return "unknown";
     return view?.stale||observed==="stale"?"stale":"fresh";
   }
+  function dataTime(view,now) {
+    const generated=view?.snapshot?.generated_at;
+    const observed=age(generated,now);
+    const failed=view?.refresh_state==="failed";
+    return {generated:observed==="unknown"?null:generated,age:observed,
+      read:failed?view?.last_attempt_at:view?.last_good_at,readLabel:failed?"Read failed":"Last read"};
+  }
   const normalName = value => String(value||"").split("/").at(-1).toLowerCase().replace(/[^a-z0-9]/g,"");
   function pinned(projects) {
     const used=new Set(), cards=SERVICES.map(name=>{
@@ -49,20 +56,25 @@
     if(headAge==="stale")return {label:"Stale",tone:"warn",detail:"Project head observation is stale"};
     if(headAge!=="fresh"||!project?.head_sha)return {label:"Unavailable",tone:"neutral",detail:"Fresh project head unavailable"};
     const records=(snapshot.evidence||[]).filter(e=>e.project_id===projectId&&e.kind==="ci"&&revision?.[e.id]?.relation==="current");
-    const latest=new Map();
+    const unknown=(snapshot.evidence||[]).some(e=>e.project_id===projectId&&e.kind==="ci"&&revision?.[e.id]?.relation!=="current"&&revision?.[e.id]?.relation!=="historical");
+    const latest=new Map(),unorderable=new Set();
     for(const record of records) {
       const key=record.name;
+      // An undated or invalid exact-head run could be newer than a dated
+      // result for the same workflow. Its order cannot be inferred.
+      if(age(record.observed_at,now)==="unknown"){unorderable.add(key);continue}
       const old=latest.get(key);
       if(!old || (time(record.observed_at)??-Infinity)>(time(old.observed_at)??-Infinity) ||
         (time(record.observed_at)===time(old.observed_at)&&String(record.id).localeCompare(String(old.id))>0))latest.set(key,record);
     }
-    const rows=[...latest.values()];
-    if(!rows.length)return {label:"Unavailable",tone:"neutral",detail:"No exact-head CI observations"};
+    const rows=[...latest.values()].filter(r=>!unorderable.has(r.name));
+    if(!records.length)return {label:"Unavailable",tone:"neutral",detail:"No exact-head CI observations"};
     const fresh=rows.filter(r=>age(r.observed_at,now)==="fresh");
     const status=r=>revision[r.id]?.current_status||"unknown";
     if(fresh.some(r=>status(r)==="failed"))return {label:"Failing",tone:"bad",detail:"Fresh exact-head failure"};
+    if(unorderable.size)return {label:"Incomplete",tone:"neutral",detail:"Exact-head CI runs cannot be ordered reliably"};
     if(fresh.some(r=>["running","pending"].includes(status(r))))return {label:"Running",tone:"info",detail:"Fresh exact-head CI in progress"};
-    if(fresh.length===rows.length&&rows.every(r=>status(r)==="passed"))return {label:"Passing",tone:"good",detail:"Fresh exact-head CI passed"};
+    if(!unknown&&fresh.length===rows.length&&rows.every(r=>status(r)==="passed"))return {label:"Passing",tone:"good",detail:"Fresh exact-head CI passed"};
     if(rows.every(r=>age(r.observed_at,now)==="stale"))return {label:"Stale",tone:"warn",detail:"Exact-head CI observations are stale"};
     return {label:"Incomplete",tone:"neutral",detail:"Exact-head CI evidence is incomplete"};
   }
@@ -131,6 +143,6 @@
     const dated=events.filter(e=>time(e.at)!==null).sort(newest);
     return {dated,undated:events.length-dated.length};
   }
-  const api={SERVICES,DAY,time,age,relative,snapshotAge,pinned,githubPull,pulls,ci,work,friction,blockers,attentionSummary,health,activity,newest};
+  const api={SERVICES,DAY,time,age,relative,snapshotAge,dataTime,pinned,githubPull,pulls,ci,work,friction,blockers,attentionSummary,health,activity,newest};
   if(typeof module==="object"&&module.exports)module.exports=api;else root.MissionFleet=api;
 })(globalThis);
