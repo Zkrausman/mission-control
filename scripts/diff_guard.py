@@ -11,7 +11,8 @@ TEST_NAME = re.compile(
 )
 GO_SKIP = rb"\.(?:\s|//[^\n]*\n|/\*.*?\*/)*Skip(?:Now|f)?\b"
 JS_SKIP = rb"\.(?:\s|//[^\n]*\n|/\*.*?\*/)*(?:skip|todo)\s*\(|\b(?:skip|todo)\s*:\s*true\b"
-PY_SKIP = rb"\b(?:skipTest|skipIf|skipUnless)\s*\(|@(?:unittest\.)?skip\s*\("
+PY_SKIP = (rb"\b(?:skipTest|skipIf|skipUnless)\s*\(|@(?:unittest\.)?skip\s*\("
+           rb"|\bpytest\.skip\s*\(|@pytest\.mark\.skip(?=[ \t]*(?:\(|#|\r?\n|$))")
 
 
 def git(*args):

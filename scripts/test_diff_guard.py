@@ -66,6 +66,16 @@ class Guard(unittest.TestCase):
         self.verify({"frontend/package.json": '{"devDependencies":{"new":"1.0.0"}}'},
                     "require", "devDependencies:new")
 
+    def test_pytest_skip(self):
+        # Assemble fixture tokens without adding literal skip syntax to this test.
+        marker = "@pytest.mark." + "skip"
+        call = "pytest." + 'skip("bypass")'
+        body = "\ndef test_guarded(): pass"
+        self.verify({"tests/test_skip_marker.py": marker + body}, "skip")
+        self.verify({"tests/test_skip_call.py": call}, "skip")
+        self.verify({"tests/test_skip_reason.py": marker + '(reason="bypass")' + body}, "skip")
+        self.verify({"tests/test_skip_other.py": marker + "ped_other" + body})
+
     def test_preexisting_skip_is_not_new(self):
         self.commit({"x_test.go": 't.Skip("existing")\nfunc TestX() {}'})
         self.verify({"x_test.go": 't.Skip("existing")\nfunc TestY() {}'})
