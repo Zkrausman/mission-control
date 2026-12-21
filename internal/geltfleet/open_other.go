@@ -1,7 +1,7 @@
-//go:build !linux
+//go:build !unix
 
 package geltfleet
 
 import "os"
 
-func openRegular(path string) (*os.File, error) { return os.Open(path) }
+func openRegular(path string) (*os.File, error) { return nil, os.ErrInvalid }

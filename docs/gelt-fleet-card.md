@@ -6,7 +6,7 @@ The existing Mission Control serve command accepts an optional local file.
 mission-control serve --snapshot fixtures/demo.json --gelt-fleet-snapshot fleet.forward.json
 ```
 
-Use a trusted directory and an atomically replaced regular file. The final component cannot be a symlink. Linux uses O_NOFOLLOW and nonblocking open. All platforms check file identity before reading and enforce a 4 MiB limit. An unset or missing file shows **Not connected**. A rejected file shows **Unavailable (invalid snapshot)**. The optional file is never a startup dependency.
+Use a trusted directory and an atomically replaced regular file. The final component cannot be a symlink. Unix uses O_NOFOLLOW and nonblocking open. Other platforms reject configured files. Unix readers check file identity before reading and enforce a 4 MiB limit. An unset or missing file shows **Not connected**. A rejected file shows **Unavailable (invalid snapshot)**. The optional file is never a startup dependency.
 
 GET /api/gelt-fleet uses the dashboard authority guard and no-store headers. Overview reads it on load, refresh, return to the page and once a minute while visible. Only fixed labels, counts, formatted numbers and UTC transition times reach the card. No IDs, reasons, paths, links or raw payloads are exposed. No producer, account or service is contacted. The flag applies to serve only. This change does not configure the installed dashboard.
 
