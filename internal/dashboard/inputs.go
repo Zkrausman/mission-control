@@ -48,6 +48,12 @@ func CombineSnapshots(inputs []Snapshot, now time.Time) (Snapshot, error) {
 		} else if oldest.IsZero() || at.Before(oldest) {
 			oldest = at
 		}
+		if input.Linear != nil {
+			if output.Linear != nil {
+				return Snapshot{}, fmt.Errorf("supply one fleet-wide Linear snapshot")
+			}
+			output.Linear = input.Linear
+		}
 		output.Projects = append(output.Projects, input.Projects...)
 		output.Evidence = append(output.Evidence, input.Evidence...)
 		output.Reviews = append(output.Reviews, input.Reviews...)

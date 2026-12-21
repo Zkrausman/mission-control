@@ -46,3 +46,36 @@ reported old generation time. The targeted Go acceptance test exercises the
 real managed replacement and dashboard read path, including a reread, a
 reviewed replacement, a failed collection and rollback. The browser fixture
 checks stale, unavailable and replacement states at desktop and mobile widths.
+
+### Optional Linear ticket sequence
+
+The reviewed snapshot may include one fleet-wide `linear` observation.
+The existing GitHub refresh preserves its original timestamp. It cannot
+fetch, update or certify Linear data. Both Overview and the staged React
+preview use the same read-only view. Example synthetic field:
+
+```json
+"linear": {
+  "observed_at": "2026-12-18T12:00:00Z",
+  "complete": true,
+  "tickets": [
+    {"id":"FLEET-513","title":"Prepare","status":"Ready for Dev","labels":[],"parentId":"","blockedBy":[]},
+    {"id":"FLEET-515","title":"Follow up","status":"Todo","labels":[],"parentId":"FLEET-513","blockedBy":["FLEET-513"]}
+  ]
+}
+```
+
+Supply up to 250 open tickets. Use FLEET identifiers, the current status,
+all labels and only **open** blocker IDs. Parentage is context, never an
+implicit blocker. Mark owner gates with Needs-Human in status or labels.
+Set complete only for a complete observation including relation pages.
+Leave it false for partial or failed collection. Do not include private paths,
+credentials or raw provider responses.
+
+A missing or stale clock (24 hours), failed refresh, missing labels or
+blockers, unresolved edge, cycle or unavailable diagram suppresses copying
+across the whole batch. Arrows run from blocker to dependent. The list
+preserves titles as plain text. Herbert’s batch includes only unblocked
+tickets in `Ready for Dev` without owner gates. Backlog and In Review tickets
+remain visible even when unblocked. Only ticket IDs enter the clipboard alongside
+a reminder to recheck Linear and owner approval. This view grants no authority.

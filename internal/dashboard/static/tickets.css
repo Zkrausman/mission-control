@@ -1,0 +1,30 @@
+.ticket-panel {
+  min-width: 0;
+  max-width: 100%;
+  padding: 16px;
+  border: 1px solid var(--rule,var(--line));
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface,var(--panel));
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.ticket-head, .ticket-actions:not([hidden]) {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.ticket-head h3 {margin:0;font-size:17px;color:var(--text)}
+.ticket-head span, .ticket-note {color:var(--muted);font-size:13px}
+.ticket-note {margin:6px 0}
+.degraded .ticket-note {border-left:3px solid var(--accent);padding-left:9px;color:var(--text)}
+.ticket-graph, .ticket-list {max-height:240px;overflow:auto;overscroll-behavior:contain}
+.ticket-graph {background:var(--canvas,var(--bg));border-radius:8px;margin:12px 0}
+.ticket-graph svg {
+  --_fg:var(--text); --_s:var(--surface,var(--panel-2)); --_l:var(--muted); --_b:var(--muted);
+  max-width:none;display:block;font:16px sans-serif;margin:auto;
+}
+.ticket-graph rect {rx:6px}
+.ticket-line {display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--rule,var(--line))}
+.ticket-state {color:var(--muted)}
+.ticket-state[data-state="Owner gate"] {color:var(--amber,var(--text));text-decoration:underline}
+.ticket-panel:not(.degraded) .ticket-state[data-state="Unblocked"] {color:var(--green,var(--accent))}
+.ticket-actions button {margin-top:12px;cursor:pointer;color:var(--text);background:transparent;border:1px solid var(--accent);border-radius:8px;padding:10px 14px;font:inherit}
+.ticket-panel:not(.degraded) .ticket-graph [data-state="Unblocked"] rect {stroke:var(--green,var(--accent));stroke-width:2}
+.ticket-graph [data-state="Owner gate"] rect {stroke:var(--amber,var(--text));stroke-dasharray:5 3}

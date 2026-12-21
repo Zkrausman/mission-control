@@ -31,3 +31,23 @@ WOFF2 fonts under the SIL Open Font License 1.1:
 
 The deterministic production staging process verifies the exact approved font
 hashes and redistributes the three complete license notices with the preview.
+
+## Pele flowcharts
+
+FLEET-516 authorizes exactly [Pele 1.13.0](https://www.npmjs.com/package/pele/v/1.13.0)
+from [obsidianmd/pele](https://github.com/obsidianmd/pele). The Go dashboard
+and its staged preview share one vendored ES module. It registers only the
+flowchart diagram with Pele core. No Mermaid.js, CDN, runtime dependencies or
+package manifest changes are needed. The complete [MIT license and Lucide
+ISC notice](internal/dashboard/static/vendor/pele.LICENSE.txt) accompany it.
+
+To reproduce from the official npm release, run these commands in frontend
+after the locked install. The script checks the archive SHA-512 before extraction.
+
+```sh
+npm pack --ignore-scripts pele@1.13.0 --pack-destination /tmp
+node scripts/vendor-pele.mjs /tmp/pele-1.13.0.tgz
+```
+
+The shared module is 145,113 bytes with SHA-256
+`4219931cd8069dc67f86a4388983b8d3c7489c6829b5ab0f00318a20afa16c84`.

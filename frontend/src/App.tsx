@@ -19,6 +19,14 @@ import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline,OwnerDec
 import {PreviewInstall} from "./PreviewInstall.tsx";
 import {LAYOUT_KEY,PANELS,normalizeLayout,readPreference,writeLayout,reconcileFilters,reconcileAttention,EMPTY_ATTENTION,saveView,type Layout,type AttentionFilters,type SessionView} from "./preferences.ts";
 import "./preview.css";
+import "../../internal/dashboard/static/tickets.css";
+import {mountTickets} from "../../internal/dashboard/static/tickets.js";
+
+function TicketSequence({view}:{view:View}){
+ const root=useRef<HTMLElement>(null);
+ useLayoutEffect(()=>mountTickets(root.current!,view),[view]);
+ return <section ref={root} className="ticket-panel" aria-label="Ticket sequence"/>;
+}
 
 const title=(value:string)=>value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const number=(value:number)=>value.toLocaleString();
@@ -172,6 +180,7 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance,navigate}:{vie
   </Box>
   {age!=="fresh"&&<Alert severity="warning" variant="outlined">Last supplied observations only. Snapshot age or refresh state does not establish current readiness.</Alert>}
   <HealthMatrix view={view} age={age} select={select}/>
+  <TicketSequence view={view}/>
   <AttentionPanel view={view} now={now} select={select} filters={attentionFilters} setFilters={setAttentionFilters}/>
   <OwnerDecisions view={view} now={now} select={select}/>
   <div id="panel-operations" hidden={layout.hidden.includes("operations")}>{<Operations now={now}/>}</div>
