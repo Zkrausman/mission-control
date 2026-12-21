@@ -18,17 +18,19 @@ export function sequence({linear,generatedAt,stale,refreshState},now=Date.now())
  const age=elapsed(linear?.observed_at,now),outer=elapsed(generatedAt,now);
  const ageText=age>=0?Math.floor(age/60000)+" min ago":"age unknown";
  const issues=new Set();
+ if(linear?.linear_status==="unconfigured")issues.add("Linear unconfigured");
+ else if(linear?.linear_status!==undefined&&linear.linear_status!=="ok")issues.add("Linear stale");
  if(!(age>=0&&age<=day&&outer>=0&&outer<=day)||stale!==false||refreshState!=="ready")issues.add("Stale or unavailable data");
  if(linear?.complete!==true)issues.add("Incomplete observation");
  const tickets=linear?.tickets;
- const unavailable={warning:"Linear unavailable",ageText,rows:[],batch:[],source:""};
+ const unavailable={warning:linear?.linear_status==="unconfigured"?"Linear unconfigured":linear?.linear_status==="stale"?"Linear stale":"Linear unavailable",ageText,rows:[],batch:[],source:""};
  if(!Array.isArray(tickets)||tickets.length>250)return unavailable;
  const rows=new Map(),seen=new Set();
  for(const t of tickets){
   if(typeof t?.id!=="string"||!fleet.test(t.id)||typeof t.status!=="string"||!t.status.trim()||typeof t.title!=="string"||!t.title.trim())return unavailable;
   if(seen.has(t.id))return unavailable;
   seen.add(t.id);
-  if(closed.has(normalize(t.status)))continue;
+  if(t.completed===true||closed.has(normalize(t.status)))continue;
   const labelsKnown=Array.isArray(t.labels)&&t.labels.every(l=>typeof l==="string"&&l.trim());
   const known=Array.isArray(t.blockedBy)&&labelsKnown;
   if(!known)issues.add("Missing labels or blockers");

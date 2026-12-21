@@ -3,15 +3,19 @@ package dashboard
 import (
 	"fmt"
 	"regexp"
+	"time"
 )
 
 type LinearSnapshot struct {
+	Status     string         `json:"linear_status,omitempty"`
 	ObservedAt string         `json:"observed_at"`
 	Complete   bool           `json:"complete"`
 	Tickets    []LinearTicket `json:"tickets"`
 }
 
 type LinearTicket struct {
+	UpdatedAt string   `json:"updatedAt,omitempty"`
+	Completed bool     `json:"completed,omitempty"`
 	ID        string   `json:"id"`
 	Title     string   `json:"title"`
 	Status    string   `json:"status"`
@@ -25,6 +29,9 @@ var fleetID = regexp.MustCompile(`^FLEET-[1-9][0-9]{0,8}$`)
 // Preserve missing relation lists (null) and unresolved targets so the panel
 // can display the rest of the observation without certifying completeness.
 func (l *LinearSnapshot) validate() error {
+	if !oneOf(l.Status, "", "ok", "stale", "unconfigured") {
+		return fmt.Errorf("invalid Linear status")
+	}
 	if len(l.Tickets) > MaxRecords {
 		return fmt.Errorf("too many Linear tickets")
 	}
@@ -37,6 +44,11 @@ func (l *LinearSnapshot) validate() error {
 			return fmt.Errorf("invalid Linear identity or list size")
 		}
 		seen[t.ID] = true
+		if t.UpdatedAt != "" {
+			if _, err := time.Parse(time.RFC3339, t.UpdatedAt); err != nil {
+				return fmt.Errorf("invalid Linear update time")
+			}
+		}
 		if err := validateText("linear.title", t.Title, 512, true); err != nil {
 			return err
 		}
