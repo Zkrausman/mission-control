@@ -24,6 +24,8 @@ go run ./cmd/mission-control serve --snapshot ./delivery-snapshot.json
 
 Use sanitized, generic records; do not put credentials, private paths, or sensitive project details in a snapshot. Direct `serve` mode reads its configured files without rewriting them; managed local mode has a separate explicit, validated replace and rollback workflow.
 
+Optionally add `--queue-view FILE` to `serve` for a read-only `fleet.runtime_queue_view.v1` snapshot in Overview. The dashboard reads a regular file of at most 4 MiB on refresh and omits filenames and private annotations. When disabled or unavailable, the queue links to the existing Linear ticket sequence. Queue observations never change ticket eligibility.
+
 ## What it does
 
 - Shows reported outcomes alongside their source, timestamp, freshness, and relationship to the supplied project head. Missing or unverified evidence stays unknown.
