@@ -53,7 +53,12 @@ test("larger product marks preserve the source alpha geometry and follow the the
  assert.match(css,/@media\(max-width:620px\)[\s\S]*?\.relay-mark\{width:34px;height:34px\}/);
  const legacy=new URL("../../internal/dashboard/static/",import.meta.url);
  const rootCss=readFileSync(new URL("styles.css",legacy),"utf8"),rootHtml=readFileSync(new URL("index.html",legacy),"utf8");
- assert.match(rootHtml,/<span class="brand-mark" aria-hidden="true"><\/span>/);
+ // The four-tab dashboard uses a themed inline radar instead of the legacy mask.
+ const fleetCss=readFileSync(new URL("fleet-dashboard.css",legacy),"utf8");
+ assert.match(rootHtml,/<span class="dashboard-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11"\/><circle cx="16" cy="16" r="4"\/>/);
+ assert.match(fleetCss,/\.dashboard-mark \{[^}]*width: 42px;[^}]*height: 42px;[^}]*color: var\(--green\)/);
+ assert.match(fleetCss,/\.dashboard-mark svg \{[^}]*stroke: currentColor/);
+ assert.match(fleetCss,/\.dashboard-mark \{ width: 36px; height: 36px;/);
  assert.match(rootCss,/\.brand-mark \{ flex:none; width:40px; height:40px; display:block; background-color:var\(--accent\); mask:url\("\/icons\/icon-192\.png"\) center\/contain no-repeat; mask-mode:alpha \}/);
  assert.match(rootCss,/@media\(min-width:761px\) and \(max-width:1100px\) \{ \.brand \{margin-left:0;margin-right:0;gap:8px;font-size:15px\}/);
  assert.match(rootCss,/@media\(max-width:760px\)[\s\S]*?\.brand-mark \{width:36px;height:36px\}/);

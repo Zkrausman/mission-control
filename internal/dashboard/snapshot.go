@@ -29,16 +29,17 @@ var (
 // Snapshot is a deliberately small allowlist of generic delivery facts. It has
 // no arbitrary metadata maps, repository crawler configuration, or commands.
 type Snapshot struct {
-	Synthetic    bool          `json:"synthetic,omitempty"`
-	Version      string        `json:"version"`
-	GeneratedAt  string        `json:"generated_at,omitempty"`
-	Projects     []Project     `json:"projects"`
-	Evidence     []Evidence    `json:"evidence"`
-	Reviews      []Review      `json:"reviews"`
-	Tasks        []Task        `json:"tasks"`
-	Milestones   []Milestone   `json:"milestones,omitempty"`
-	Decisions    []Decision    `json:"decisions,omitempty"`
-	PullRequests []PullRequest `json:"pull_requests,omitempty"`
+	Linear       *LinearSnapshot `json:"linear,omitempty"`
+	Synthetic    bool            `json:"synthetic,omitempty"`
+	Version      string          `json:"version"`
+	GeneratedAt  string          `json:"generated_at,omitempty"`
+	Projects     []Project       `json:"projects"`
+	Evidence     []Evidence      `json:"evidence"`
+	Reviews      []Review        `json:"reviews"`
+	Tasks        []Task          `json:"tasks"`
+	Milestones   []Milestone     `json:"milestones,omitempty"`
+	Decisions    []Decision      `json:"decisions,omitempty"`
+	PullRequests []PullRequest   `json:"pull_requests,omitempty"`
 }
 
 type Project struct {
@@ -153,6 +154,11 @@ func DecodeSnapshot(data []byte) (Snapshot, error) {
 }
 
 func (s Snapshot) Validate(now time.Time) error {
+	if s.Linear != nil {
+		if err := s.Linear.validate(); err != nil {
+			return err
+		}
+	}
 	if s.Version != SchemaVersion {
 		return fmt.Errorf("version must be %q", SchemaVersion)
 	}

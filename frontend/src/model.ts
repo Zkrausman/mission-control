@@ -13,6 +13,7 @@ export type Work=Observation&{history:HistoryEvent[];stalledSince?:string;dueAt?
 export type Decision=Observation&{rationale?:string;scope?:string;approvalURL?:string};
 export type PullRequest=Observation&{openedAt?:string;mergedAt?:string;reviewRequestedAt?:string;reviewedAt?:string};
 export type View = {
+ linear?:unknown;
  synthetic:boolean; generatedAt?:string; lastGoodAt?:string; refreshState:"ready"|"refreshing"|"failed"|"unknown"; stale:boolean;
  projects:Project[]; evidence:Evidence[]; reviews:Observation[];tasks:Work[];milestones:Work[];decisions:Decision[];pullRequests:PullRequest[]; reviewCount:number; taskCount:number; decisionCount:number; milestoneCount:number;
 };
@@ -92,8 +93,8 @@ export function parseView(raw:unknown):View{
  const decisions:Decision[]=list(s.decisions,100).map(raw=>{const r=object(raw);return {...base(r,["pending","approved","declined","completed"]),rationale:optionalText(r.rationale,500),scope:optionalText(r.scope,350),approvalURL:approvalLink(optionalText(r.approval_url,240))}});
  const pullRequests:PullRequest[]=list(s.pull_requests,250).map(raw=>{const r=object(raw);return {...base(r,["open","merged","closed","unknown"]),openedAt:optionalDate(r.opened_at),mergedAt:optionalDate(r.merged_at),reviewRequestedAt:optionalDate(r.review_requested_at),reviewedAt:optionalDate(r.reviewed_at)}});
  const refreshState=v.refresh_state==="ready"||v.refresh_state==="refreshing"||v.refresh_state==="failed"?v.refresh_state:"unknown";
- return {synthetic:s.synthetic===true,generatedAt:optionalDate(s.generated_at),lastGoodAt:optionalDate(v.last_good_at),
-  refreshState,stale:v.stale===true,projects,evidence,reviews,tasks,milestones,decisions,pullRequests,reviewCount:reviews.length,taskCount:tasks.length,
+ return {linear:s.linear,synthetic:s.synthetic===true,generatedAt:optionalDate(s.generated_at),lastGoodAt:optionalDate(v.last_good_at),
+  refreshState,stale:v.stale!==false,projects,evidence,reviews,tasks,milestones,decisions,pullRequests,reviewCount:reviews.length,taskCount:tasks.length,
   decisionCount:decisions.length,milestoneCount:milestones.length};
 }
 export function freshness(view:View,now=Date.now()):Freshness{

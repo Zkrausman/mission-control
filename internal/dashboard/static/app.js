@@ -951,6 +951,7 @@ $("metrics-refresh").addEventListener("click",()=>loadMetrics(false));
 function lockDashboard(message="Check your connection and Tailscale, then try again."){
   if(dashboardLocked)return;
   dashboardLocked=true;dashboardEpoch++;connection.stop();
+  window.dispatchEvent(new Event("mission-view-cleared"));
   state.view=null;state.snapshot=null;lastPressureSample=null;missionMapSelection=null;acknowledged=[];savedViews=[];state.query="";state.project="";state.status="";fleetQuery="";fleetProject="";analyticsScope="";
   for(const animation of state.animation||[])animation.cancel();state.animation=null;
   for(const animation of missionMapAnimation)animation.cancel();missionMapAnimation=[];
@@ -979,6 +980,7 @@ async function init(refresh = false) {
   const button = $("refresh");
   if (button.disabled) return;
   button.disabled = true;
+  if(refresh)window.dispatchEvent(new Event("mission-view-cleared"));
   try {
     const view=await connection.readJSON("/api/view"+(refresh ? "?refresh=1" : ""), { headers: { Accept: "application/json" }});
     if(epoch!==dashboardEpoch)return;

@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/coordination.css">
     <link rel="stylesheet" href="/friction-inbox.css">
     <link rel="stylesheet" href="/fleet-dashboard.css">
+    <link rel="stylesheet" href="/tickets.css">
     <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
     <script src="/knowledge-usage.js" defer></script>
     <script src="/knowledge-panel.js" defer></script>
@@ -35,6 +36,7 @@
     <script src="/coordination-panel.js" defer></script>
     <script src="/friction-inbox.js" defer></script>
     <script src="/fleet-dashboard.js" defer></script>
+    <script type="module" src="/ticket-panel.js"></script>
   </head>
   <body>
     <main id="availability-screen" class="availability-screen" aria-live="polite">
@@ -94,6 +96,7 @@
               <div id="other-service-cards" class="service-grid details-content"></div>
             </details>
           </section>
+          <section class="overview-band ticket-panel" id="ticket-sequence" aria-label="Ticket sequence"></section>
           <section class="overview-band overview-briefs" aria-label="Attention and recent merges">
             <article class="brief-card">
               <div class="brief-heading">
