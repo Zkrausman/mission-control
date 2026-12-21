@@ -5,7 +5,7 @@ import {sequence} from "../../internal/dashboard/static/tickets.js";
 import {flow} from "../../internal/dashboard/static/vendor/pele-flow.js";
 
 const at="2026-12-18T12:00:00Z",now=Date.parse(at);
-const ticket=(n,...deps)=>({id:"FLEET-"+n,title:"Ticket "+n,status:"Todo",labels:[],parentId:"",blockedBy:deps.map(d=>"FLEET-"+d)});
+const ticket=(n,...deps)=>({id:"FLEET-"+n,title:"Ticket "+n,status:"Ready for Dev",labels:[],parentId:"",blockedBy:deps.map(d=>"FLEET-"+d)});
 const tickets=[ticket(515,513),ticket(513),ticket(467,487,496,489),ticket(496),ticket(489),ticket(487),
  {...ticket(500),labels:["Needs-Human"]},{...ticket(510),status:"Needs Human"}];
 function fixture(records=tickets){
@@ -22,6 +22,18 @@ test("Pele renders deterministic blocker to dependent edges and owner gates",()=
  assert.match(svg,/FLEET-500 Owner gate/);
  assert.match(svg,/FLEET-515 Waiting/);
  assert.match(svg,/FLEET-513 Unblocked/);
+});
+test("Herbert's batch requires Ready for Dev while graph and list retain all unblocked work",()=>{
+ const records=["Ready for Dev","Backlog","In Review"].map((status,i)=>({...ticket(513+i),status}));
+ const m=sequence(fixture(records),now);
+ assert.equal(m.warning,"");
+ assert.deepEqual(m.rows.map(t=>t.status),records.map(t=>t.status));
+ assert.deepEqual(m.rows.map(t=>t.state),["Unblocked","Unblocked","Unblocked"]);
+ const svg=flow(m.source);
+ for(const t of records)assert.ok(svg.includes(t.id+" Unblocked"));
+ assert.deepEqual(m.batch,["FLEET-513"]);
+ assert.deepEqual(sequence(fixture(records.slice(1)),now).batch,[]);
+ assert.deepEqual(sequence(fixture([{...ticket(1),status:"READY_for-dev"},{...ticket(2),status:"Todo"}]),now).batch,["FLEET-1"]);
 });
 test("untrusted titles cannot change Mermaid or SVG",()=>{
  const baseline=flow(sequence(fixture(),now).source);

@@ -59,7 +59,7 @@ preview use the same read-only view. Example synthetic field:
   "observed_at": "2026-12-18T12:00:00Z",
   "complete": true,
   "tickets": [
-    {"id":"FLEET-513","title":"Prepare","status":"Todo","labels":[],"parentId":"","blockedBy":[]},
+    {"id":"FLEET-513","title":"Prepare","status":"Ready for Dev","labels":[],"parentId":"","blockedBy":[]},
     {"id":"FLEET-515","title":"Follow up","status":"Todo","labels":[],"parentId":"FLEET-513","blockedBy":["FLEET-513"]}
   ]
 }
@@ -75,5 +75,7 @@ credentials or raw provider responses.
 A missing or stale clock (24 hours), failed refresh, missing labels or
 blockers, unresolved edge, cycle or unavailable diagram suppresses copying
 across the whole batch. Arrows run from blocker to dependent. The list
-preserves titles as plain text. Only ticket IDs enter the clipboard alongside
+preserves titles as plain text. Herbert’s batch includes only unblocked
+tickets in `Ready for Dev` without owner gates. Backlog and In Review tickets
+remain visible even when unblocked. Only ticket IDs enter the clipboard alongside
 a reminder to recheck Linear and owner approval. This view grants no authority.

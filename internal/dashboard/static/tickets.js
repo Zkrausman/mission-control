@@ -58,7 +58,7 @@ export function sequence({linear,generatedAt,stale,refreshState},now=Date.now())
  const nodes=ordered.map(({id,state})=>'n'+id.slice(6)+'["'+id+' '+state+'"]');
  if(edges.length>500)issues.add("Graph too large");
  const source=nodes.length&&edges.length<=500?["flowchart LR",...nodes,...edges].join("\n"):"";
- const batch=issues.size?[]:ordered.filter(t=>t.state==="Unblocked").map(t=>t.id);
+ const batch=issues.size?[]:ordered.filter(t=>t.state==="Unblocked"&&normalize(t.status)==="readyfordev").map(t=>t.id);
  return {warning:[...issues].join(" · "),ageText,rows:ordered,batch,source};
 }
 
@@ -124,7 +124,7 @@ export function mountTickets(root,view){
   stamp.textContent="Linear · "+current.ageText;
   root.classList.toggle("degraded",!!warning);
   note.textContent=warning?warning+" · Reference only. Batch unavailable.":current.rows.length?
-   current.batch.length+" unblocked · Arrows point to waiting tickets. Verify in Linear before dispatch.":"No open FLEET tickets.";
+   current.rows.filter(t=>t.state==="Unblocked").length+" unblocked · "+current.batch.length+" Ready for Dev in batch · Arrows point to waiting tickets. Verify in Linear before dispatch.":"No open FLEET tickets.";
   actions.hidden=!!warning||!current.batch.length;
   copy.disabled=actions.hidden;
   return actions.hidden?[]:current.batch;
@@ -134,7 +134,7 @@ export function mountTickets(root,view){
   if(!ids.length||!copy.isConnected)return;
   try{
    await navigator.clipboard.writeText("Herbert — verify blockers and owner approval in Linear before dispatch. Snapshot candidates: "+ids.join(", "));
-   feedback.textContent="Copied "+ids.length+" ticket IDs";
+   feedback.textContent="Copied "+ids.length+(ids.length===1?" ticket ID":" ticket IDs");
   }catch{feedback.textContent="Copy unavailable"}
  };
  update();
