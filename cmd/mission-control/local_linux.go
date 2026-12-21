@@ -32,7 +32,7 @@ type localStatus struct {
 
 func runLocal(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|refresh-snapshot|import-dispositions|migrate-friction|sync-friction|rollback-friction-store|serve-private>")
+		return fmt.Errorf("usage: mission-control local <init|start|status|stop|replace|rollback|refresh-snapshot|refresh-linear|import-dispositions|migrate-friction|sync-friction|rollback-friction-store|serve-private>")
 	}
 	action := args[0]
 	flags := flag.NewFlagSet("local "+action, flag.ContinueOnError)
@@ -63,6 +63,8 @@ func runLocal(args []string) error {
 		flags.Var(&authorities, "proxy-authority", "trusted exact local reverse proxy authority")
 	case "replace":
 		flags.StringVar(&input, "snapshot", "", "explicit replacement snapshot")
+	case "refresh-linear":
+		flags.BoolVar(&previewFleet, "preview", false, "print the private candidate without replacing the snapshot")
 	case "refresh-snapshot":
 		flags.Var(&fleetProjects, "project", "approved NAME=OWNER/REPOSITORY mapping, repeated for Gelt, Brain and Mission Control")
 		flags.BoolVar(&previewFleet, "preview", false, "print the private candidate without replacing the snapshot")
@@ -128,6 +130,9 @@ func runLocal(args []string) error {
 	cfg, err := loadLocalConfig(root)
 	if err != nil {
 		return err
+	}
+	if action == "refresh-linear" {
+		return runReviewedRefresh(root, previewFleet, refreshLinear)
 	}
 	if action == "refresh-snapshot" {
 		return runFleetRefresh(root, fleetProjects, previewFleet)

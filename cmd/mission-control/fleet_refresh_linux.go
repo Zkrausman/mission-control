@@ -28,10 +28,11 @@ func (f *fleetSourceFlags) Set(value string) error {
 	return nil
 }
 
-// collectFleetSnapshot does not write until the exact candidate has been
+type snapshotBuilder func(context.Context, dashboard.Snapshot) (dashboard.Snapshot, error)
+
+// collectSnapshot does not write until the exact candidate has been
 // reviewed. It rechecks the active bytes under the existing management lock.
-func collectFleetSnapshot(ctx context.Context, root string, sources []fleetrefresh.Source, reader fleetrefresh.Reader,
-	clock func() time.Time, preview io.Writer, review func([]byte) (bool, error)) error {
+func collectSnapshot(ctx context.Context, root string, build snapshotBuilder, preview io.Writer, review func([]byte) (bool, error)) error {
 	original, err := readManagedSnapshot(root, localSnapshotFile)
 	if err != nil {
 		return fmt.Errorf("active snapshot unavailable or invalid")
@@ -40,7 +41,7 @@ func collectFleetSnapshot(ctx context.Context, root string, sources []fleetrefre
 	if err != nil {
 		return fmt.Errorf("active snapshot unavailable or invalid")
 	}
-	candidate, err := fleetrefresh.Build(ctx, baseline, sources, reader, clock)
+	candidate, err := build(ctx, baseline)
 	if err != nil {
 		return err
 	}
@@ -88,6 +89,12 @@ func runFleetRefresh(root string, values []string, preview bool) error {
 	if err != nil {
 		return err
 	}
+	return runReviewedRefresh(root, preview, func(ctx context.Context, baseline dashboard.Snapshot) (dashboard.Snapshot, error) {
+		return fleetrefresh.Build(ctx, baseline, sources, fleetrefresh.GitHubCLI{}, time.Now)
+	})
+}
+
+func runReviewedRefresh(root string, preview bool, build snapshotBuilder) error {
 	var review func([]byte) (bool, error)
 	if !preview {
 		tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
@@ -115,7 +122,7 @@ func runFleetRefresh(root string, values []string, preview bool) error {
 	if preview {
 		output = os.Stdout
 	}
-	if err := collectFleetSnapshot(ctx, root, sources, fleetrefresh.GitHubCLI{}, time.Now, output, review); err != nil {
+	if err := collectSnapshot(ctx, root, build, output, review); err != nil {
 		return err
 	}
 	if !preview {

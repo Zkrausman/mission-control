@@ -62,3 +62,22 @@ test("both clocks, source completeness and refresh state gate copy",()=>{
  }
  assert.deepEqual(sequence(v,now+86400001).batch,[]);
 });
+
+test("reviewed Linear export renders all edges and disables stale batches",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const snapshot=JSON.parse(await readFile(new URL("../../fixtures/linear-fleet.json",import.meta.url),"utf8"));
+ const view=parseView({version:"1",stale:false,refresh_state:"ready",snapshot});
+ const model=sequence(view,now);
+ const svg=flow(model.source);
+ for(const edge of ["513_n515","487_n467","496_n467","489_n467"])assert.ok(svg.includes("L_n"+edge+"_"));
+ assert.match(svg,/FLEET-500 Owner gate/);
+ assert.doesNotMatch(svg,/FLEET-501/);
+ assert.deepEqual(model.batch,["FLEET-487","FLEET-489","FLEET-496","FLEET-513"]);
+ for(const linear_status of ["stale","unconfigured"]){
+  const degraded=sequence({...view,linear:{...view.linear,linear_status}},now+60000);
+  assert.match(degraded.warning,new RegExp("Linear "+linear_status));
+  assert.equal(degraded.ageText,"1 min ago");
+  assert.deepEqual(degraded.batch,[]);
+  assert.equal(degraded.source,model.source);
+ }
+});

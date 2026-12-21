@@ -23,7 +23,7 @@ var (
 	shaPattern        = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	idPattern         = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 	localPathPattern  = regexp.MustCompile(`(?i)(^|[\s"'=])(/[a-z0-9._-]+(/[a-z0-9._-]+)*|[a-z]:\\[^\s\\]+(\\[^\s\\]+)*)`)
-	credentialPattern = regexp.MustCompile(`(?i)(gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(token|password|secret|api[_-]?key)\s*[:=]\s*[^\s,;]{8,})`)
+	credentialPattern = regexp.MustCompile(`(?i)(lin_api_[a-z0-9_-]+|gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(token|password|secret|api[_-]?key)\s*[:=]\s*[^\s,;]{8,})`)
 )
 
 // Snapshot is a deliberately small allowlist of generic delivery facts. It has

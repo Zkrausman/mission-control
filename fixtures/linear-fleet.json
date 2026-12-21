@@ -1,0 +1,92 @@
+{
+  "version": "1",
+  "generated_at": "2026-12-18T12:00:00Z",
+  "linear": {
+    "linear_status": "ok",
+    "complete": true,
+    "observed_at": "2026-12-18T12:00:00Z",
+    "tickets": [
+      {
+        "id": "FLEET-515",
+        "title": "Ticket 515",
+        "status": "Ready for Dev",
+        "labels": [],
+        "parentId": "FLEET-500",
+        "blockedBy": [
+          "FLEET-513"
+        ],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-513",
+        "title": "Ticket 513",
+        "status": "Ready for Dev",
+        "labels": [],
+        "parentId": "",
+        "blockedBy": [],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-467",
+        "title": "Ticket 467",
+        "status": "Ready for Dev",
+        "labels": [],
+        "parentId": "",
+        "blockedBy": [
+          "FLEET-487",
+          "FLEET-496",
+          "FLEET-489"
+        ],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-496",
+        "title": "Ticket 496",
+        "status": "Ready for Dev",
+        "labels": [],
+        "parentId": "",
+        "blockedBy": [],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-489",
+        "title": "Ticket 489",
+        "status": "Ready for Dev",
+        "labels": [],
+        "parentId": "",
+        "blockedBy": [],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-487",
+        "title": "Ticket 487",
+        "status": "Ready for Dev",
+        "labels": [],
+        "parentId": "",
+        "blockedBy": [],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-500",
+        "title": "Ticket 500",
+        "status": "Ready for Dev",
+        "labels": [
+          "Needs-Human"
+        ],
+        "parentId": "",
+        "blockedBy": [],
+        "updatedAt": "2026-12-18T12:00:00Z"
+      },
+      {
+        "id": "FLEET-501",
+        "title": "Ticket 501",
+        "status": "Merged",
+        "labels": [],
+        "parentId": "",
+        "blockedBy": [],
+        "updatedAt": "2026-12-18T12:00:00Z",
+        "completed": true
+      }
+    ]
+  }
+}

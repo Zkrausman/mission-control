@@ -49,6 +49,40 @@ checks stale, unavailable and replacement states at desktop and mobile widths.
 
 ### Optional Linear ticket sequence
 
+On Linux, preview a Linear-only refresh from the reviewed checkout with the
+managed state directory. Keep the output private. Only this explicit command
+reads `LINEAR_API_KEY` from its environment. Use a read-only personal key
+with access to all FLEET tickets and blockers. Never put it in a flag, the
+dashboard service, a snapshot or a log.
+
+```sh
+go run ./cmd/mission-control local refresh-linear --state-dir DIRECTORY --preview
+```
+
+After the dashboard binary supports these fields, omit `--preview` to review
+a new candidate and type `publish` to install it with the same rollback and
+concurrent-change checks as above. Refresh the dashboard to reread it.
+No polling, Linear changes or service restart occur. This preserves the outer
+`generated_at` timestamp. Refresh GitHub separately if those facts are old.
+
+The fixed GraphQL query requests open FLEET issues plus issues completed
+in the last seven days. Completion is a Linear state, not proof of a GitHub
+merge. The feed preserves status names and `updatedAt`, marks completed
+rows with `completed: true` and omits closed blockers. Only open rows appear
+in Pele. Archived issues are outside this view.
+
+`linear.linear_status` is `ok` on success, `unconfigured` without a key,
+or `stale` on failed or incomplete reads. Both degraded states retain the
+last observation time and rows if available and disable copying. No history
+means an unknown age and no tickets. The command refuses to mix provider
+data with a synthetic baseline. Never publish an unreviewed candidate.
+
+Reads stop at 45 seconds, 16 pages of up to 20 issues, 1 MiB per response
+and 250 total tickets. Truncated label or incoming relation lists (over 32)
+fail the entire refresh. Transport failures, HTTP 429 and 5xx get at most
+three attempts per page with exponential backoff and jitter. Retry-After
+delays over 30 seconds end the refresh. Provider error bodies stay private.
+
 The reviewed snapshot may include one fleet-wide `linear` observation.
 The existing GitHub refresh preserves its original timestamp. It cannot
 fetch, update or certify Linear data. Both Overview and the staged React
@@ -65,7 +99,7 @@ preview use the same read-only view. Example synthetic field:
 }
 ```
 
-Supply up to 250 open tickets. Use FLEET identifiers, the current status,
+Supply up to 250 tickets total. Use FLEET identifiers, the current status,
 all labels and only **open** blocker IDs. Parentage is context, never an
 implicit blocker. Mark owner gates with Needs-Human in status or labels.
 Set complete only for a complete observation including relation pages.

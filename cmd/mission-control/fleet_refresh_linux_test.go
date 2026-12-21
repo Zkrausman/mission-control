@@ -272,3 +272,27 @@ func TestFleetRefreshUnknownFieldsAndReviewRace(t *testing.T) {
 		t.Fatal("concurrent change was not preserved")
 	}
 }
+
+func collectFleetSnapshot(ctx context.Context, root string, sources []fleetrefresh.Source, reader fleetrefresh.Reader,
+	clock func() time.Time, preview io.Writer, review func([]byte) (bool, error)) error {
+	return collectSnapshot(ctx, root, func(ctx context.Context, baseline dashboard.Snapshot) (dashboard.Snapshot, error) {
+		return fleetrefresh.Build(ctx, baseline, sources, reader, clock)
+	}, preview, review)
+}
+
+func TestLinearRefreshWithoutKey(t *testing.T) {
+	t.Setenv("LINEAR_API_KEY", "")
+	root, original, _ := fleetFixtureState(t)
+	var preview bytes.Buffer
+	if err := collectSnapshot(context.Background(), root, refreshLinear, &preview, nil); err != nil {
+		t.Fatal(err)
+	}
+	candidate, err := dashboard.DecodeSnapshot(preview.Bytes())
+	if err != nil || candidate.Linear == nil || candidate.Linear.Status != "unconfigured" || candidate.Linear.Complete || candidate.Linear.ObservedAt != "" || len(candidate.Linear.Tickets) != 0 {
+		t.Fatal("missing unconfigured view")
+	}
+	active, err := readManagedSnapshot(root, localSnapshotFile)
+	if err != nil || !bytes.Equal(active, original) {
+		t.Fatal("preview changed active snapshot")
+	}
+}
