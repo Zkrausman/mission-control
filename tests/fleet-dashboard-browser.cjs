@@ -69,6 +69,15 @@ async function main(){
       assert.equal(layout.width,width);assert.ok(layout.scroll<=layout.viewport,JSON.stringify(layout));
       assert.equal(layout.tabs,4);assert.equal(layout.kpis,4);assert.equal(layout.services,4);assert.equal(layout.overview,true);
       assert.equal(layout.headingsVisible,true,name+" service headings should fit the first viewport");
+      await cdp.wait('document.querySelector("#queue-view [role=alert]")?.textContent.includes("Merge queue halted · RED_MAIN")');
+      const queue=await cdp.evaluate(`(()=>{
+        const panel=document.querySelector("#queue-view");
+        return {text:panel.innerText, fits:[panel,...panel.querySelectorAll("*")].every(el=>!el.clientWidth||el.scrollWidth<=el.clientWidth)};
+      })()`);
+      for(const label of ["queue-only","0 ready and unblocked","CI not green","Bot · not applicable","Paths · no linear allowed paths contract","CI green","Paths · protected path"])
+        assert.ok(queue.text.includes(label),label);
+      assert.ok(queue.fits,name+" queue overflow");
+      await noOverflow();
       await screenshot(name);
       await cdp.evaluate('document.getElementById("tab-overview").focus()');
       await cdp.send("Input.dispatchKeyEvent",{type:"keyDown",key:"ArrowRight",code:"ArrowRight"});
@@ -105,6 +114,7 @@ async function main(){
       server.setMode(mode);
       await cdp.send("Page.navigate",{url:server.url+"/?fixture="+mode});
       await cdp.wait('!document.getElementById("dashboard-shell")?.hidden && document.getElementById("inbox-count-note")?.textContent.includes("friction")');
+      if(mode==="empty")await cdp.wait('document.querySelector("#queue-view a")?.textContent.includes("Linear snapshot") && !document.querySelector("#queue-view [role=alert]")');
       if(mode==="partial"||mode==="unavailable"||mode==="paged")
         await cdp.wait('document.getElementById("inbox-count-note").textContent.toLowerCase().includes('+JSON.stringify(expected.toLowerCase())+')');
       else await cdp.wait('document.getElementById("inbox-count-note").textContent.includes("0 returned friction")');

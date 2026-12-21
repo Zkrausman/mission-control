@@ -13,6 +13,13 @@ function startServer(){
     res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'");
     function json(value){res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value))}
     if(req.method!=="GET"){res.writeHead(405);res.end();return}
+    if(url.pathname==="/api/gelt-fleet")return json({State:"disconnected"});
+    if(url.pathname==="/api/queue-view")return json(mode==="empty"?{state:"unset"}:{
+      schema:"fleet.runtime_queue_view.v1",generated_at:replacementAt,mode:"queue-only",
+      merge_queue_halted:true,halt_reason:"RED_MAIN on Zkrausman/mission-control (abcdef0)",ready_unblocked_count:0,
+      open_prs:[{repo:"Zkrausman/mission-control",pr:1234,ci_green:false,bot:"not_applicable",path_check:"no_linear_allowed_paths_contract"},
+        {repo:"Zkrausman/Gelt",pr:12,ci_green:true,bot:"clean",path_check:"protected_path"}]
+    });
     if(url.pathname==="/api/health")return json({status:"available"});
     if(url.pathname==="/api/view"){
       const view=fixture();
