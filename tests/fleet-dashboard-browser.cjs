@@ -78,6 +78,10 @@ async function main(){
         assert.ok(queue.text.includes(label),label);
       assert.ok(queue.fits,name+" queue overflow");
       await noOverflow();
+      if(process.argv.includes("--queue-only")){
+        if(mobile)return;
+        continue;
+      }
       await screenshot(name);
       await cdp.evaluate('document.getElementById("tab-overview").focus()');
       await cdp.send("Input.dispatchKeyEvent",{type:"keyDown",key:"ArrowRight",code:"ArrowRight"});

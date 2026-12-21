@@ -68,8 +68,7 @@ func TestQueueView(t *testing.T) {
 	request(filepath.Dir(path), "GET", host, 200, "unavailable")
 }
 
-// Check the embedded entry point even on Go-only hosts. The browser suite
-// measures the rendered alert and badges at 390px.
+// Check the embedded entry point and measure the rendered queue at 390px.
 func TestQueueViewMobileAssets(t *testing.T) {
 	h := dashboard.NewHandler(dashboard.Snapshot{Version: dashboard.SchemaVersion})
 	for url, markers := range map[string][]string{
@@ -85,10 +84,8 @@ func TestQueueViewMobileAssets(t *testing.T) {
 			}
 		}
 	}
-	if os.Getenv("MC_TEST_QUEUE_BROWSER") == "1" {
-		cmd := exec.CommandContext(t.Context(), "node", "../../tests/fleet-dashboard-browser.cjs")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("390px browser acceptance: %v\n%s", err, out)
-		}
+	cmd := exec.CommandContext(t.Context(), "node", "../../tests/fleet-dashboard-browser.cjs", "--queue-only")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("390px browser acceptance: %v\n%s", err, out)
 	}
 }
