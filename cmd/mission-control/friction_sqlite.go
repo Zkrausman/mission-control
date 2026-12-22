@@ -366,7 +366,7 @@ func frictionInboxReaderForLocalState(stateDir, reportsPath, dispositionsPath st
 	var emptyMarker frictionStorageMarker
 	if _, err := os.Lstat(stateDir); errors.Is(err, os.ErrNotExist) {
 		return func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
-			return readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, filter)
+			return readLegacyFrictionPage(reportsPath, dispositionsPath, view, cursor, filter)
 		}, func() {}, emptyMarker, false, nil
 	} else if err != nil {
 		return nil, func() {}, emptyMarker, false, errors.New("private friction state unavailable")
@@ -377,7 +377,7 @@ func frictionInboxReaderForLocalState(stateDir, reportsPath, dispositionsPath st
 	}
 	if !marked {
 		return func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
-			return readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, filter)
+			return readLegacyFrictionPage(reportsPath, dispositionsPath, view, cursor, filter)
 		}, func() {}, emptyMarker, false, nil
 	}
 	store, err := openFrictionSQLite(stateDir, true)
@@ -449,7 +449,7 @@ func frictionInboxReaderForCurrentLocalState(stateDir, reportsPath, dispositions
 			result = store.readView(view, cursor, filter)
 			store.close()
 		} else {
-			result = readFrictionInboxFilteredView(reportsPath, dispositionsPath, view, cursor, filter)
+			result = readLegacyFrictionPage(reportsPath, dispositionsPath, view, cursor, filter)
 		}
 		after, err := readFrictionLocalStorageSnapshot(stateDir)
 		if err != nil || after != before {
@@ -465,7 +465,12 @@ func (s *frictionSQLiteStore) close() {
 	}
 }
 
-func (s *frictionSQLiteStore) readView(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+func (s *frictionSQLiteStore) readView(selector string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+	search := frictionSelection(selector)
+	view := search.View
+	if view == "" {
+		return unavailableFrictionSQLiteView("triage")
+	}
 	if s == nil || s.db == nil {
 		return unavailableFrictionSQLiteView(view)
 	}
@@ -553,18 +558,29 @@ func (s *frictionSQLiteStore) readView(view string, cursor frictionCursor, filte
 		WHERE (?='all' OR d.report_id IS NULL)
 		AND (?='' OR r.service=?)
 		AND (?=0 OR trim(r.workaround)<>'')
+		AND (:repo='' OR r.service=:repo COLLATE NOCASE)
+		AND (:severity IN ('','all') OR (:severity='workaround')=(trim(r.workaround)<>''))
+		AND (:status IN ('','all') OR r.status=:status OR d.disposition=:status OR (:status='triage' AND d.report_id IS NULL))
+		AND (:age IN ('','all') OR (:age='stale')=(r.created_at_ns < :cutoff))
+		AND (:text='' OR instr(lower(r.title),lower(:text)) OR instr(lower(r.details),lower(:text))
+		     OR instr(lower(r.intent),lower(:text)) OR instr(lower(r.workaround),lower(:text))
+		     OR instr(lower(r.service),lower(:text)) OR instr(r.id,lower(:text))
+		     OR instr(lower(d.reference),lower(:text)))
 		AND (?=0 OR r.created_at_ns < ? OR (r.created_at_ns=? AND r.id < ?))
-		ORDER BY r.created_at_ns DESC,r.id DESC LIMIT ?`
+		ORDER BY r.created_at_ns DESC,r.id DESC LIMIT ? OFFSET ?`
 	createdNS := cursor.CreatedAt.UTC().UnixNano()
 	cursorSet := 0
 	if cursor.Set {
 		cursorSet = 1
 	}
-	rows, err := tx.Query(query, view, filter.Service, filter.Service, boolInt(filter.HasWorkaround), cursorSet, createdNS, createdNS, cursor.ID, frictionReportsMaxItems+1)
+	rows, err := tx.Query(query, view, filter.Service, filter.Service, boolInt(filter.HasWorkaround),
+		sql.Named("repo", search.Repo), sql.Named("severity", search.Severity), sql.Named("status", search.Status),
+		sql.Named("age", search.Age), sql.Named("cutoff", search.Cutoff.UnixNano()), sql.Named("text", search.Text),
+		cursorSet, createdNS, createdNS, cursor.ID, search.Limit+1, search.Offset)
 	if err != nil {
 		return unavailableFrictionSQLiteView(view)
 	}
-	reports := make([]frictionReport, 0, frictionReportsMaxItems+1)
+	reports := make([]frictionReport, 0, search.Limit+1)
 	for rows.Next() {
 		var report frictionReport
 		var verified int
@@ -599,9 +615,9 @@ func (s *frictionSQLiteStore) readView(view string, cursor frictionCursor, filte
 		return unavailableFrictionSQLiteView(view)
 	}
 	rows.Close()
-	hasMore := len(reports) > frictionReportsMaxItems
+	hasMore := len(reports) > search.Limit
 	if hasMore {
-		reports = reports[:frictionReportsMaxItems]
+		reports = reports[:search.Limit]
 	}
 	state := sourceState
 	if sourcePending {
@@ -663,6 +679,7 @@ func boolInt(value bool) int {
 }
 
 func unavailableFrictionSQLiteView(view string) frictionInboxView {
+	view = frictionSelection(view).View
 	if view != "all" {
 		view = "triage"
 	}

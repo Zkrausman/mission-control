@@ -21,6 +21,67 @@
   const dashboardIsLocked=()=>typeof dashboardLocked!=="undefined"&&dashboardLocked===true;
   const visible=()=>shell.isConnected&&!shell.hidden&&documentRef.visibilityState==="visible"&&navigatorRef?.onLine!==false&&!dashboardIsLocked();
   function clear(){list.replaceChildren();scrollableDetails.clear()}
+  const search=node("input","friction-search"),outcome=node("select","friction-outcome");
+  const filters=node("div","friction-tools"),ages=node("div","friction-ages"),downloads=node("div","friction-downloads");
+  const hard=node("button","clear-button","Hard blocker");
+  let text="",age="all",hardOnly=false,searchTimer=null;
+  const extended=()=>!!(text||age!=="all"||hardOnly||outcome.value);
+  function parameters(cursor=""){
+   const q=new URLSearchParams({view:activeView});
+   if(activeService)q.set("service",activeService);
+   if(hasWorkaround)q.set("workaround","present");
+   if(hardOnly)q.set("severity","hard_blocker");
+   if(text)q.set("q",text);
+   if(age!=="all")q.set("age",age);
+   if(activeView==="all"&&outcome.value)q.set("status",outcome.value);
+   if(cursor)q.set("cursor",cursor);
+   return q;
+  }
+  function applySearch(){
+   clearTimeout(searchTimer);searchTimer=null;
+   if(!visible())return;
+   text=search.value.trim();
+   if(controller){controller.abort();controller=null;epoch++}
+   return load();
+  }
+  search.type="search";search.maxLength=128;search.placeholder="Search reports";search.autocomplete="off";
+  search.setAttribute("aria-label","Search friction reports");
+  search.addEventListener("input",()=>{
+   clearTimeout(searchTimer);
+   searchTimer=setTimeout(applySearch,250);
+   setBusy(true);
+  });
+  search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();applySearch()}});
+  ages.setAttribute("role","group");ages.setAttribute("aria-label","Report age");
+  for(const [value,label] of [["all","Any age"],["active","≤ 14 days"],["stale","> 14 days"]]){
+   const button=node("button","clear-button",label);
+   button.type="button";button.dataset.age=value;
+   button.addEventListener("click",()=>{age=value;setFilterButtons();load()});
+   ages.append(button);
+  }
+  outcome.setAttribute("aria-label","History disposition");
+  for(const [value,label] of [["","All dispositions"],["triage","Needs triage"],["tracked_in_linear","Tracked in Linear"],["resolved","Resolved"],["duplicate","Duplicate"],["no_action_needed","No action needed"]]){
+   const option=node("option","",label);option.value=value;outcome.append(option);
+  }
+  outcome.addEventListener("change",()=>load());
+  hard.type="button";
+  hard.addEventListener("click",()=>{hardOnly=!hardOnly;hasWorkaround=false;setFilterButtons();load()});
+  downloads.append(node("span","","Export · up to 1,000"));
+  for(const format of ["csv","json"]){
+   const button=node("button","clear-button",format.toUpperCase());
+   button.type="button";button.setAttribute("aria-label","Export matching reports as "+format.toUpperCase());
+   button.addEventListener("click",()=>{
+    if(!visible()||!lastValue||lastValue.state==="unavailable"||searchTimer!==null)return;
+    const q=parameters();q.set("format",format);
+    const link=node("a","");link.download="friction-reports."+format;
+    link.href="/api/friction-reports?"+q.toString();link.referrerPolicy="no-referrer";link.click();
+   });
+   downloads.append(button);
+  }
+  filters.append(search,ages,outcome,downloads);
+  serviceFilters.parentElement?.before(filters);
+  workaroundButton.textContent="Workaround";
+  workaroundButton.parentElement?.append(hard);
   function updateScrollableDetail(details,{description,label}){
    const scrollable=details.open&&description.scrollHeight>description.clientHeight;
    if(scrollable){description.setAttribute("tabindex","0");description.setAttribute("role","group");description.setAttribute("aria-label",label+" report text")}
@@ -30,19 +91,25 @@
   function setBusy(busy){
    refreshButton.disabled=busy;triageButton.disabled=busy;allButton.disabled=busy;moreButton.disabled=busy||!hasMore;
    for(const button of serviceFilters.querySelectorAll("button"))button.disabled=busy;
-   workaroundButton.disabled=busy;
+   workaroundButton.disabled=hard.disabled=outcome.disabled=busy;
+   for(const button of ages.querySelectorAll("button"))button.disabled=busy;
+   for(const button of downloads.querySelectorAll("button"))button.disabled=busy||!lastValue||lastValue.state==="unavailable"||searchTimer!==null;
    moreButton.hidden=!hasMore;
   }
   function setViewButtons(){
+   outcome.hidden=activeView!=="all";if(outcome.hidden)outcome.value="";
    triageButton.setAttribute("aria-pressed",String(activeView==="triage"));
    if(history&&triageButton.parentElement)triageButton.parentElement.hidden=activeView==="triage";
    if(!history)allButton.setAttribute("aria-pressed",String(activeView==="all"));
   }
   function setFilterButtons(){
    for(const button of serviceFilters.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.frictionService===activeService));
+   for(const button of ages.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.age===age));
+   hard.setAttribute("aria-pressed",String(hardOnly));
    workaroundButton.setAttribute("aria-pressed",String(hasWorkaround));
   }
   function stop(){
+   clearTimeout(searchTimer);searchTimer=null;text="";search.value="";
    epoch++;
    if(pollTimer!==null){windowRef.clearTimeout?.(pollTimer);pollTimer=null}
    if(controller){controller.abort();controller=null}
@@ -104,7 +171,7 @@
    const partialReason=skipped+omitted>0||value?.dispositions_state==="unavailable"||sourcePending;
    const cursorOK=value?.next_cursor===undefined||typeof value.next_cursor==="string"&&value.next_cursor.length<=256&&/^[A-Za-z0-9_-]*$/.test(value.next_cursor);
    const rowsOK=value&&Array.isArray(value.reports)&&count<=100&&value.reports.every(validReport);
-   return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&pendingShape&&(!sourcePending||value.state==="partial")&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&count===100)&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
+   return value&&["ready","empty","partial","unavailable"].includes(value.state)&&["triage","all"].includes(value.view)&&Number.isInteger(value.count)&&value.count===count&&counters&&pendingShape&&(!sourcePending||value.state==="partial")&&dispositions&&typeof value.has_more==="boolean"&&cursorOK&&(!value.has_more||typeof value.next_cursor==="string"&&value.next_cursor.length>0&&(count===50||count===100))&&(value.has_more||value.next_cursor===undefined||value.next_cursor==="")&&rowsOK&&(value.state!=="partial"||partialReason)&&(value.dispositions_state!=="unavailable"||value.state==="partial"||value.state==="unavailable")&&(value.state!=="ready"||count>0)&&(value.state!=="empty"||count===0)&&(value.state!=="unavailable"||count===0&&!value.has_more);
   }
   function renderReports(){clear();for(const report of reports)list.append(reportCard(report))}
   // Only the unfiltered first page can describe the triage count. No report text
@@ -148,10 +215,10 @@
     status.className="section-note friction-state friction-warning";return;
    }
    if(value.state==="empty"){
-    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update."+pageCaveat:activeService||hasWorkaround?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
+    status.textContent=count>0?"Showing "+count+" previously loaded "+subject+". End of results; refresh to update."+pageCaveat:activeService||hasWorkaround||extended()?"No friction reports match the selected filters.":activeView==="triage"?"No local friction reports need triage.":"No local friction report history found.";
     status.className="section-note friction-state";return;
    }
-   status.textContent="Showing "+count+(paged?" previously loaded ":" ")+subject+(activeService||hasWorkaround?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"")+pageCaveat;
+   status.textContent="Showing "+count+(paged?" previously loaded ":" ")+subject+(activeService||hasWorkaround||extended()?" matching selected filters":"")+"."+(hasMore?" More reports are available.":"")+pageCaveat;
    status.className="section-note friction-state";
   }
   async function load({cursor="",append=false,quiet=false}={}){
@@ -161,7 +228,7 @@
     controller.abort();controller=null;epoch++;
    }
    const requestedView=activeView,requestedService=activeService,requestedWorkaround=hasWorkaround,requestedCursor=append?cursor:"",moreHadFocus=append&&documentRef.activeElement===moreButton,token=++epoch,request=new AbortController();controller=request;if(!quiet)setBusy(true);
-   const unfiltered=requestedView==="triage"&&!requestedService&&!requestedWorkaround;
+   const unfiltered=requestedView==="triage"&&!requestedService&&!requestedWorkaround&&!extended();
    if(!append){
     if(unfiltered)stopSummaryRead();
     else readTriageSummary();
@@ -171,7 +238,7 @@
    if(!quiet){status.textContent="Refreshing owner-only friction reports…";status.className="section-note friction-state"}
    const timeout=setTimeout(()=>request.abort(),5000);
    try{
-    const query=new URLSearchParams({view:requestedView});if(requestedService)query.set("service",requestedService);if(requestedWorkaround)query.set("workaround","present");if(requestedCursor)query.set("cursor",requestedCursor);
+    const query=parameters(requestedCursor);
     const response=await fetcher("/api/friction-reports?"+query.toString(),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal:request.signal});
     if(!response.ok)throw Error("friction inbox unavailable");
     const value=await response.json();
@@ -225,7 +292,7 @@
    setViewButtons();return load()
   }
   function changeService(service){if(controller&&!background||!visible()||service===activeService)return Promise.resolve();activeService=service;setFilterButtons();return load()}
-  function toggleWorkaround(){if(controller&&!background||!visible())return Promise.resolve();hasWorkaround=!hasWorkaround;setFilterButtons();return load()}
+  function toggleWorkaround(){if(controller&&!background||!visible())return Promise.resolve();hardOnly=false;hasWorkaround=!hasWorkaround;setFilterButtons();return load()}
   function loadMore(){if(!hasMore||!nextCursor)return Promise.resolve();return load({cursor:nextCursor,append:true})}
   function sync(){
    if(!visible()){stop();return}
