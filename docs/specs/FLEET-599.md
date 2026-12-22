@@ -27,3 +27,8 @@ For valid timestamps in 2000 and 2100 the existing handler returns the
 original `generated_at` without a freshness classification. The tests guard
 against restamping or a false fresh claim. Explicit stale or unknown
 classification for these queue observations remains unimplemented.
+
+To see the missing classification directly, run the focused command above
+with `-run '^TestQueueViewObservationTime$' -v` before the package paths.
+The test identifies the exact unchanged v1 projection for both dates and
+logs the contract gap. A green suite does not establish queue age handling.

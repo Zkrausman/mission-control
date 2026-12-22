@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -89,16 +90,33 @@ func TestQueueViewObservationTime(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := queueEdgeResponse(t, path)
-			if got["state"] == "unavailable" || got["state"] == "unknown" {
+			if len(got) == 1 && (got["state"] == "unavailable" || got["state"] == "unknown" || got["state"] == "stale") {
 				return
 			}
-			for _, field := range []string{"state", "freshness"} {
-				if v, ok := got[field]; ok && v != "stale" && v != "unknown" {
-					t.Fatalf("unexpected %s for skewed snapshot: %v", field, v)
-				}
+			// Characterize the v1 gap explicitly. A timestamp-only response must
+			// preserve the entire supplied projection without adding a fresh claim.
+			var original map[string]any
+			if err := json.Unmarshal([]byte(data), &original); err != nil {
+				t.Fatal(err)
+			}
+			if reflect.DeepEqual(got, original) {
+				t.Logf("queue contract gap: generated_at=%s returned unchanged without explicit stale/unknown state", stamp)
+				return
 			}
 			if got["generated_at"] != stamp || got["fresh"] == true || got["stale"] == false {
 				t.Fatalf("misleading queue clock: %v", got)
+			}
+			classified := got["stale"] == true
+			for _, field := range []string{"state", "freshness"} {
+				if v, ok := got[field]; ok {
+					if v != "stale" && v != "unknown" {
+						t.Fatalf("unexpected %s for skewed snapshot: %v", field, v)
+					}
+					classified = true
+				}
+			}
+			if !classified {
+				t.Fatalf("unclassified queue response changed: %v", got)
 			}
 		})
 	}
