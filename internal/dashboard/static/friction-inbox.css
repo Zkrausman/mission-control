@@ -26,3 +26,29 @@
 .friction-detail-body:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .friction-state{color:var(--muted)}.friction-state.friction-warning{color:var(--amber)}
 @media(max-width:760px){.friction-panel{padding:14px}.friction-panel>.panel-heading .clear-button{width:100%}.friction-view-controls{display:grid;grid-template-columns:1fr 1fr}.friction-view-controls .clear-button{width:100%;padding-inline:8px}.friction-filter-row{align-items:stretch;flex-direction:column}.friction-filter-chips{width:100%;overflow-x:auto}.friction-filter-chips .clear-button{flex:0 0 auto}.friction-filter-row>.clear-button{width:100%}.friction-more{width:100%}.friction-report{padding:10px}.friction-report-heading h3{font-size:14px}.friction-report-fields{gap:8px}.friction-detail-body{max-height:min(40vh,16rem);max-height:min(40dvh,16rem);overflow-y:auto;overscroll-behavior-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}}
+
+.friction-tools,.friction-ages,.friction-downloads{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.friction-tools{margin-top:14px;gap:10px}
+.friction-search,.friction-outcome{min-width:0;max-width:100%;border-radius:8px;border:1px solid var(--line);color:var(--text);background:var(--panel-2);padding:8px 12px;min-height:44px;font:inherit}
+.friction-search{flex:1 1 200px;font-size:16px}
+.friction-search::placeholder{color:var(--muted)}
+.friction-search:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.friction-tools .clear-button,.friction-panel .friction-filter-row .clear-button{min-height:44px;padding:6px 10px;font-size:13px}
+.friction-ages .clear-button[aria-pressed="true"]{border-color:var(--accent);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent)}
+.friction-downloads{font-size:12px;color:var(--muted);margin-left:auto}
+.friction-panel .friction-filter-row{justify-content:flex-start}
+.friction-panel .friction-filter-chips{flex-wrap:wrap;overflow:visible;padding:0}
+.friction-panel .friction-filter-chips+.clear-button{margin-left:auto}
+@media(max-width:760px){
+ .friction-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .friction-ages,.friction-panel .friction-filter-row,.friction-panel .friction-filter-chips{display:grid;gap:6px}
+ .friction-ages{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .friction-panel .friction-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .friction-panel .friction-filter-chips{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .friction-tools .clear-button,.friction-panel .friction-filter-row .clear-button{padding:6px 2px;white-space:normal;overflow-wrap:anywhere}
+ .friction-downloads{margin:0;justify-content:flex-end}
+ .friction-downloads span{margin-right:auto}
+ .friction-downloads .clear-button{min-width:54px}
+}
+
+.friction-panel #friction-status{margin-top:10px}

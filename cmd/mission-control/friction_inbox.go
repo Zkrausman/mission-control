@@ -94,7 +94,13 @@ func localFrictionReportsPath() string {
 
 func frictionInboxHandler(next http.Handler, path, dispositionsPath string, authorities []string, ownerLogin string) http.Handler {
 	return frictionInboxHandlerWithReader(next, authorities, ownerLogin, func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
-		return readFrictionInboxFilteredView(path, dispositionsPath, view, cursor, filter)
+		// Preserve the standalone file handler's historical 100-row history
+		// pages for old chip-only clients. Managed and direct serve both use
+		// frictionInboxHandlerWithReader and default to 50 on either backend.
+		if s := frictionSelection(view); s.View == "all" && s.LegacyChips {
+			return readFrictionInboxFilteredView(path, dispositionsPath, s.View, cursor, filter)
+		}
+		return readLegacyFrictionPage(path, dispositionsPath, view, cursor, filter)
 	})
 }
 
@@ -126,12 +132,16 @@ func frictionInboxHandlerWithReader(next http.Handler, authorities []string, own
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		viewName, cursor, filter, err := parseFrictionInboxQuery(r)
+		search, cursor, filter, err := parseFrictionSearch(r, time.Now())
 		if err != nil {
 			http.Error(w, "invalid friction inbox query", http.StatusBadRequest)
 			return
 		}
-		view := readView(viewName, cursor, filter)
+		view := readView(search.selector(), cursor, filter)
+		if search.Format != "" {
+			writeFrictionExport(w, search.Format, view)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(view)
 	})

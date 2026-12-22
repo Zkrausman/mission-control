@@ -27,13 +27,16 @@ function harness({fetcher,navigatorRef={onLine:true},timers=false}){
  const ids=["dashboard-shell","friction-reports","friction-status","friction-refresh","friction-view-triage","friction-view-all","friction-service-filters","friction-filter-workaround","friction-more"];
  const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
  for(const service of ["","Gelt","Brain","Earn Lab"]){const chip=new Element("button");chip.dataset.frictionService=service;elements["friction-service-filters"].append(chip)}
+ const row=new Element(),extras=[],downloads=[];
+ row.before=el=>extras.push(el);
+ for(const id of ["friction-service-filters","friction-filter-workaround"]){elements[id].parentElement=row;row.append(elements[id])}
  const documentHandlers={};
- const documentRef={visibilityState:"visible",getElementById:id=>elements[id],createElement:tag=>new Element(tag),addEventListener:(name,handler)=>{documentHandlers[name]=handler}};
+ const documentRef={visibilityState:"visible",getElementById:id=>elements[id],createElement:tag=>{const el=new Element(tag);if(tag==="a")el.click=()=>downloads.push(el.href);return el},addEventListener:(name,handler)=>{documentHandlers[name]=handler}};
  const handlers={},pendingTimers=new Map();let nextTimer=0;
  const windowRef={addEventListener:(name,handler)=>{handlers[name]=handler}};
  if(timers){windowRef.setTimeout=(handler,delay)=>{const id=++nextTimer;pendingTimers.set(id,{handler,delay});return id};windowRef.clearTimeout=id=>pendingTimers.delete(id)}
  const inbox=createFrictionInbox({documentRef,windowRef,navigatorRef,fetcher,MutationObserverRef:null});
- return {elements,handlers,documentHandlers,documentRef,inbox,navigatorRef,pendingTimers};
+ return {row,extras,downloads,elements,handlers,documentHandlers,documentRef,inbox,navigatorRef,pendingTimers};
 }
 function allNodes(root){return [root,...root.children.flatMap(allNodes)]}
 
@@ -318,4 +321,33 @@ test("dashboard links the read-only panel without adding it to offline caches or
  assert.doesNotMatch(script,/method\s*:\s*["']POST/i);
  assert.match(script,/method:"GET"/);assert.doesNotMatch(worker,/friction-reports/);
  assert.match(html,/role="status" aria-live="polite" tabindex="-1"/);assert.match(css,/grid-template-columns:1fr 1fr/);assert.match(css,/\.friction-view-controls \.clear-button\{min-height:44px\}/);
+});
+
+test("search, age and severity survive cursor paging and filtered downloads",async()=>{
+ const calls=[],first=Array.from({length:50},(_,i)=>report("fr-"+i.toString(16).padStart(8,"0")));
+ const app=harness({fetcher:async url=>{
+  calls.push(url);
+  return {ok:true,json:async()=>url.includes("cursor=")?payload([report()]):payload(first,{has_more:true,next_cursor:"more"})};
+ }});
+ await app.inbox.refresh();
+ const [search,ages,outcome,downloads]=app.extras[0].children;
+ assert.equal(outcome.hidden,true);
+ search.value="Sam's 50%_note";
+ search.handlers.input();
+ search.handlers.keydown({key:"Enter",preventDefault(){}});
+ await new Promise(resolve=>setImmediate(resolve));
+ ages.children[2].handlers.click();
+ await new Promise(resolve=>setImmediate(resolve));
+ app.row.children.at(-1).handlers.click();
+ await new Promise(resolve=>setImmediate(resolve));
+ await app.inbox.loadMore();
+ assert.equal(app.elements["friction-reports"].children.length,51);
+ const params=url=>Object.fromEntries(new URL(url,"http://local").searchParams);
+ const filters={view:"triage",age:"stale",severity:"hard_blocker",q:search.value};
+ assert.deepEqual(params(calls.at(-1)),{...filters,cursor:"more"});
+ downloads.children[1].handlers.click();
+ assert.deepEqual(params(app.downloads[0]),{...filters,format:"csv"});
+ app.inbox.stop();
+ assert.equal(search.value,"");
+ assert.equal(downloads.children[1].disabled,true);
 });
