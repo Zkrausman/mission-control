@@ -100,20 +100,20 @@ type TaskEvent struct {
 // ReadSnapshot reads only the path explicitly supplied by the operator and
 // rejects oversized, malformed, trailing, unknown, or invalid data.
 func ReadSnapshot(path string, maxBytes int64) (Snapshot, error) {
-	info, err := os.Stat(path)
+	before, err := os.Lstat(path)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("stat snapshot: %w", err)
 	}
-	if !info.Mode().IsRegular() {
+	if !before.Mode().IsRegular() {
 		return Snapshot{}, fmt.Errorf("snapshot must be a regular file")
 	}
-	file, err := os.Open(path)
+	file, err := os.OpenFile(path, os.O_RDONLY|snapshotOpenFlags, 0)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("open snapshot: %w", err)
 	}
 	defer file.Close()
-	info, err = file.Stat()
-	if err != nil || !info.Mode().IsRegular() {
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) {
 		return Snapshot{}, fmt.Errorf("snapshot must be a regular file")
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
