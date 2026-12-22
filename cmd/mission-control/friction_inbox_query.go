@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 )
 
+// Schema v2 has one service label per report, not a separate repository
+// identity. Repo matches that label. Severity is the existing workaround flag.
 type frictionSearch struct {
 	View, Text, Repo, Severity, Status, Age, Format string
 	Limit, Offset                                   int
@@ -123,9 +125,6 @@ func readLegacyFrictionPage(path, sidecar, selector string, cursor frictionCurso
 	s := frictionSelection(selector)
 	if s.View == "" {
 		return unavailableFrictionSQLiteView("triage")
-	}
-	if s.LegacyChips {
-		return readFrictionInboxFilteredView(path, sidecar, s.View, cursor, filter)
 	}
 	source := readFrictionReports(path)
 	dispositions := readFrictionDispositions(sidecar)

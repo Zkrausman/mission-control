@@ -94,6 +94,12 @@ func localFrictionReportsPath() string {
 
 func frictionInboxHandler(next http.Handler, path, dispositionsPath string, authorities []string, ownerLogin string) http.Handler {
 	return frictionInboxHandlerWithReader(next, authorities, ownerLogin, func(view string, cursor frictionCursor, filter frictionInboxFilter) frictionInboxView {
+		// Preserve the standalone file handler's historical 100-row history
+		// pages for old chip-only clients. Managed and direct serve both use
+		// frictionInboxHandlerWithReader and default to 50 on either backend.
+		if s := frictionSelection(view); s.View == "all" && s.LegacyChips {
+			return readFrictionInboxFilteredView(path, dispositionsPath, s.View, cursor, filter)
+		}
 		return readLegacyFrictionPage(path, dispositionsPath, view, cursor, filter)
 	})
 }

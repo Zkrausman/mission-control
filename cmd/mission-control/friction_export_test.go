@@ -122,8 +122,25 @@ func TestFrictionSearchAndExport(t *testing.T) {
 	legacy := frictionInboxHandler(http.NotFoundHandler(), source, sidecar, []string{authority}, "owner@example.test")
 	sqliteHandler := handler
 	handler = legacy
+	read("view=triage&workaround=present", 50)
 	read(q+"&age=stale", 1)
 	read("format=json", 1000)
+	// Both running server paths use the same 50-row default, even on JSONL.
+	legacyDir := privateFrictionTestDir(t)
+	direct := frictionInboxReaderForCurrentLocalState(legacyDir, source, sidecar)
+	managed, closeReader, _, _, err := frictionInboxReaderForLocalState(legacyDir, source, sidecar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeReader()
+	for _, reader := range []func(string, frictionCursor, frictionInboxFilter) frictionInboxView{direct, managed} {
+		handler = frictionInboxHandlerWithReader(http.NotFoundHandler(), []string{authority}, "owner@example.test", reader)
+		page := read("view=all&workaround=present", 50)
+		if !page.HasMore || page.NextCursor == "" {
+			t.Fatal("missing legacy continuation")
+		}
+		read("view=all&workaround=present&cursor="+page.NextCursor, 50)
+	}
 	handler = sqliteHandler
 	read("q="+url.QueryEscape(strings.Repeat("é", 128)), 0)
 	for _, bad := range []string{"q=" + strings.Repeat("a", 129), "age=old", "limit=0", "offset=-1", "status=unspecified", "severity=other", "q=a&q=b", "format=xml", "q=%zz", "offset=1&cursor=" + first.NextCursor} {
