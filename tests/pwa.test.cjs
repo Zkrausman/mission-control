@@ -11,7 +11,7 @@ function harness(){
   self:{location:{origin},addEventListener:(name,f)=>listeners[name]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}}};
  vm.runInNewContext(worker,context);
  function dispatch(type,req){let result;listeners[type]({request:req,waitUntil:p=>result=p,respondWith:p=>result=p});return result}
- return {dispatch,stored,deleted,offline,failNetwork:()=>{network=async()=>{throw Error("unavailable")}}};
+ return {dispatch,stored,deleted,offline,respondWith:response=>{network=async()=>response},failNetwork:()=>{network=async()=>{throw Error("unavailable")}}};
 }
 test("worker installs only data-free fallback assets and removes own obsolete cache",async()=>{
  const h=harness();await h.dispatch("install");await h.dispatch("activate");
@@ -28,6 +28,27 @@ test("only known dashboard navigations get offline fallback; APIs are never inte
   assert.equal(h.dispatch("fetch",req(p,"cors")),undefined);
  }
  assert.equal(h.dispatch("fetch",req("/","navigate","POST")),undefined);
+});
+test("auth and write failures never become cached dashboard responses",async()=>{
+ const h=harness(),request=(path,method="GET",mode="navigate")=>({url:origin+path,method,mode});
+ await h.dispatch("install");
+ for(const status of [401,403,405,503]){
+  h.respondWith({ok:false,status,type:"fixture error"});
+  assert.equal(await h.dispatch("fetch",request("/")),h.offline);
+  assert.equal(h.dispatch("fetch",request("/api/view","GET","cors")),undefined);
+  for(const method of ["POST","PUT","PATCH","DELETE"]){
+   for(const path of ["/","/offline.html","/api/view"]){
+    assert.equal(h.dispatch("fetch",request(path,method,"cors")),undefined);
+    assert.equal(h.dispatch("fetch",request(path,method)),undefined);
+   }
+  }
+ }
+ h.failNetwork();
+ assert.equal(await h.dispatch("fetch",request("/index.html")),h.offline);
+ assert.deepEqual(h.stored.sort(),["/icons/icon-192.png","/offline.css","/offline.html"]);
+ const html=fs.readFileSync("internal/dashboard/static/offline.html","utf8");
+ assert.doesNotMatch(html,/<(?:form|input|button|script)\b|\/api\//i);
+ assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),["/offline.css","/"]);
 });
 test("acknowledgement persistence can use only opaque fingerprints",async()=>{
  const {fingerprint,normaliseFingerprints}=require("../internal/dashboard/static/attention.js");
