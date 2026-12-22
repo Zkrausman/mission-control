@@ -36,13 +36,16 @@ async function main(){
   fs.mkdirSync(screenshots,{recursive:true});
   let chrome,ws;
   try{
+    const env={...process.env};
+    delete env.DBUS_SESSION_BUS_ADDRESS;
     chrome=spawn(process.env.CHROME_BIN||"/usr/bin/google-chrome",[
       "--headless=new","--disable-gpu","--disable-dev-shm-usage","--no-first-run","--no-default-browser-check",
+      "--disable-background-networking","--disable-extensions",
       "--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"
-    ],{stdio:["ignore","ignore","pipe"]});
+    ],{env,stdio:["ignore","ignore","pipe"]});
     const port=await new Promise((resolve,reject)=>{
       let output="";
-      const timeout=setTimeout(()=>reject(Error("Chrome did not start: "+output.slice(-500))),10000);
+      const timeout=setTimeout(()=>reject(Error("Chrome did not start: "+output.slice(-500))),30000);
       chrome.stderr.on("data",chunk=>{output+=chunk;const match=output.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/);
         if(match){clearTimeout(timeout);resolve(Number(match[1]))}});
       chrome.once("exit",code=>{clearTimeout(timeout);reject(Error("Chrome exited "+code+": "+output.slice(-500)))});
