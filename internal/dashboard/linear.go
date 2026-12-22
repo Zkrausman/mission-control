@@ -14,14 +14,15 @@ type LinearSnapshot struct {
 }
 
 type LinearTicket struct {
-	UpdatedAt string   `json:"updatedAt,omitempty"`
-	Completed bool     `json:"completed,omitempty"`
-	ID        string   `json:"id"`
-	Title     string   `json:"title"`
-	Status    string   `json:"status"`
-	Labels    []string `json:"labels"`
-	ParentID  string   `json:"parentId"`
-	BlockedBy []string `json:"blockedBy"`
+	CompletedAt string   `json:"completedAt,omitempty"`
+	UpdatedAt   string   `json:"updatedAt,omitempty"`
+	Completed   bool     `json:"completed,omitempty"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Status      string   `json:"status"`
+	Labels      []string `json:"labels"`
+	ParentID    string   `json:"parentId"`
+	BlockedBy   []string `json:"blockedBy"`
 }
 
 var fleetID = regexp.MustCompile(`^FLEET-[1-9][0-9]{0,8}$`)
@@ -44,6 +45,11 @@ func (l *LinearSnapshot) validate() error {
 			return fmt.Errorf("invalid Linear identity or list size")
 		}
 		seen[t.ID] = true
+		if t.CompletedAt != "" {
+			if _, err := time.Parse(time.RFC3339Nano, t.CompletedAt); err != nil {
+				return fmt.Errorf("invalid Linear completion time")
+			}
+		}
 		if t.UpdatedAt != "" {
 			if _, err := time.Parse(time.RFC3339, t.UpdatedAt); err != nil {
 				return fmt.Errorf("invalid Linear update time")
