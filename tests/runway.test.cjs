@@ -86,3 +86,15 @@ test("six-hour freshness expires on either clock and incomplete graphs fail clos
   assert.equal(m.runway_hours,null);
  }
 });
+
+test("resolved edges do not block runway or change Pele dispatch",async()=>{
+ const {RunwayMetrics,sequence}=await api;
+ const v=fixture(0);
+ v.linear.tickets.push(ticket(2,"Ready for Dev",100),ticket(3,"Todo",100,1),ticket(4,"Todo",100));
+ const m=RunwayMetrics(v,now);
+ assert.equal(m.ready_unblocked,1);
+ assert.equal(m.dag_queued,1);
+ assert.deepEqual(sequence(v,now).batch,[]);
+ v.linear.tickets.push(ticket(5,"Ready for Dev",100,999));
+ assert.equal(RunwayMetrics(v,now).status,"UNKNOWN");
+});

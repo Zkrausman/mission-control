@@ -75,6 +75,14 @@ export function RunwayMetrics(view,now=Date.now(),model=sequence(view,now)){
  const age=elapsed(linear.observed_at,now),outer=elapsed(generatedAt,now);
  if(age>day/4||outer>day/4||linear.linear_status==="stale"||view.stale)
   return unknown("Stale snapshot");
+ // The feed omits resolved edges, but supplied snapshots may retain them.
+ // Recheck the runway graph only. Never relax Pele's clipboard gates.
+ if(model.warning.includes("Unknown blocker")){
+  const resolved=new Set(linear.tickets.filter(t=>t.completed===true||closed.has(normalize(t.status))).map(t=>t.id));
+  const tickets=linear.tickets.map(t=>Array.isArray(t.blockedBy)?
+   {...t,blockedBy:t.blockedBy.filter(id=>!resolved.has(id))}:t);
+  model=sequence({...view,linear:{...linear,tickets}},now);
+ }
  if(model.warning||!(age>=0&&outer>=0))return unknown(model.warning||"Observation time unavailable");
 
  const rows=new Map(model.rows.map(row=>[row.id,row]));
