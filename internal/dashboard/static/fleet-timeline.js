@@ -1,12 +1,13 @@
 "use strict";
 (function(root){
  const PAGE_SIZE=25;
+ const approvalLink=value=>typeof value==="string"&&/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/(pull|actions\/runs)\/[1-9][0-9]{0,18}$/.test(value)?value:"";
  const epoch=value=>value&&Number.isFinite(Date.parse(value))?Date.parse(value):null;
  const nanos=value=>Number((String(value||"").match(/T\d{2}:\d{2}:\d{2}\.(\d+)/)?.[1]||"").padEnd(9,"0").slice(0,9));
  function collect(snapshot,revision){
   const events=[];
   const add=(record,type,at,status,provenance,note="",index=0,relation="")=>{
-   events.push({key:type+":"+record.id+":"+index,project_id:record.project_id,type,title:record.title||record.name,status,at,epoch:epoch(at),nanos:nanos(at),provenance,note,relation,approval_url:type==="decision"?record.approval_url||"":""});
+   events.push({key:type+":"+record.id+":"+index,project_id:record.project_id,type,title:record.title||record.name,status,at,epoch:epoch(at),nanos:nanos(at),provenance,note,relation,approval_url:type==="decision"?approvalLink(record.approval_url):""});
   };
   for(const [type,items] of [["milestone",snapshot.milestones||[]],["task",snapshot.tasks||[]]]){
    for(const r of items){
@@ -37,6 +38,6 @@
   }
   return {groups,page,pages,total:all.length,matched:matches.length,undated:matches.filter(e=>e.epoch===null).length,visible:items.length};
  }
- const api={build,collect,PAGE_SIZE};
+ const api={build,collect,approvalLink,PAGE_SIZE};
  if(typeof module==="object"&&module.exports)module.exports=api;else root.MissionTimeline=api;
 })(globalThis);

@@ -368,8 +368,9 @@ function renderDecisions(projects) {
     const detail=el("details","decision-disclosure");
     detail.append(el("summary","","Disposition and evidence"),why,scope);
     const age=freshness(item.observed_at);detail.append(el("p",`freshness ${age.className}`,age.label+" · "+dateLabel(item.observed_at)),provenance(item.provenance));
-    if(item.approval_url&&/^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/(pull|actions\/runs)\/[1-9][0-9]{0,18}$/.test(item.approval_url)){
-      const link=el("a","source-link decision-link","Open supplied GitHub approval page ↗");link.href=item.approval_url;link.target="_blank";link.rel="noopener noreferrer";detail.append(link);
+    const approvalURL=MissionTimeline.approvalLink(item.approval_url);
+    if(approvalURL){
+      const link=el("a","source-link decision-link","Open supplied GitHub approval page ↗");link.href=approvalURL;link.target="_blank";link.rel="noopener noreferrer";detail.append(link);
     }else detail.append(el("p","secondary-cell","No official approval link supplied"));
     card.append(detail);(item.status==="pending"?root:history).append(card);
   }
@@ -738,7 +739,8 @@ function renderFleetTimeline(animate=false){
    if(item.type==="failure")body.append(el("p","secondary-cell",item.note+" · "+item.relation+" revision. Historical results do not establish current-head readiness."));
    else if(item.note)body.append(el("p","secondary-cell",item.note));
    body.append(provenance(item.provenance));
-   if(item.approval_url){const link=el("a","source-link","Existing official page ↗");link.href=item.approval_url;link.target="_blank";link.rel="noopener noreferrer";body.append(link)}
+   const approvalURL=MissionTimeline.approvalLink(item.approval_url);
+   if(approvalURL){const link=el("a","source-link","Existing official page ↗");link.href=approvalURL;link.target="_blank";link.rel="noopener noreferrer";body.append(link)}
    row.append(meta,body);list.append(row);
   }
   day.append(list);root.append(day);
