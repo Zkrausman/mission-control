@@ -63,3 +63,20 @@ func TestBooksReplay(t *testing.T) {
 	}
 	assertPrivate(t, v)
 }
+
+func TestReplayEquityWireContract(t *testing.T) {
+	now := time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)
+	replay := func(equity string) View {
+		data := `{"Schema":"gelt.synthetic.replay.v1","Source":{"Mode":"replay"},"Fleet":[
+ {"strategy_id":"x","mode":"replay","bar_ts":"2026-01-03T00:00:00Z","Bars":1,"Freshness":"current","Equity":"` + equity + `","Drawdown":"0"}]}`
+		return project([]byte(data), now)
+	}
+	for input, want := range map[string]string{"50/3": "16.67", "0": "0.00"} {
+		if v := replay(input); v.State != "ready" || v.Equity != want {
+			t.Errorf("Equity %q: got state %q, equity %q, want ready and %q", input, v.State, v.Equity, want)
+		}
+	}
+	if v := replay("16.67"); v.State != "invalid" {
+		t.Errorf("decimal Equity 16.67: got state %q, want invalid", v.State)
+	}
+}
