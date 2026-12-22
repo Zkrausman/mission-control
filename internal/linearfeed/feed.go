@@ -22,7 +22,7 @@ const query = `query Fleet($after: String, $since: DateTimeOrDuration!) {
  }) {
    pageInfo {hasNextPage endCursor}
    nodes {
-     identifier title updatedAt state {name type} parent {identifier}
+     identifier title updatedAt completedAt state {name type} parent {identifier}
      labels(first: 32) {pageInfo {hasNextPage} nodes {name}}
      inverseRelations(first: 32) {
        pageInfo {hasNextPage}
@@ -47,11 +47,11 @@ func (c connection[T]) complete() bool {
 type identity struct{ Identifier string }
 type state struct{ Name, Type string }
 type issue struct {
-	Identifier, Title, UpdatedAt string
-	State                        state
-	Parent                       *identity
-	Labels                       connection[struct{ Name string }]
-	InverseRelations             connection[struct {
+	Identifier, Title, UpdatedAt, CompletedAt string
+	State                                     state
+	Parent                                    *identity
+	Labels                                    connection[struct{ Name string }]
+	InverseRelations                          connection[struct {
 		Type  string
 		Issue struct {
 			Identifier string
@@ -65,7 +65,7 @@ func closed(kind string) bool {
 }
 
 func (i issue) ticket() (dashboard.LinearTicket, bool) {
-	t := dashboard.LinearTicket{ID: i.Identifier, Title: i.Title, UpdatedAt: i.UpdatedAt, Status: i.State.Name,
+	t := dashboard.LinearTicket{ID: i.Identifier, Title: i.Title, UpdatedAt: i.UpdatedAt, CompletedAt: i.CompletedAt, Status: i.State.Name,
 		Completed: i.State.Type == "completed", Labels: []string{}, BlockedBy: []string{}}
 	if !i.Labels.complete() || !i.InverseRelations.complete() || i.State.Type == "" || i.UpdatedAt == "" {
 		return t, false
@@ -112,6 +112,13 @@ func (r reader) collect(ctx context.Context, key string, now time.Time) (*dashbo
 			return nil, false
 		}
 		for _, node := range issues.Nodes {
+			// Null or absent completion times stay missing on legacy observations.
+			if node.CompletedAt != "" {
+				at, err := time.Parse(time.RFC3339Nano, node.CompletedAt)
+				if err != nil || at.After(now) {
+					return nil, false
+				}
+			}
 			t, valid := node.ticket()
 			if !valid {
 				return nil, false
