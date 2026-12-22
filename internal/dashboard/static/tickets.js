@@ -1,3 +1,4 @@
+import {renderRunway} from "./runway.js";
 import {flow} from "./vendor/pele-flow.js";
 
 const day=86400000;
@@ -64,6 +65,62 @@ export function sequence({linear,generatedAt,stale,refreshState},now=Date.now())
  return {warning:[...issues].join(" · "),ageText,rows:ordered,batch,source};
 }
 
+// Use the same validated dependency graph as Pele. No dispatch state is changed.
+export function RunwayMetrics(view,now=Date.now(),model=sequence(view,now)){
+ const {linear,generatedAt}=view;
+ const result={status:"UNKNOWN",reason:"",runway_hours:null,velocity_per_hour:null,
+  ready_unblocked:null,dag_queued:null,in_flight:null,completed_24h:null,completed_7d:null,daily:null};
+ const unknown=reason=>({...result,reason});
+ if(!linear)return unknown("Linear unavailable");
+ const age=elapsed(linear.observed_at,now),outer=elapsed(generatedAt,now);
+ if(age>day/4||outer>day/4||linear.linear_status==="stale"||view.stale)
+  return unknown("Stale snapshot");
+ if(model.warning||!(age>=0&&outer>=0))return unknown(model.warning||"Observation time unavailable");
+
+ const rows=new Map(model.rows.map(row=>[row.id,row]));
+ const queued=new Set(["backlog","todo"]),active=new Set(["aiexecuting","inreview"]);
+ const eligible=new Map();
+ // sequence rejects cycles and missing dependencies before this walk.
+ function available(row){
+  if(eligible.has(row.id))return eligible.get(row.id);
+  const status=normalize(row.status);
+  const watch=row.labels.some(l=>["watch","standingwatch","watchonly"].includes(normalize(l)))||
+   /\b(standing[ -]watch|watch[ -]only)\b/i.test(row.title);
+  const ok=row.state!=="Owner gate"&&!watch&&
+   (queued.has(status)||active.has(status)||status==="readyfordev")&&
+   row.blockers.every(id=>available(rows.get(id)));
+  eligible.set(row.id,ok);
+  return ok;
+ }
+ result.ready_unblocked=0;
+ result.dag_queued=0;
+ result.in_flight=0;
+ for(const row of model.rows){
+  const status=normalize(row.status);
+  if(active.has(status))result.in_flight++;
+  if(!available(row))continue;
+  if(status==="readyfordev"&&!row.blockers.length)result.ready_unblocked++;
+  if(queued.has(status)&&row.blockers.length)result.dag_queued++;
+ }
+
+ // Rolling UTC windows, oldest first. A completion exactly 24h ago belongs to today.
+ const daily=Array(7).fill(0);
+ for(const ticket of linear.tickets){
+  if(normalize(ticket.status)!=="done")continue;
+  const since=elapsed(ticket.completedAt,now);
+  if(!Number.isFinite(since))return unknown("Done timestamps unavailable");
+  if(since>=0&&since<=7*day)daily[6-Math.max(0,Math.ceil(since/day)-1)]++;
+ }
+ result.daily=daily;
+ result.completed_24h=daily[6];
+ result.completed_7d=daily.reduce((sum,n)=>sum+n,0);
+ if(result.completed_7d<5)return unknown("INSUFFICIENT_HISTORY");
+ result.velocity_per_hour=Math.max(result.completed_24h/24,result.completed_7d/168);
+ result.runway_hours=(result.ready_unblocked+result.dag_queued)/result.velocity_per_hour;
+ result.status=result.runway_hours>=48?"GREEN":result.runway_hours>=24?"AMBER":"RED";
+ return result;
+}
+
 function element(tag,text,cls){
  const el=document.createElement(tag);
  el.textContent=text;
@@ -78,7 +135,10 @@ export function mountTickets(root,view){
  const note=element("p","","ticket-note");
  note.setAttribute("role","status");
  header.append(element("h3","Ticket sequence"),stamp);
- root.replaceChildren(header,note);
+ const runway=element("section","","runway");
+ runway.setAttribute("aria-label","48-hour ticket runway");
+ root.replaceChildren(runway,header,note);
+ let previousRunway;
  let failed=false;
  if(model.source){
   try{
@@ -121,7 +181,13 @@ export function mountTickets(root,view){
  const actions=element("div","","ticket-actions");
  actions.append(copy,feedback);root.append(actions);
  function update(){
-  const current=sequence(view);
+  const now=Date.now(),current=sequence(view,now);
+  const metrics=RunwayMetrics(view,now,current);
+  const key=JSON.stringify(metrics);
+  if(key!==previousRunway){
+   renderRunway(runway,metrics,view);
+   previousRunway=key;
+  }
   const warning=[current.warning,failed?"Diagram unavailable":""].filter(Boolean).join(" · ");
   stamp.textContent="Linear · "+current.ageText;
   root.classList.toggle("degraded",!!warning);
