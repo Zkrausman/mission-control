@@ -7,7 +7,8 @@
  const date=value=>{const d=new Date(value);return Number.isFinite(d.valueOf())?d.toLocaleString():"Unknown"};
  const title=value=>value.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
  const count=value=>value===null?"Unknown":value.toLocaleString();
- const visible=()=>shell.isConnected&&!shell.hidden&&section.isConnected&&!section.hidden&&document.visibilityState==="visible"&&!dashboardLocked;
+ const page=section.closest("[data-dashboard-page]");
+ const visible=()=>!page?.hidden&&shell.isConnected&&!shell.hidden&&section.isConnected&&!section.hidden&&document.visibilityState==="visible"&&!dashboardLocked;
  async function body(response,signal){
   if(!response.body)throw Error("Summary unavailable");
   const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,text="",bodyEnded=false;
@@ -45,5 +46,6 @@
  function sync(){if(!visible()){stop();return}if(started)return;started=true;timer=setInterval(()=>{if(view?.state==="ready")render()},5000);load()}
  new MutationObserver(sync).observe(shell,{attributes:true,attributeFilter:["hidden"]});
  new MutationObserver(sync).observe(section,{attributes:true,attributeFilter:["hidden"]});
+ if(page)new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:["hidden"]});
  window.addEventListener("offline",stop);window.addEventListener("online",sync);window.addEventListener("pagehide",stop);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);sync();
 })();
