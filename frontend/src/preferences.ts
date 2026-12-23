@@ -23,12 +23,12 @@ import type {AttentionReason} from "./domain.ts";
 export type AttentionFilters={project:string;reason:AttentionReason|"";include:boolean};
 export const EMPTY_ATTENTION:AttentionFilters={project:"",reason:"",include:false};
 export type SessionView={name:string;layout:Layout;filters:Filters;attention:AttentionFilters};
-const validProject=(id:unknown,view:View)=>typeof id==="string"&&view.projects.some(p=>p.id===id)?id:"";
+export const reconcileProjectFilter=(id:unknown,view:View)=>typeof id==="string"&&view.projects.some(p=>p.id===id)?id:"";
 export function reconcileFilters(filters:Filters,view:View):Filters{
- return {project:validProject(filters.project,view),status:STATUS.includes(filters.status as typeof STATUS[number])?filters.status:"",query:typeof filters.query==="string"?filters.query.slice(0,120):EMPTY_FILTERS.query};
+ return {project:reconcileProjectFilter(filters.project,view),status:STATUS.includes(filters.status as typeof STATUS[number])?filters.status:"",query:typeof filters.query==="string"?filters.query.slice(0,120):EMPTY_FILTERS.query};
 }
 export function reconcileAttention(filters:AttentionFilters,view:View):AttentionFilters{
- return {project:validProject(filters.project,view),reason:["failed","owner","blocked","review","stale"].includes(filters.reason)?filters.reason:"",include:filters.include===true};
+ return {project:reconcileProjectFilter(filters.project,view),reason:["failed","owner","blocked","review","stale"].includes(filters.reason)?filters.reason:"",include:filters.include===true};
 }
 export function saveView(views:SessionView[],value:SessionView):SessionView[]{
  const name=value.name.trim().slice(0,40);

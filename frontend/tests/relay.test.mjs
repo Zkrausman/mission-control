@@ -2,13 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {PRESETS,DEFAULT_APPEARANCE,normalizeAppearance,choosePreset,appearanceMode,validColors,contrast,luminance,persistAppearance,readAppearance,APPEARANCE_KEY} from "../src/relay.ts";
+import {PRESETS,MODE_COLORS,DEFAULT_APPEARANCE,normalizeAppearance,choosePreset,appearanceMode,validColors,contrast,luminance,persistAppearance,readAppearance,APPEARANCE_KEY} from "../src/relay.ts";
 import {FONT_HASHES} from "../scripts/font-assets.mjs";
 test("Carbon standard is the safe default; all seven approved palettes qualify",()=>{
  assert.deepEqual(normalizeAppearance(null),DEFAULT_APPEARANCE);
  assert.deepEqual(normalizeAppearance({preset:"Carbon",surface:"#000000",accent:"#fff000",compact:true}),DEFAULT_APPEARANCE);
- assert.equal(Object.keys(PRESETS).length,7);
+ assert.deepEqual(Object.keys(PRESETS),["Carbon","Phosphor","Ember","Ultraviolet","Glacier","Parchment","Porcelain"]);
  for(const p of Object.values(PRESETS)){assert.ok(validColors(p.surface,p.accent));assert.ok(luminance(p.surface)<.075||luminance(p.surface)>=.65);assert.ok(contrast(p.surface,p.accent)>=4.5)}
+});
+test("all seven themes keep text and focus contrast across both surfaces",()=>{
+ for(const name of Object.keys(PRESETS)){
+  const p=choosePreset(name,DEFAULT_APPEARANCE),colors=MODE_COLORS[appearanceMode(p)];
+  for(const [background,foreground,label] of [[p.surface,colors.textPrimary,"primary text on surface"],[p.surface,colors.textSecondary,"secondary text on surface"],[colors.canvas,colors.textPrimary,"primary text on canvas"],[colors.canvas,colors.textSecondary,"secondary text on canvas"]])
+   assert.ok(contrast(background,foreground)>=4.5,`${name}: ${label} must meet 4.5:1`);
+  assert.ok(contrast(p.surface,p.accent)>=4.5,`${name}: button label contrast must meet 4.5:1`);
+  assert.ok(contrast(p.surface,p.accent)>=3,`${name}: focus ring must contrast with its card surface`);
+  assert.ok(contrast(colors.canvas,p.accent)>=3,`${name}: focus ring must contrast with the page canvas`);
+ }
 });
 test("custom color preview requires bounded hex, dark surface and accessible accent",()=>{
  assert.equal(validColors("#ffffff","#000000"),true);assert.equal(validColors("#888888","#ffffff"),false);assert.equal(validColors("#201f21","#222222"),false);
@@ -43,6 +53,22 @@ test("root stylesheet explicitly qualifies both selected native color schemes",(
  const css=readFileSync(new URL("../src/preview.css",import.meta.url),"utf8");
  assert.match(css,/:root\[data-relay-mode="light"\]\{color-scheme:light/);
  assert.match(css,/:root\[data-relay-mode="dark"\]\{color-scheme:dark/);
+});
+
+test("appearance controls expose selected state, focus and the mobile palette grid",()=>{
+ const theme=readFileSync(new URL("../src/theme.ts",import.meta.url),"utf8");
+ const picker=readFileSync(new URL("../src/RelayAppearance.tsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../src/preview.css",import.meta.url),"utf8");
+ assert.match(theme,/colors=MODE_COLORS\[mode\],canvas=colors\.canvas/);
+ assert.match(theme,/text:\{primary:colors\.textPrimary,secondary:colors\.textSecondary\}/);
+ assert.match(theme,/primary:\{main:accent,contrastText:surface\}/);
+ assert.match(theme,/minHeight:40/);
+ assert.match(theme,/&:focus-visible":\{outline:"3px solid "\+accent,outlineOffset:"2px"\}/);
+ assert.match(picker,/aria-pressed=\{prefs\.preset===name\}/);
+ assert.match(picker,/aria-label=\{"Change appearance · "\+props\.prefs\.preset\}/);
+ assert.match(picker,/aria-labelledby="relay-picker-heading"/);
+ assert.match(css,/\.relay-palettes\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+ assert.match(css,/@media\(max-width:620px\)[\s\S]*?\.relay-palettes\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
 });
 
 test("larger product marks preserve the source alpha geometry and follow the theme accent",()=>{

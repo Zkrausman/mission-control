@@ -4,7 +4,7 @@ import {useAcknowledgements} from "./useAcknowledgements.ts";
 import {attention,analytics,missionMap,timeline,groupTimeline,type AttentionReason} from "./domain.ts";
 import {sourceLink,observationFreshness,type View,type Provenance,type Observation,type Work,type Decision,type PullRequest,type HistoryEvent,type Filters} from "./model.ts";
 
-import type {AttentionFilters} from "./preferences.ts";
+import {reconcileProjectFilter,type AttentionFilters} from "./preferences.ts";
 const title=(v:string)=>v.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const time=(v?:string)=>v?new Date(v).toLocaleString():"Unknown time";
 const reasons:AttentionReason[]=["failed","owner","blocked","review","stale"];
@@ -15,6 +15,15 @@ function Section({id,eyebrow,heading,children}:{id:string;eyebrow:string;heading
 }
 function ProjectSelect({view,value,change}:{view:View;value:string;change:(v:string)=>void}){
  return <label className="preview-select-label">Project<select className="preview-select" value={value} onChange={e=>change(e.target.value)}><option value="">All projects</option>{view.projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>;
+}
+// A refreshed snapshot can remove a selected project. Derive the valid
+// scope before rendering both the selector and its rows, then clear the
+// obsolete session choice (and old page) so it cannot silently reappear.
+function useProjectFilter(view:View,setPage:Dispatch<SetStateAction<number>>){
+ const [choice,setChoice]=useState(""),project=reconcileProjectFilter(choice,view);
+ useEffect(()=>{if(choice!==project){setChoice(project);setPage(0)}},[choice,project,setPage]);
+ const change=(v:string)=>{setChoice(reconcileProjectFilter(v,view));setPage(0)};
+ return [project,change] as const;
 }
 function Page({page,pages,set}:{page:number;pages:number;set:(n:number)=>void}){
  return <div className="ops-heading"><Button size="small" disabled={page===0} onClick={()=>set(page-1)}>Previous</Button><Typography variant="caption">Page {page+1} / {pages}</Typography><Button size="small" disabled={page>=pages-1} onClick={()=>set(page+1)}>Next</Button></div>
@@ -105,9 +114,9 @@ export function MissionMap({view,select}:Props){
 }
 const elapsed=(ms:number|null)=>ms===null?"Unknown":Math.round(ms/60000).toLocaleString()+" min";
 export function Analytics({view,select,now}:Props){
- const [project,setProject]=useState(""),[page,setPage]=useState(0),a=useMemo(()=>analytics(view,project),[view,project]),pages=Math.max(1,Math.ceil(Math.max(a.throughput.length,a.quality.length)/12)),p=Math.min(page,pages-1);
+ const [page,setPage]=useState(0),[project,setProject]=useProjectFilter(view,setPage),a=useMemo(()=>analytics(view,project),[view,project]),pages=Math.max(1,Math.ceil(Math.max(a.throughput.length,a.quality.length)/12)),p=Math.min(page,pages-1);
  return <Section id="analytics" eyebrow="DELIVERY / EVIDENCED SAMPLE" heading="Delivery analytics">
-  <ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/>
+  <ProjectSelect view={view} value={project} change={setProject}/>
   <Typography variant="body2" color="text.secondary" sx={{my:1}}>Observed records only; not a complete ledger, performance rating, or forecast. Missing lifecycle dates are excluded from duration samples.</Typography>
   <div className="ops-inline-metrics">{[["Dated merged PRs",a.prCount?String(a.datedMerged):"Unknown",a.undatedMerged+" undated merges"],["Review wait median",elapsed(a.review.value),a.review.count+" comparable pairs"],["CI queue median",elapsed(a.ci.value),a.ci.count+" comparable pairs"],["Recurring blockers",a.historyCount?String(a.blockers.length):"Unknown",a.historyCount+" supplied histories"]].map(([label,value,note])=><div key={label}><Typography variant="caption">{label}</Typography><Typography variant="h3">{value}</Typography><Typography variant="caption" color="text.secondary">{note}</Typography></div>)}</div>
   <div className="ops-board"><div><Typography variant="h3">Dated PR throughput · UTC day</Typography>{a.throughput.length?a.throughput.slice(p*12,(p+1)*12).map(([day,n])=><div key={day} className="analytics-bar"><span>{day}</span><meter min={0} max={Math.max(...a.throughput.map(r=>r[1]),1)} value={n} aria-label={day+" merged PR observations"}/><b>{n}</b></div>):<Typography color="text.secondary" variant="body2">No dated merges supplied.</Typography>}</div><div><Typography variant="h3">Reported quality · UTC day</Typography>{a.quality.length?a.quality.slice(p*12,(p+1)*12).map(([day,c])=><div key={day} className="ops-job"><Typography variant="caption">{day}</Typography><Typography variant="body2">{Object.entries(c).map(([status,n])=>title(status)+" "+n).join(" · ")}</Typography></div>):<Typography color="text.secondary" variant="body2">No dated evidence supplied.</Typography>}<Typography variant="caption">{a.undatedEvidence} undated evidence records omitted from day series.</Typography></div></div>
@@ -116,9 +125,9 @@ export function Analytics({view,select,now}:Props){
  </Section>
 }
 export function FleetTimeline({view,select}:Props){
- const [project,setProject]=useState(""),[type,setType]=useState(""),[query,setQuery]=useState(""),[page,setPage]=useState(0),events=useMemo(()=>timeline(view),[view]),rows=events.filter(r=>(!project||r.projectID===project)&&(!type||r.type===type)&&(!query.trim()||[r.title,r.note,r.provenance.source,r.provenance.reference].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())))),pages=Math.max(1,Math.ceil(rows.length/25)),p=Math.min(page,pages-1),groups=groupTimeline(rows.slice(p*25,(p+1)*25));
+ const [type,setType]=useState(""),[query,setQuery]=useState(""),[page,setPage]=useState(0),[project,setProject]=useProjectFilter(view,setPage),events=useMemo(()=>timeline(view),[view]),rows=events.filter(r=>(!project||r.projectID===project)&&(!type||r.type===type)&&(!query.trim()||[r.title,r.note,r.provenance.source,r.provenance.reference].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())))),pages=Math.max(1,Math.ceil(rows.length/25)),p=Math.min(page,pages-1),groups=groupTimeline(rows.slice(p*25,(p+1)*25));
  return <Section id="timeline" eyebrow="FLEET / CHRONOLOGICAL OBSERVATIONS" heading="Delivery timeline">
-  <Typography color="text.secondary" variant="body2">Dated observations newest first; undated records remain unknown. Reported historical failures are not exact-head failures.</Typography><div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/><label className="preview-select-label">Event<select className="preview-select" value={type} onChange={e=>{setType(e.target.value);setPage(0)}}><option value="">All events</option>{["task","milestone","failure","decision","merge"].map(k=><option key={k} value={k}>{title(k)}</option>)}</select></label><TextField size="small" type="search" label="Search timeline" value={query} onChange={e=>{setQuery(e.target.value.slice(0,120));setPage(0)}}/></div>
+  <Typography color="text.secondary" variant="body2">Dated observations newest first; undated records remain unknown. Reported historical failures are not exact-head failures.</Typography><div className="ops-filter"><ProjectSelect view={view} value={project} change={setProject}/><label className="preview-select-label">Event<select className="preview-select" value={type} onChange={e=>{setType(e.target.value);setPage(0)}}><option value="">All events</option>{["task","milestone","failure","decision","merge"].map(k=><option key={k} value={k}>{title(k)}</option>)}</select></label><TextField size="small" type="search" label="Search timeline" value={query} onChange={e=>{setQuery(e.target.value.slice(0,120));setPage(0)}}/></div>
   {groups.map(g=><div key={g.day}><Typography component="h3" variant="h3" sx={{my:1}}>{g.day==="unknown"?"Unknown date":g.day+" UTC"}</Typography><ol className="fleet-timeline">{g.events.map(r=><li key={r.key}><Typography variant="caption" color="text.secondary">{time(r.at)} · {title(r.type)}</Typography><div className="ops-heading"><Typography sx={{fontWeight:700}}>{r.title}</Typography><Chip size="small" variant="outlined" label={title(r.status)}/></div><ProjectLink view={view} id={r.projectID} select={select}/>{r.note&&<Typography variant="body2">{r.note}</Typography>}{r.relation&&<Typography variant="caption">{title(r.relation)} revision · reported result</Typography>}<div><Source p={r.provenance}/></div>{r.approvalURL&&<Link href={r.approvalURL} target="_blank" rel="noopener noreferrer">Supplied official page</Link>}</li>)}</ol></div>)}
   {!rows.length&&<Alert severity="info">No matching events supplied.</Alert>}<Page page={p} pages={pages} set={setPage}/>
  </Section>
@@ -126,11 +135,11 @@ export function FleetTimeline({view,select}:Props){
 
 
 export function OwnerDecisions({view,now,select}:Props){
- const [project,setProject]=useState(""),[status,setStatus]=useState(""),[page,setPage]=useState(0);
+ const [status,setStatus]=useState(""),[page,setPage]=useState(0),[project,setProject]=useProjectFilter(view,setPage);
  const rows=view.decisions.filter(d=>(!project||d.projectID===project)&&(!status||d.status===status)),pages=Math.max(1,Math.ceil(rows.length/10)),p=Math.min(page,pages-1);
  return <Section id="decisions" eyebrow="OWNER / OBSERVED DECISIONS" heading="Owner decision inbox">
   <Typography variant="body2" color="text.secondary">Supplied observations only. No approval is submitted here; the operator may separately open an existing official page.</Typography>
-  <div className="ops-filter"><ProjectSelect view={view} value={project} change={v=>{setProject(v);setPage(0)}}/><label className="preview-select-label">Observed status<select className="preview-select" value={status} onChange={e=>{setStatus(e.target.value);setPage(0)}}><option value="">All states</option>{["pending","approved","declined","completed","unknown"].map(v=><option key={v} value={v}>{title(v)}</option>)}</select></label></div>
+  <div className="ops-filter"><ProjectSelect view={view} value={project} change={setProject}/><label className="preview-select-label">Observed status<select className="preview-select" value={status} onChange={e=>{setStatus(e.target.value);setPage(0)}}><option value="">All states</option>{["pending","approved","declined","completed","unknown"].map(v=><option key={v} value={v}>{title(v)}</option>)}</select></label></div>
   {rows.length?<ul className="ops-jobs">{rows.slice(p*10,(p+1)*10).map(d=><li key={d.id} className="ops-job"><div className="ops-heading"><ProjectLink view={view} id={d.projectID} select={select}/><Chip size="small" color={d.status==="pending"?"warning":"default"} variant="outlined" label={title(d.status)}/></div><Typography sx={{fontWeight:700}}>{d.title}</Typography><Typography variant="body2">Rationale: {d.rationale||"Unknown"}</Typography><Typography variant="body2">Scope: {d.scope||"Unknown"}</Typography><Typography variant="caption" color="text.secondary">{title(observationFreshness(d.observedAt,now))} · {time(d.observedAt)}</Typography><div><Source p={d.provenance}/></div>{d.approvalURL&&<Link href={d.approvalURL} target="_blank" rel="noopener noreferrer">Open supplied official page</Link>}</li>)}</ul>:<Alert severity="info">No matching supplied decision observations.</Alert>}
   <Page page={p} pages={pages} set={setPage}/>
  </Section>
