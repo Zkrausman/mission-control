@@ -35,7 +35,7 @@ export async function readView(refresh:boolean,signal:AbortSignal):Promise<View>
  return parseView(JSON.parse(body));
 }
 
-export type ExtraPath="/api/coordination"|"/api/knowledge-usage"|"/api/system-metrics"|"/api/delivery-evidence";
+export type ExtraPath="/api/coordination"|"/api/knowledge-usage"|"/api/system-metrics"|"/api/delivery-evidence"|"/api/gelt-health";
 export async function readExtra(path:ExtraPath,signal:AbortSignal):Promise<unknown>{
  if(import.meta.env.MODE==="demo"){
   const demo=await import("../fixtures/synthetic-extras.json");
@@ -44,7 +44,7 @@ export async function readExtra(path:ExtraPath,signal:AbortSignal):Promise<unkno
  }
  const response=await fetch(path,{method:"GET",headers:{Accept:"application/json"},cache:"no-store",redirect:"error",signal});
  if(!response.ok)throw Error("Observation unavailable");
- return JSON.parse(await readBounded(response,signal,{"/api/coordination":512*1024,"/api/knowledge-usage":128*1024,"/api/system-metrics":64*1024,"/api/delivery-evidence":32*1024}[path]));
+ return JSON.parse(await readBounded(response,signal,{"/api/coordination":512*1024,"/api/knowledge-usage":128*1024,"/api/system-metrics":64*1024,"/api/delivery-evidence":32*1024,"/api/gelt-health":32*1024}[path]));
 }
 export async function readHealth(signal:AbortSignal):Promise<boolean>{
  if(import.meta.env.MODE==="demo")return true;

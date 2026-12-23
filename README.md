@@ -32,7 +32,7 @@ Optionally add `--queue-view FILE` to `serve` for a read-only `fleet.runtime_que
 - Organizes supplied tasks, decisions, milestone history and declared prerequisites, and review/CI observations for human inspection.
 - When configured behind the owner-authorized local Tailscale Serve proxy, provides a private friction inbox with read-only triage and history views; reviewed dispositions live in a separate local sidecar.
 - Can import bounded metadata from explicitly named **public** GitHub repositories with the optional `github-snapshot` command. That command is unauthenticated and read-only; the dashboard itself does not contact GitHub.
-- Offers opt-in local features for aggregate system pressure, knowledge-usage data, and cooperative resource coordination. Each feature has a separate local setup and data boundary.
+- Offers opt-in local features for aggregate system pressure, knowledge-usage data, cooperative resource coordination, and an explicitly selected sanitized Gelt health summary. Each feature has a separate local setup and data boundary.
 
 ## Data and safety boundaries
 
@@ -51,6 +51,7 @@ The optional GitHub importer makes bounded public read requests only for the rep
 | [Resource coordination](docs/resource-coordination.md) | Managed Linux ledger and read-only dashboard view |
 | [Friction inbox triage](docs/friction-inbox-triage.md) | Private triage/history views and local disposition import |
 | [Delivery-evidence contract](docs/delivery-evidence.md) | Optional Linux aggregate reader/API; dashboard presentation is not included |
+| [Sanitized Gelt health guide](docs/gelt-health.md) | Optional bounded control and journal aggregates; no raw journal or action controls |
 | [React migration preview](frontend/README.md) | Isolated candidate; not the installed dashboard |
 | [Third-party notices](THIRD_PARTY.md) | Bundled asset notices |
 

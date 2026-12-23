@@ -61,6 +61,7 @@ func run(args []string) error {
 		deliveryEvidenceInput := flags.String("delivery-evidence", "", "explicit delivery-evidence/v1 aggregates file (disabled by default)")
 		queueView := flags.String("queue-view", "", "optional read-only fleet.runtime_queue_view.v1 file")
 		geltFleet := flags.String("gelt-fleet-snapshot", "", "optional local Gelt shadow fleet export")
+		geltHealthInput := flags.String("gelt-health", "", "explicit sanitized Gelt health/v1 summary file (disabled by default)")
 		var proxyAuthorities proxyAuthorityFlags
 		flags.Var(&proxyAuthorities, "proxy-authority", "exact DNS hostname:port of a trusted local reverse proxy (repeat up to five times)")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -77,6 +78,10 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		geltPath, err := geltHealthPath(*geltHealthInput)
+		if err != nil {
+			return err
+		}
 		listener, server, err := newDashboardServer(paths, *addr, *enableMetrics, proxyAuthorities)
 		if err != nil {
 			return err
@@ -84,6 +89,7 @@ func run(args []string) error {
 		defer listener.Close()
 		server.Handler = knowledgeUsageHandler(server.Handler, knowledge, proxyAuthorities)
 		server.Handler = deliveryEvidenceHandler(server.Handler, deliveryPath, proxyAuthorities)
+		server.Handler = geltHealthHandler(server.Handler, geltPath, proxyAuthorities)
 		server.Handler = allowedHTTPAuthority(dashboard.WithQueueView(server.Handler, *queueView), proxyAuthorities)
 		server.Handler = geltFleetHandler(server.Handler, *geltFleet, proxyAuthorities)
 		ownerLogin := ""
