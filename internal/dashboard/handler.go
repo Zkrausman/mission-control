@@ -59,7 +59,11 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 		if r.Method == http.MethodGet && r.URL.Query().Get("refresh") == "1" {
 			store.Refresh()
 		}
-		_ = json.NewEncoder(w).Encode(store.View())
+		// This is standalone JSON served with nosniff, never inline HTML.
+		// Avoid expanding ordinary &, < and > in combined snapshots.
+		enc := json.NewEncoder(w)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(store.View())
 	})
 	mux.HandleFunc("GET /api/system-metrics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

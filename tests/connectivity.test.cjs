@@ -67,3 +67,13 @@ test("optional metrics timeout does not clear a connected dashboard",()=>{
  const app=fs.readFileSync("internal/dashboard/static/app.js","utf8");
  assert.match(app,/connection\.shouldLockDashboardOnMetricsFailure\(error,navigator\.onLine\)/);
 });
+
+test("view accepts exactly 7 MiB and rejects one more byte",async()=>{
+ const limit=7*1024*1024;
+ const text=JSON.stringify({name:"R&D <draft> Δ"});
+ const body=text+" ".repeat(limit-Buffer.byteLength(text));
+ const client=create({fetcher:async()=>new Response(body)});
+ assert.deepEqual(await client.readJSON("/api/view"),JSON.parse(text));
+ const over=create({fetcher:async()=>new Response(body+" ")});
+ await assert.rejects(over.readJSON("/api/view"),/exceeds bound/);
+});
