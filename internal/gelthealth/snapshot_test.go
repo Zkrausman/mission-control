@@ -156,7 +156,7 @@ func TestExplicitReadOnlyFileAndGenericUnavailableView(t *testing.T) {
 	}
 	link := filepath.Join(t.TempDir(), "summary-link.json")
 	if err := os.Symlink(path, link); err != nil {
-		t.Skipf("symlink unavailable: %v", err)
+		t.Fatalf("symlink unavailable: %v", err)
 	}
 	if view := ReadView(link, healthNow); view.State != "unavailable" {
 		t.Fatal("symlink accepted as a health summary")
