@@ -1,6 +1,6 @@
 const {test}=require("node:test"),assert=require("node:assert/strict");
 const fs=require("node:fs"),vm=require("node:vm");
-const {shouldLockDashboardOnMetricsFailure}=require("../internal/dashboard/static/connectivity.js");
+const {create}=require("../internal/dashboard/static/connectivity.js");
 const {advisory}=require("../internal/dashboard/static/resource-visibility.js");
 
 function definition(source,startMarker,endMarker){
@@ -20,11 +20,10 @@ function metricFixture(){
  class ClockDate extends Date{static now(){return clock}}
  const responses=[{error:new DOMException("deadline","AbortError")}];
  const context={
-  Date:ClockDate,DOMException,Number,Math,Intl,
+  Date:ClockDate,window:new EventTarget(),Event,DOMException,Number,Math,Intl,
   state:{snapshot:{}},dashboardEpoch:0,dashboardLocked:false,
   navigator:{onLine:true},
-  connection:{readJSON:async()=>{const next=responses.shift();if(next?.error)throw next.error;return next?.sample}},
-  shouldLockDashboardOnMetricsFailure,
+  connection:{...create(),readJSON:async()=>{const next=responses.shift();if(next?.error)throw next.error;return next?.sample}},
   $,
   el:(tag,className="",textContent="")=>Object.assign(node(),{tag,className,textContent}),
   titleCase:value=>value[0].toUpperCase()+value.slice(1),metricDate:()=>"fixture time",
@@ -37,7 +36,6 @@ function metricFixture(){
   makeSample:observedAt=>({enabled:true,observed_at:new Date(observedAt).toISOString(),
    cpu:{percent:4},gpu:{percent:2},disk:{percent:8},pressure:{}})
  };
- context.connection.shouldLockDashboardOnMetricsFailure=shouldLockDashboardOnMetricsFailure;
  const sourceParts=[
   "let lastPressureSample=null,pressureRequestFailed=false,metricsLoading=false;",
   definition(source,"function pressureAge(sample){","\nfunction updatePressureAge()"),

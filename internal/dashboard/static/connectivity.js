@@ -74,7 +74,7 @@
    for(const controller of reads)controller.abort();
    reads.clear();
   }
-  return {readJSON,start,stop};
+  return {readJSON,start,stop,shouldLockDashboardOnMetricsFailure};
  }
  const api={create,INTERVAL_MS,DEADLINE_MS,shouldLockDashboardOnMetricsFailure};
  if(typeof module==="object"&&module.exports)module.exports=api;else root.MissionConnectivity=api;
