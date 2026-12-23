@@ -29,7 +29,7 @@ test("legacy freshness remains consistent across snapshot surfaces as time advan
  assert.ok(start>=0&&end>start);
  let clock=Date.parse("2026-12-09T12:00:00Z");
  const snapshot={generated_at:"2026-12-08T12:00:00Z"};
- const nodes={},context={Date:class extends Date{static now(){return clock}},freshness:timestamp=>freshness(timestamp,clock),snapshotFreshness:view=>snapshotAge(view,clock),state:{snapshot,view:{snapshot,stale:false,refresh_state:"ready"}},dashboardLocked:false,
+ const nodes={"snapshot-label":{textContent:"Headroom normal"},"snapshot-dot":{className:"health-dot"}},context={Date:class extends Date{static now(){return clock}},freshness:timestamp=>freshness(timestamp,clock),snapshotFreshness:view=>snapshotAge(view,clock),state:{snapshot,view:{snapshot,stale:false,refresh_state:"ready"}},dashboardLocked:false,
   dateLabel:v=>v,$:id=>nodes[id]??={}};
  runInNewContext(source.slice(start,end),context);
  const evaluate=code=>runInNewContext(code,context);
@@ -37,17 +37,17 @@ test("legacy freshness remains consistent across snapshot surfaces as time advan
  evaluate("updateSnapshotAge()");
  assert.equal(nodes["analytics-freshness"].textContent,"Fresh snapshot · supplied history");
  clock+=1;evaluate("updateSnapshotAge()");
- assert.equal(nodes["snapshot-label"].textContent,"STALE SNAPSHOT");
+ assert.equal(nodes["snapshot-label"].textContent,"Headroom normal");
  assert.equal(nodes["analytics-freshness"].textContent,"Stale snapshot · supplied history");
  assert.equal(nodes["fleet-freshness"].textContent,"Stale snapshot");
  assert.match(nodes["map-freshness"].textContent,/^Stale snapshot/);
- assert.equal(nodes["snapshot-dot"].className,"state-dot stale");
+ assert.equal(nodes["snapshot-dot"].className,"health-dot");
  snapshot.generated_at="2026-12-09T11:59:00Z";context.state.view.refresh_state="failed";
- evaluate("updateSnapshotAge()");assert.equal(nodes["snapshot-dot"].className,"state-dot stale");
+ evaluate("updateSnapshotAge()");assert.equal(nodes["fleet-freshness"].textContent,"Stale snapshot");
  context.state.view.refresh_state="ready";context.state.view.stale=true;
- evaluate("updateSnapshotAge()");assert.equal(nodes["snapshot-dot"].className,"state-dot stale");
+ evaluate("updateSnapshotAge()");assert.equal(nodes["fleet-freshness"].textContent,"Stale snapshot");
  snapshot.generated_at="2026-12-09T12:01:00Z";
- evaluate("updateSnapshotAge()");assert.equal(nodes["snapshot-label"].textContent,"SNAPSHOT AGE UNKNOWN");
+ evaluate("updateSnapshotAge()");assert.equal(nodes["fleet-freshness"].textContent,"Snapshot age unknown");
  context.dashboardLocked=true;snapshot.generated_at="2026-12-08T10:00:00Z";
- evaluate("updateSnapshotAge()");assert.equal(nodes["snapshot-label"].textContent,"SNAPSHOT AGE UNKNOWN");
+ evaluate("updateSnapshotAge()");assert.equal(nodes["fleet-freshness"].textContent,"Snapshot age unknown");
 });

@@ -31,7 +31,6 @@ function updateSnapshotAge() {
   const age = snapshotFreshness(state.view);
   const prefix = state.snapshot.synthetic ? "Synthetic demo · " : "";
   const labels = {
-    "snapshot-label": age.badge,
     "map-freshness": prefix + age.mapText + " · " + dateLabel(state.snapshot.generated_at),
     "analytics-freshness": prefix + age.text + " · supplied history",
     "fleet-freshness": prefix + age.text
@@ -40,8 +39,6 @@ function updateSnapshotAge() {
     const node = $(id);
     if (node.textContent !== value) node.textContent = value;
   }
-  const dot = $("snapshot-dot"), className = "state-dot " + age.className;
-  if (dot.className !== className) dot.className = className;
 }
 
 function statusClass(status) {
