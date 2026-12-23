@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Alert,Box,Button,Chip,Paper,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,Typography} from "@mui/material";
 import {DeliveryEvidence} from "./DeliveryEvidence.tsx";
+import {GeltHealth} from "./GeltHealth.tsx";
 import {useObservation} from "./useObservation.ts";
 import {parseCoordination,parseKnowledge,parseMetrics,coordinationFreshness,leaseStatus,jobTiming,knowledgeFreshness,providerFreshness,aggregateSearches,metricFreshness,measuredMemoryWarning,MODES,REVIEWS,type Job,type Capacity,type Metrics} from "./extras.ts";
 
@@ -57,7 +58,7 @@ function PressureDetail({metrics,now}:{metrics:Metrics;now:number}){
   <Alert severity={usable&&metrics.pressure.advisory.state==="caution"?"warning":"info"} sx={{mt:1}}>{usable?title(metrics.pressure.advisory.state):"Unknown · no fresh advisory"}{usable&&metrics.pressure.advisory.reasons.length?" · "+metrics.pressure.advisory.reasons.join("; "):""} · Advisory only.</Alert>
  </Box>;
 }
-export function Operations({now}:{now:number}){
+export function Operations({now,showGelt=true}:{now:number;showGelt?:boolean}){
  const metrics=useObservation("/api/system-metrics",parseMetrics),coord=useObservation("/api/coordination",parseCoordination);
  const sample=metrics.state.kind==="ready"?metrics.state.value:undefined,view=coord.state.kind==="ready"?coord.state.value:undefined;
  const elapsed=coord.state.kind==="ready"?performance.now()-coord.state.readStart:0;
@@ -82,6 +83,7 @@ export function Operations({now}:{now:number}){
   </Box>
   <Box sx={{mt:3,borderTop:1,borderColor:"divider",pt:2}}><Typography variant="h2" component="h3">Local system-pressure detail</Typography>{sample?.enabled?<PressureDetail metrics={sample} now={now}/>:<Alert severity="info">{metrics.state.kind==="loading"?"Reading local metric availability…":sample?.enabled===false?"Local metrics disabled by operator.":"Local metrics unavailable."}</Alert>}</Box>
   <DeliveryEvidence/>
+  {showGelt&&<GeltHealth/>}
  </Paper>;
 }
 export function Knowledge(){

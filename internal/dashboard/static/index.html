@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/coordination.css">
     <link rel="stylesheet" href="/friction-inbox.css">
     <link rel="stylesheet" href="/fleet-dashboard.css">
+    <link rel="stylesheet" href="/gelt-health.css">
     <link rel="stylesheet" href="/tickets.css">
     <script src="/vendor/anime-4.2.2.umd.min.js" defer></script>
     <script src="/knowledge-usage.js" defer></script>
@@ -38,6 +39,8 @@
     <script src="/friction-inbox.js" defer></script>
     <script src="/fleet-dashboard.js" defer></script>
     <script src="/gelt-fleet.js" defer></script>
+    <script src="/gelt-health.js" defer></script>
+    <script src="/gelt-health-panel.js" defer></script>
     <script src="/queue-view.js" defer></script>
     <script type="module" src="/ticket-panel.js"></script>
   </head>
@@ -458,6 +461,12 @@
               </div>
             </details>
             <a href="#pressure-trends" class="source-link section-note">View stall trends &amp; paging →</a>
+          </section>
+          <section id="gelt-health" class="panel coordination-panel" aria-labelledby="gelt-health-heading">
+            <div class="panel-heading"><div><div class="eyebrow">OPTIONAL / EXPLICIT SANITIZED SUMMARY</div><h2 id="gelt-health-heading">Gelt health</h2></div></div>
+            <p class="section-note">Aggregate control, breaker and journal health only. No P&amp;L, positions, identifiers, raw journal content or action controls.</p>
+            <p id="gelt-health-status" class="section-note" role="status">Gelt health availability unknown</p>
+            <div id="gelt-health-content"></div>
           </section>
           <section id="knowledge-usage" class="panel knowledge-panel" aria-labelledby="knowledge-heading">
             <div class="panel-heading">
