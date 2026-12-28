@@ -1,4 +1,18 @@
 {
+  "/api/queue-view": {
+    "schema": "fleet.runtime_queue_view.v1",
+    "generated_at": "2026-12-08T08:20:00Z",
+    "mode": "queue-only",
+    "merge_queue_halted": false,
+    "halt_reason": "",
+    "ready_unblocked_count": 2,
+    "open_prs": [],
+    "quota_paused": true,
+    "unmanaged_rotate_now_count": 2,
+    "stale_executing_tickets_count": 1,
+    "upper_mgmt_context_tokens": 300000,
+    "upper_mgmt_compact_due": true
+  },
   "/api/coordination": {
     "state": "ready",
     "read_at": "2026-12-08T08:20:00Z",

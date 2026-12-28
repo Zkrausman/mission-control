@@ -82,6 +82,18 @@ async function main(){
       assert.ok(queue.fits,name+" queue overflow");
       await noOverflow();
       if(process.argv.includes("--queue-only")){
+        const row = '#queue-view [aria-label="Queue alerts"]';
+        assert.equal(await cdp.evaluate(`document.querySelector('${row}')===null`),true);
+        for(const mode of ["queue-alerts","ready"]){
+          server.setMode(mode);
+          await cdp.wait('!document.getElementById("refresh").disabled');
+          await cdp.evaluate('document.getElementById("refresh").click()');
+          await cdp.wait(mode==="ready" ? `!document.querySelector('${row}')` :
+            `document.querySelectorAll('${row} .tone-bad').length===1 && document.querySelectorAll('${row} .tone-warn').length===3`);
+          assert.ok(await cdp.evaluate(`[...document.querySelectorAll('${row} span')].every(el=>el.scrollWidth<=el.clientWidth)`));
+          assert.ok(await cdp.evaluate('document.querySelector("#queue-view [role=alert]")?.textContent.includes("Merge queue halted")'));
+          await noOverflow();
+        }
         if(mobile)return;
         continue;
       }

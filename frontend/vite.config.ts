@@ -8,5 +8,6 @@ export default defineConfig({
   plugins: [react()],
   server: {host: "127.0.0.1", strictPort: true},
   preview: {host: "127.0.0.1", strictPort: true},
-  build: {sourcemap: false, target: "es2022", outDir: "dist"}
+  // The preview ships one entry bundle with no modulepreload links.
+  build: {sourcemap: false, target: "es2022", outDir: "dist", modulePreload: {polyfill: false}}
 });

@@ -80,6 +80,10 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}body{min-height
 .relay-signal-text{width:68%;position:relative;z-index:1;overflow-wrap:anywhere}
 .relay-signal-motif{position:absolute;pointer-events:none;z-index:0;right:-12%;top:-46%;width:58%;height:190%;opacity:.45;transform:rotate(22deg);background:repeating-radial-gradient(ellipse at 75% 50%,transparent 0 18px,var(--accent) 19px 20px,transparent 21px 34px)}
 .relay-status{border-radius:20px!important;font-weight:600!important}
+.queue-alerts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.queue-alerts span{border-radius:20px;padding:4px 9px;font-size:12px;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.queue-alerts .bad{background:#3a2224;color:#ffb4b4}
+.queue-alerts .warn{background:#3b301d;color:#ffdc95}
 .relay-status-passed{background:#203329!important;color:#a6e8c2!important}
 .relay-status-pending{background:#3b301d!important;color:#ffdc95!important}
 .relay-status-historical{background:#322c3d!important;color:#d4c9ee!important}

@@ -1,4 +1,4 @@
-"use strict";
+import {queueAlerts} from "./queue-alerts.js";
 (() => {
   const panel = document.getElementById("queue-view");
   function element(tag, text, style = "") {
@@ -26,6 +26,14 @@
     const observed = element("time", "Reconciler snapshot · " + new Date(view.generated_at).toLocaleString());
     observed.dateTime = view.generated_at;
     panel.replaceChildren(heading, observed);
+    const alerts = queueAlerts(view);
+    if (alerts.length) {
+      const row = element("div", "", "queue-row");
+      row.setAttribute("role", "status");
+      row.setAttribute("aria-label", "Queue alerts");
+      row.append(...alerts.map(({label, tone}) => badge(label, tone)));
+      panel.append(row);
+    }
     if (view.merge_queue_halted) {
       const alert = element("p", "Merge queue halted · " + view.halt_reason, "tone-bad");
       alert.setAttribute("role", "alert");
