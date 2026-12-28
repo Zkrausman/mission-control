@@ -22,14 +22,23 @@ type queuePR struct {
 }
 
 type queueView struct {
-	Schema    string    `json:"schema"`
-	Generated time.Time `json:"generated_at"`
-	Mode      string    `json:"mode"`
-	Halted    *bool     `json:"merge_queue_halted"`
-	Reason    *string   `json:"halt_reason"`
-	Ready     *int      `json:"ready_unblocked_count"`
-	PRs       []queuePR `json:"open_prs"`
+	Schema        string    `json:"schema"`
+	Generated     time.Time `json:"generated_at"`
+	Mode          string    `json:"mode"`
+	Halted        *bool     `json:"merge_queue_halted"`
+	Reason        *string   `json:"halt_reason"`
+	Ready         *int      `json:"ready_unblocked_count"`
+	PRs           []queuePR `json:"open_prs"`
+	QuotaPaused   *bool     `json:"quota_paused,omitempty"`
+	ContextTokens *uint64   `json:"upper_mgmt_context_tokens,omitempty"`
+	CompactDue    *bool     `json:"upper_mgmt_compact_due,omitempty"`
 }
+
+// Directory and ticket entries can contain private annotations. Count array
+// members without retaining their contents or depending on their shape.
+type queueMember struct{}
+
+func (*queueMember) UnmarshalJSON([]byte) error { return nil }
 
 var redMain = regexp.MustCompile(`^RED_MAIN on Zkrausman/(Gelt|mission-control) \([0-9a-f]{0,7}\)$`)
 
@@ -39,7 +48,11 @@ func readQueue(path string) any {
 	}
 	unavailable := map[string]string{"state": "unavailable"}
 	data, err := geltfleet.ReadBounded(path)
-	var v queueView
+	var v struct {
+		queueView
+		Rotate []queueMember `json:"unmanaged_rotate_now"`
+		Stale  []queueMember `json:"stale_executing_tickets"`
+	}
 	if err != nil || !utf8.Valid(data) || json.Unmarshal(data, &v) != nil ||
 		v.Schema != "fleet.runtime_queue_view.v1" || v.Generated.IsZero() ||
 		v.Halted == nil || v.Reason == nil || v.Ready == nil || *v.Ready < 0 || v.PRs == nil {
@@ -82,7 +95,11 @@ func readQueue(path string) any {
 			return unavailable
 		}
 	}
-	return v
+	return struct {
+		queueView
+		RotateCount int `json:"unmanaged_rotate_now_count,omitempty"`
+		StaleCount  int `json:"stale_executing_tickets_count,omitempty"`
+	}{v.queueView, len(v.Rotate), len(v.Stale)}
 }
 
 // WithQueueView is mounted inside the server's authority guard.

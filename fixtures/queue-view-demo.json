@@ -1,0 +1,17 @@
+{
+  "schema": "fleet.runtime_queue_view.v1",
+  "generated_at": "2026-12-08T08:20:00Z",
+  "mode": "queue-only",
+  "merge_queue_halted": false,
+  "halt_reason": "",
+  "ready_unblocked_count": 2,
+  "open_prs": [],
+  "quota_paused": true,
+  "unmanaged_rotate_now": [
+    {"directory": "synthetic-a", "tokens": 55000000},
+    {"directory": "synthetic-b", "tokens": 55000001}
+  ],
+  "stale_executing_tickets": ["DEMO-1"],
+  "upper_mgmt_context_tokens": 300000,
+  "upper_mgmt_compact_due": true
+}

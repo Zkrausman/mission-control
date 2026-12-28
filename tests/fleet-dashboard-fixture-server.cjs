@@ -15,6 +15,7 @@ function startServer(){
     if(req.method!=="GET"){res.writeHead(405);res.end();return}
     if(url.pathname==="/api/gelt-fleet")return json({State:"disconnected"});
     if(url.pathname==="/api/queue-view")return json(mode==="empty"?{state:"unset"}:{
+      ...mode==="queue-alerts"?require("../frontend/fixtures/synthetic-extras.json")["/api/queue-view"]:{},
       schema:"fleet.runtime_queue_view.v1",generated_at:replacementAt,mode:"queue-only",
       merge_queue_halted:true,halt_reason:"RED_MAIN on Zkrausman/mission-control (abcdef0)",ready_unblocked_count:0,
       open_prs:[{repo:"Zkrausman/mission-control",pr:1234,ci_green:false,bot:"not_applicable",path_check:"no_linear_allowed_paths_contract"},

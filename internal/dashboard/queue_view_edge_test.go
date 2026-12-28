@@ -121,3 +121,56 @@ func TestQueueViewObservationTime(t *testing.T) {
 		})
 	}
 }
+
+func TestQueueGovernanceProjection(t *testing.T) {
+	data, err := os.ReadFile("../../fixtures/queue-view-demo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source map[string]any
+	if err := json.Unmarshal(data, &source); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "queue.json")
+	read := func() map[string]any {
+		t.Helper()
+		b, err := json.Marshal(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return queueEdgeResponse(t, path)
+	}
+	// The preview's demo must be exactly the public projection. Even input
+	// keys named like output counts cannot spoof either aggregate.
+	source["unmanaged_rotate_now_count"] = 999
+	source["stale_executing_tickets_count"] = 999
+	preview, err := os.ReadFile("../../frontend/fixtures/synthetic-extras.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var extra map[string]any
+	if err := json.Unmarshal(preview, &extra); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); !reflect.DeepEqual(got, extra["/api/queue-view"]) {
+		t.Fatalf("unexpected public projection: %v", got)
+	}
+	for _, key := range []string{"quota_paused", "unmanaged_rotate_now", "stale_executing_tickets",
+		"upper_mgmt_context_tokens", "upper_mgmt_compact_due", "unmanaged_rotate_now_count", "stale_executing_tickets_count"} {
+		delete(source, key)
+	}
+	if got := read(); !reflect.DeepEqual(got, source) {
+		t.Fatalf("legacy projection changed: %v", got)
+	}
+	for key, invalid := range map[string]any{"quota_paused": "true", "upper_mgmt_compact_due": 1,
+		"upper_mgmt_context_tokens": -1, "unmanaged_rotate_now": "private", "stale_executing_tickets": 42} {
+		source[key] = invalid
+		if got := read(); !reflect.DeepEqual(got, map[string]any{"state": "unavailable"}) {
+			t.Fatalf("invalid %s accepted: %v", key, got)
+		}
+		delete(source, key)
+	}
+}

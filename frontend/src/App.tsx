@@ -13,6 +13,8 @@ import {attention} from "./domain.ts";
 import {DESTINATIONS} from "./navigation.ts";
 import {useSectionNavigation} from "./useSectionNavigation.ts";
 import {usePrivateView} from "./usePrivateView.ts";
+import {useObservation} from "./useObservation.ts";
+import {queueAlerts} from "../../internal/dashboard/static/queue-alerts.js";
 import {STATUS,EMPTY_FILTERS,counts,filterEvidence,freshness,observationFreshness,sourceLink,type Evidence,type Filters,type Status,type View} from "./model.ts";
 import {Operations,Knowledge} from "./Operations.tsx";
 import {AttentionPanel,ProjectDetail,MissionMap,Analytics,FleetTimeline,OwnerDecisions,RecentChanges,FleetRecords} from "./Portfolio.tsx";
@@ -120,6 +122,8 @@ function EvidenceTable({view,now,filters,setFilters,inspect}:{view:View;now:numb
 type AppearanceProps={prefs:Appearance;save:(v:Appearance)=>void;mode:Mode;persistent:boolean};
 type LayoutProps={layout:Layout;setLayout:Dispatch<SetStateAction<Layout>>};
 function ReadyDashboard({view,refresh,layout,setLayout,appearance,navigate}:{view:View;refresh:()=>void;appearance:AppearanceProps;navigate:(id:string)=>void}&LayoutProps){
+ const queue=useObservation("/api/queue-view",queueAlerts);
+ const alerts=queue.state.kind==="ready"?queue.state.value:[];
  const [now,setNow]=useState(Date.now()),reduced=useReducedMotion(),statsRoot=useRef<HTMLDivElement>(null);
  const [filters,setFilters]=useState<Filters>(EMPTY_FILTERS),[project,setProject]=useState(""),[selectedEvidence,setSelectedEvidence]=useState(""),[saved,setSaved]=useState<SessionView[]>([]),[name,setName]=useState(""),[attentionFilters,setAttentionFilters]=useState<AttentionFilters>(EMPTY_ATTENTION);
  useEffect(()=>{setFilters(f=>reconcileFilters(f,view));setAttentionFilters(f=>reconcileAttention(f,view))},[view]);
@@ -159,11 +163,14 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance,navigate}:{vie
       <Chip label={age==="unknown"?"Age unknown":title(age)+" snapshot"} color={age==="stale"?"warning":age==="fresh"?"success":"default"} variant="outlined"/>
      </Stack>
      <Typography variant="caption" color="text.secondary">Generated · {formatDate(view.generatedAt)}</Typography>
-     <Button variant="contained" onClick={refresh}>Refresh snapshot</Button>
+     <Button variant="contained" onClick={()=>{refresh();void queue.read()}}>Refresh snapshot</Button>
     </Stack>
    </Stack>
    <Paper variant="outlined" sx={{p:1.5,mt:2}}>
     <Typography variant="body2" color="text.secondary">{refreshLabel[view.refreshState]} · {formatDate(view.lastGoodAt)}</Typography>
+    {alerts.length>0&&<div role="status" aria-label="Queue alerts" className="queue-alerts">
+     {alerts.map(({label,tone})=><span key={label} className={tone}>{label}</span>)}
+    </div>}
    </Paper>
   </Box>
   <Paper variant="outlined" className="relay-signal-hero">
