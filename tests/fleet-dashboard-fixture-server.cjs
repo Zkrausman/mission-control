@@ -14,6 +14,7 @@ function startServer(){
     function json(value){res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value))}
     if(req.method!=="GET"){res.writeHead(405);res.end();return}
     if(url.pathname==="/api/gelt-fleet")return json({State:"disconnected"});
+    if(url.pathname==="/api/gelt-health")return json({state:"disabled"});
     if(url.pathname==="/api/queue-view")return json(mode==="empty"?{state:"unset"}:{
       ...mode==="queue-alerts"?require("../frontend/fixtures/synthetic-extras.json")["/api/queue-view"]:{},
       schema:"fleet.runtime_queue_view.v1",generated_at:replacementAt,mode:"queue-only",
@@ -24,6 +25,7 @@ function startServer(){
     if(url.pathname==="/api/health")return json({status:"available"});
     if(url.pathname==="/api/view"){
       const view=fixture();
+      if(mode!=="replacement")view.build={version:"v0.1.0-test",commit:"abcdef0123456789"};
       if(mode==="empty"){
         view.snapshot={synthetic:true,version:"1",generated_at:view.snapshot.generated_at,projects:[],evidence:[],reviews:[],tasks:[]};
         view.revision_evidence={};

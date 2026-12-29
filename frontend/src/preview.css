@@ -60,7 +60,10 @@ html,body{margin:0;min-width:0;font-variant-numeric:tabular-nums}body{min-height
 
 
 /* Relay shared product language; no demo labels or record data. */
-.relay-root{font-family:Inter,system-ui,sans-serif}
+.relay-root{font-family:Inter,system-ui,sans-serif;background:var(--canvas);color:var(--text);min-height:100vh}
+.relay-root .relay-header{position:sticky;top:0;z-index:5;border-bottom:1px solid var(--rule)}
+.relay-main footer{font-size:12px;color:var(--muted)}
+.relay-main footer span{display:inline-block;max-width:100%;overflow-wrap:anywhere;padding:1px 6px;margin-left:4px;border:1px solid var(--rule);border-radius:5px;font-family:"JetBrains Mono",monospace}
 .relay-header-inner{max-width:1600px;margin:auto;padding:14px clamp(18px,3vw,50px);display:flex;justify-content:space-between;align-items:center;gap:16px}
 .relay-wordmark{display:flex;align-items:center;gap:12px;min-width:0}
 .relay-mark{height:46px;width:46px;flex:none;display:block;background-color:var(--accent);mask:url("/preview-icons/icon-192.png") center/contain no-repeat;mask-mode:alpha}

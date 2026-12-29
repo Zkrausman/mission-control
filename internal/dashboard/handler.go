@@ -45,7 +45,10 @@ func NewStoreHandlerWithMetrics(store *Store, metrics func() localmetrics.Sample
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write([]byte("{\"status\":\"available\"}\n"))
+		_ = json.NewEncoder(w).Encode(struct {
+			Status string `json:"status"`
+			Build
+		}{Status: "available", Build: serverBuild()})
 	})
 	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

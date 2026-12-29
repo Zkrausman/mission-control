@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/png"
+	"mission-control/internal/buildinfo"
 	"mission-control/internal/localmetrics"
 	"net/http"
 	"net/http/httptest"
@@ -175,7 +176,11 @@ func TestHealthIsPassiveAndContainsNoObservations(t *testing.T) {
 	now = now.Add(2 * time.Second)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
-	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || rec.Body.String() != "{\"status\":\"available\"}\n" || calls != 0 {
+	var health map[string]string
+	d := buildinfo.Info()
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || calls != 0 ||
+		json.Unmarshal(rec.Body.Bytes(), &health) != nil || len(health) != 3 || health["status"] != "available" ||
+		health["version"] != d.Version || health["commit"] != d.Commit {
 		t.Fatalf("unexpected health response: %d %s, calls=%d", rec.Code, rec.Body.String(), calls)
 	}
 	if store.View().Snapshot.Projects[0].ID != "demo" {

@@ -202,7 +202,10 @@ function ReadyDashboard({view,refresh,layout,setLayout,appearance,navigate}:{vie
   <div id="panel-recent" hidden={layout.hidden.includes("recent")}><RecentChanges view={view} now={now} select={select}/></div>
   <EvidenceTable view={view} now={now} filters={filters} setFilters={setFilters} inspect={inspect}/>
   <Paper id="workspace" className="ops-section" variant="outlined" sx={{p:2}}><Typography id="workspace-heading" tabIndex={-1} component="h2" variant="h2" sx={{mb:2}}>Settings</Typography><AppearanceSettings {...appearance}/><Typography component="h3" variant="h3" sx={{mt:3}}>Session workspace views</Typography><Typography color="text.secondary" variant="caption">Only appearance and display settings persist. Named filter views are session-only; hiding or disconnecting discards them.</Typography><div className="ops-filter"><TextField size="small" label="Session view name" value={name} onChange={e=>setName(e.target.value.slice(0,40))}/><Button disabled={!name.trim()||saved.length>=10&&!saved.some(s=>s.name===name.trim())} onClick={()=>{setSaved(old=>saveView(old,{name,filters,attention:attentionFilters,layout}));setName("")}}>Save current filters</Button><Button onClick={()=>{setSaved([]);setName("")}}>Clear saved views</Button><Button onClick={()=>setLayout(normalizeLayout(null))}>Reset layout</Button></div><div className="ops-filter">{PANELS.map(panel=><label key={panel}><input type="checkbox" checked={!layout.hidden.includes(panel)} onChange={e=>setLayout(l=>({...l,hidden:e.target.checked?l.hidden.filter(p=>p!==panel):[...l.hidden,panel]}))}/> Show {panel}</label>)}</div>{saved.map((s,i)=><Button key={i} onClick={()=>{setFilters(reconcileFilters(s.filters,view));setAttentionFilters(reconcileAttention(s.attention,view));setLayout(s.layout);navigate("evidence")}}>{s.name}</Button>)}</Paper>
-  <Typography variant="caption" color="text.secondary">Only supplied observations · Alt+Shift+1–9 navigate · / search</Typography>
+  <footer>
+   Only supplied observations · Alt+Shift+1–9 navigate · / search
+   {view.version&&<span title={view.commit}>Build {view.version}</span>}
+  </footer>
  </Stack>;
 }
 
@@ -210,12 +213,12 @@ function PreviewContent({appearance,layout,setLayout}:{appearance:AppearanceProp
  const {state,refresh}=usePrivateView(),{active,navigate,navRef}=useSectionNavigation(state.kind==="ready",layout,setLayout);
  return <>
   <a className="preview-skip" href="#preview-main">Skip to dashboard</a>
-  <Paper component="header" square elevation={0} className="relay-header" sx={{position:"sticky",top:0,zIndex:5,borderBottom:1,borderColor:"divider"}}>
+  <Paper component="header" square elevation={0} className="relay-header">
    <div className="relay-header-inner"><div className="relay-wordmark"><span className="relay-mark" aria-hidden="true"/><div><Typography component="span" className="relay-brand-name">Mission Control</Typography><Typography component="span" variant="caption" className="relay-meta relay-brand-tag" color="text.secondary">RELAY · PRIVATE OPERATIONS</Typography></div></div><HeaderAppearance {...appearance}/></div>
   </Paper>
   <div className="relay-shell">
    {state.kind==="ready"&&<nav ref={navRef} aria-label="Mission Control navigation" className="relay-nav">{DESTINATIONS.map(([id,label,icon])=><a key={id} href={"#"+id} aria-current={active===id?"location":undefined} onClick={event=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(id)}}><span aria-hidden="true">{icon}</span><span>{label}</span></a>)}</nav>}
-   <Container id="preview-main" component="main" tabIndex={-1} maxWidth={false} className="relay-main" sx={{color:"text.primary",minWidth:0,py:{xs:2,sm:4}}}>
+   <Container id="preview-main" component="main" tabIndex={-1} maxWidth={false} className="relay-main">
     <PreviewInstall/>
     <Alert severity="info" variant="outlined" sx={{mb:2.5}}>Migration preview · supplied-data portfolio and operations panels. The installed dashboard and root PWA remain unchanged; cutover requires parity and acceptance.</Alert>
     {state.kind==="ready"?<ReadyDashboard view={state.view} refresh={()=>{void refresh(true)}} layout={layout} setLayout={setLayout} appearance={appearance} navigate={navigate}/>:
@@ -242,5 +245,5 @@ export default function App(){
  useEffect(()=>{const meta=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');if(meta)meta.content=theme.palette.background.paper},[theme.palette.background.paper]);
  useEffect(()=>{writeLayout({dense:false,hidden:workspace.hidden})},[workspace.hidden]);
  const appearance:AppearanceProps={prefs,save,mode,persistent};
- return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><Box className="relay-root" sx={{"--surface":theme.palette.background.paper,"--canvas":mode==="dark"?"#0e1110":theme.palette.background.default,"--accent":theme.palette.primary.main,"--text":theme.palette.text.primary,"--muted":theme.palette.text.secondary,"--rule":theme.palette.divider,bgcolor:mode==="dark"?"#0e1110":"background.default",color:"text.primary",minHeight:"100vh"}}><PreviewContent appearance={appearance} layout={layout} setLayout={setLayout}/></Box></ThemeProvider>;
+ return <ThemeProvider theme={theme}><CssBaseline enableColorScheme/><Box className="relay-root" sx={{"--surface":theme.palette.background.paper,"--canvas":mode==="dark"?"#0e1110":theme.palette.background.default,"--accent":theme.palette.primary.main,"--text":theme.palette.text.primary,"--muted":theme.palette.text.secondary,"--rule":theme.palette.divider}}><PreviewContent appearance={appearance} layout={layout} setLayout={setLayout}/></Box></ThemeProvider>;
 }

@@ -980,6 +980,16 @@ document.addEventListener("visibilitychange",()=>{
   else reconnectDashboard();
 });
 
+function renderBuild(build) {
+  const badge=$("build-badge");
+  const version=typeof build?.version==="string" ? build.version.trim() : "";
+  const commit=typeof build?.commit==="string" && build.commit!=="unknown" ? build.commit.slice(0,12) : "";
+  badge.hidden=!version;
+  badge.textContent=version;
+  badge.title=version && commit ? "Commit "+commit : "";
+  badge.setAttribute("aria-label","Server build "+version+(badge.title ? ", "+badge.title : ""));
+}
+
 async function init(refresh = false) {
   if(dashboardLocked)return;
   const epoch=dashboardEpoch,preferencesBeforeRefresh=preferenceGeneration;
@@ -993,6 +1003,7 @@ async function init(refresh = false) {
     if(navigator.onLine===false){lockDashboard();return}
     if(!await hydrateAcknowledgements(view,epoch)||epoch!==dashboardEpoch)return;
     state.view=view;state.snapshot=view.snapshot;
+    renderBuild(view.build);
     refreshSavedViews();
     if(state.view.refresh_state==="ready"){
       acknowledged=MissionAttention.reconcile(acknowledged,MissionAttention.derive(state.snapshot,state.view.revision_evidence,Date.now()));

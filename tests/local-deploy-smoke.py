@@ -16,6 +16,13 @@ with tempfile.TemporaryDirectory(prefix="mc13-") as directory:
     root = base / "state"
     a, b, bad = (base / name for name in ("a.json", "b.json", "bad.json"))
 
+    for alias in ("--version", "-version", "version"):
+        result = subprocess.run([binary, alias], capture_output=True, text=True, check=True, timeout=5)
+        assert result.stdout.startswith("mission-control ") and not result.stderr
+        if alias == "--version":
+            version_line = result.stdout
+        assert result.stdout == version_line
+
     def snapshot(name):
         return {
             "version": "1",
@@ -54,7 +61,13 @@ with tempfile.TemporaryDirectory(prefix="mc13-") as directory:
         assert json.loads(run("status"))["state"] == "stopped"
         assert json.loads(run("start"))["binary_sha256"] == pin
         assert json.loads(run("start"))["state"] == "running"
-        assert view()["snapshot"]["projects"][0]["id"] == "a"
+        initial = view()
+        assert initial["snapshot"]["projects"][0]["id"] == "a"
+        assert initial["version"] == initial["snapshot"]["version"] == "1"
+        build = initial["build"]
+        assert version_line.startswith(f"mission-control {build['version']} (commit {build['commit']}")
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open("http://" + addr + "/api/health", timeout=3) as response:
+            assert json.load(response) == {"status": "available", **build}
         original = (root / "snapshot.json").read_bytes()
         run("replace", "--snapshot", str(bad), expect=False)
         assert (root / "snapshot.json").read_bytes() == original
