@@ -3,6 +3,8 @@ package dashboard
 import (
 	"sync"
 	"time"
+
+	"mission-control/internal/buildinfo"
 )
 
 // RevisionEvidence is a per-record interpretation, never a release readiness claim.
@@ -32,8 +34,20 @@ func RevisionStatuses(s Snapshot) map[string]RevisionEvidence {
 	return result
 }
 
+// Build identifies the server separately from the v1 view and snapshot schemas.
+type Build struct {
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+}
+
+func serverBuild() Build {
+	d := buildinfo.Info()
+	return Build{Version: d.Version, Commit: d.Commit}
+}
+
 // View is the stable machine-readable representation used by the human UI.
 type View struct {
+	Build            Build                       `json:"build"`
 	Version          string                      `json:"version"`
 	Snapshot         Snapshot                    `json:"snapshot"`
 	RevisionEvidence map[string]RevisionEvidence `json:"revision_evidence"`
@@ -90,5 +104,5 @@ func (s *Store) View() View {
 	now := s.clock()
 	generated, err := time.Parse(time.RFC3339, s.snapshot.GeneratedAt)
 	stale := s.state != "ready" || err != nil || now.Sub(generated) > 24*time.Hour
-	return View{Version: "1", Snapshot: s.snapshot, RevisionEvidence: RevisionStatuses(s.snapshot), LastGoodAt: s.lastGood.UTC().Format(time.RFC3339), LastAttemptAt: s.lastAttempt.UTC().Format(time.RFC3339), RefreshState: s.state, Stale: stale}
+	return View{Build: serverBuild(), Version: "1", Snapshot: s.snapshot, RevisionEvidence: RevisionStatuses(s.snapshot), LastGoodAt: s.lastGood.UTC().Format(time.RFC3339), LastAttemptAt: s.lastAttempt.UTC().Format(time.RFC3339), RefreshState: s.state, Stale: stale}
 }

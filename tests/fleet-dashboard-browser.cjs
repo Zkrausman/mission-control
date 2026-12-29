@@ -68,6 +68,10 @@ async function main(){
       await cdp.send("Page.navigate",{url:server.url+"/?viewport="+name});
       await cdp.wait('location.search==="?viewport='+name+'" && !document.getElementById("dashboard-shell")?.hidden && document.querySelectorAll("#service-cards .service-card").length===4 && document.getElementById("inbox-badge")?.textContent && document.getElementById("snapshot-label")?.textContent==="Headroom normal"');
       assert.ok(Date.now()-started<5000,name+" initial render exceeded five seconds");
+      assert.deepEqual(await cdp.evaluate(`(()=>{
+        const badge=document.querySelector("footer #build-badge");
+        return [badge.hidden,badge.textContent,badge.title,badge.getAttribute("aria-label")];
+      })()`),[false,"v0.1.0-test","Commit abcdef012345","Server build v0.1.0-test, Commit abcdef012345"]);
       const layout=await cdp.evaluate('({width:innerWidth,scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,tabs:document.querySelectorAll("[role=tab]").length,overview:!document.getElementById("overview").hidden,kpis:document.querySelectorAll(".fleet-kpi").length,services:document.querySelectorAll("#service-cards .service-card").length,headingsVisible:[...document.querySelectorAll("#service-cards .service-name")].every(n=>n.getBoundingClientRect().bottom<=innerHeight)})');
       assert.equal(layout.width,width);assert.ok(layout.scroll<=layout.viewport,JSON.stringify(layout));
       assert.equal(layout.tabs,4);assert.equal(layout.kpis,4);assert.equal(layout.services,4);assert.equal(layout.overview,true);
@@ -157,6 +161,7 @@ async function main(){
       server.setMode("replacement");
       await cdp.evaluate('document.getElementById("refresh").click()');
       await cdp.wait('document.getElementById("snapshot-time").dateTime!=="2026-12-08T23:48:46Z" && !document.getElementById("refresh").disabled');
+      assert.ok(await cdp.evaluate('document.getElementById("build-badge").hidden && !document.getElementById("build-badge").title'));
       const replacement=await cdp.evaluate('document.getElementById("snapshot-time").dateTime');
       assert.equal(await cdp.evaluate('document.getElementById("data-freshness").textContent'),"");
       await noOverflow();

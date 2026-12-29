@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"mission-control/internal/buildinfo"
 	"mission-control/internal/dashboard"
 	"mission-control/internal/githubmeta"
 )
@@ -31,6 +32,9 @@ func run(args []string) error {
 		return usageError()
 	}
 	switch args[0] {
+	case "--version", "-version", "version":
+		fmt.Println("mission-control", buildinfo.String())
+		return nil
 	case "local":
 		return runLocal(args[1:])
 	case "coordination":
@@ -143,7 +147,7 @@ func requireLoopback(addr string) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local|coordination> [options]")
+	return fmt.Errorf("usage: mission-control <serve|validate|github-snapshot|local|coordination|version> [options]")
 }
 
 type repositoryFlags []string

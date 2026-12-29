@@ -1,0 +1,63 @@
+name: Tag master releases
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: semver-tag-master
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the pushed commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing=$(git tag --points-at HEAD --list 'v*')
+          if [[ -n "$existing" ]]; then
+            echo "Already tagged"
+            exit 0
+          fi
+
+          # Serialized jobs can still run out of order, including manual reruns.
+          covering=$(git tag --contains HEAD --list 'v*')
+          if grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$covering"; then
+            echo "A later release already includes this commit"
+            exit 0
+          fi
+
+          # Ignore prereleases and tags outside the pushed history.
+          tags=$(git tag --merged HEAD --sort=-version:refname --list 'v*')
+          last=$(awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ {print; exit}' <<< "$tags")
+          range=HEAD
+          if [[ -n "$last" ]]; then
+            range="${last}..HEAD"
+          fi
+          base=${last:-v0.1.0}
+          IFS=. read -r major minor patch <<< "${base#v}"
+          subjects=$(git log --format=%s "$range")
+          breaking=$(git log -1 --format=%H --grep='^BREAKING CHANGE:' "$range")
+          if [[ -n "$breaking" ]] || grep -Eq '^feat(\([^)]+\))?!?:|BREAKING CHANGE\b' <<< "$subjects"; then
+            next="v$major.$((minor + 1)).0"
+          else
+            next="v$major.$minor.$((patch + 1))"
+          fi
+
+          # Keep subject text (including the PR number) as data, never shell code.
+          subject=$(git log -1 --format=%s HEAD)
+          if [[ ! "$subject" =~ [#][0-9]+ && "$subjects" =~ [#][0-9]+ ]]; then
+            subject="$subject (${BASH_REMATCH[0]})"
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$next" -m "$next — $subject" HEAD
+          git push origin "refs/tags/$next"
